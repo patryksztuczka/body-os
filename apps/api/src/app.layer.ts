@@ -1,9 +1,12 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
+import { BodyService } from "@body-os/core/body";
+import { CheckInsService } from "@body-os/core/context";
 import type { Mailer } from "@body-os/core/mail";
 import { TrainingService } from "@body-os/core/training";
-import { TrainingRepository } from "@body-os/database";
-import { MailpitMailer } from "@body-os/mail";
+import { BodyRepository, CheckInRepository, TrainingRepository } from "@body-os/database";
+import { CloudflareEmailMailer, MailpitMailer } from "@body-os/mail";
+import type { CloudflareEmailBinding } from "@body-os/mail";
 import { Config, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
@@ -12,6 +15,10 @@ import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
 
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
+  Layer.provide(BodyService.layer),
+  Layer.provide(BodyRepository.layer),
+  Layer.provide(CheckInsService.layer),
+  Layer.provide(CheckInRepository.layer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),
 );
@@ -22,10 +29,13 @@ const isAuthPath = (pathname: string) =>
   pathname.startsWith("/.well-known/oauth-") ||
   pathname.startsWith("/.well-known/openid-configuration");
 
-const MailerLayer: Layer.Layer<Mailer, Config.ConfigError> = Layer.unwrap(
+const MailerLayer: Layer.Layer<Mailer, Config.ConfigError, CloudflareEmailBinding> = Layer.unwrap(
   Effect.map(
-    Config.Literals(["mailpit"], "MAIL_TRANSPORT"),
-    (transport) => ({ mailpit: MailpitMailer.layerConfig })[transport],
+    Config.Literals(["mailpit", "cloudflare"], "MAIL_TRANSPORT"),
+    (transport) =>
+      ({ mailpit: MailpitMailer.layerConfig, cloudflare: CloudflareEmailMailer.layerConfig })[
+        transport
+      ],
   ),
 );
 

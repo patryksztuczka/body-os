@@ -20,6 +20,9 @@
       "path": "packages/domain"
     },
     {
+      "path": "packages/garmin"
+    },
+    {
       "path": "packages/mail"
     },
     {
@@ -36,6 +39,9 @@
     },
     {
       "path": "apps/mobile"
+    },
+    {
+      "path": "apps/mobile/tsconfig.test.json"
     },
     {
       "path": "apps/web"

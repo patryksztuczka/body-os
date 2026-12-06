@@ -48,7 +48,7 @@ pnpm dev
 
 ## Deploy
 
-The api deploys as one Cloudflare Worker that also serves the web app (`pnpm run deploy`). It refuses to start without a production mail transport, so one has to be added before the first deploy. [Deploy](docs/operations/deploy.md) has the steps.
+The api deploys as one Cloudflare Worker that also serves the web app (`pnpm run deploy`). It sends mail through Cloudflare Email Service and refuses to start without `MAIL_TRANSPORT`. [Deploy](docs/operations/deploy.md) has the steps.
 
 ## Thanks
 

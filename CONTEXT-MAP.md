@@ -40,4 +40,4 @@ Each context keeps its glossary, its ADRs and any module files in its own folder
 
 Identity has no folder in `packages/core` yet: better-auth holds its rules, and the adapter in `packages/auth` maps them to the contract. It gets one when Identity grows rules of its own.
 
-Body, Context and Diagnostics have no code yet, and Telemetry has only the Day schema in `packages/domain`. The Code column names the folders their first feature creates, following [AGENTS.md](./AGENTS.md#where-things-go); each context's stores go in `packages/database` and its client atoms in `packages/client-runtime/src/<context>`.
+Context keeps its Check-ins in `packages/database` and dates them by Telemetry's Day, whose schema lives in `packages/domain/src/telemetry`. Telemetry, Body, Context and Training have code in place; Diagnostics has no code yet. The Code column names the folders its first feature creates, following [AGENTS.md](./AGENTS.md#where-things-go); each context's stores go in `packages/database` and its client atoms in `packages/client-runtime/src/<context>`.

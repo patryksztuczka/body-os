@@ -1,4 +1,6 @@
 import { Auth, SocialSignIn } from "@body-os/auth";
+import { BodyService } from "@body-os/core/body";
+import { CheckInsService } from "@body-os/core/context";
 import { TrainingService } from "@body-os/core/training";
 import { assert, describe, it } from "@effect/vitest";
 import { Cause, Effect, Layer, Logger, Option } from "effect";
@@ -24,6 +26,8 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
 
     const { handler, dispose } = HttpRouter.toWebHandler(
       HttpLayer.pipe(
+        Layer.provide(Layer.mock(BodyService)({})),
+        Layer.provide(Layer.mock(CheckInsService)({})),
         Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
         Layer.provide(Layer.mock(Auth)({ sessionOf, mcpResourceServer: Option.none() })),
