@@ -35,6 +35,14 @@ export { FavouritesService } from "./favourites.service.ts";
 
 export type { FavouritesServiceApi } from "./favourites.service.ts";
 
+export { FoodDaysService } from "./food-days.service.ts";
+
+export type { FoodDaysServiceApi } from "./food-days.service.ts";
+
+export { FoodEntriesService } from "./food-entries.service.ts";
+
+export type { FoodEntriesServiceApi } from "./food-entries.service.ts";
+
 export { FoodEntryStore } from "./food-entry.store.ts";
 
 export type { EatenFood, EatenFoodMatches, FoodEntryStoreApi } from "./food-entry.store.ts";
@@ -42,6 +50,10 @@ export type { EatenFood, EatenFoodMatches, FoodEntryStoreApi } from "./food-entr
 export { NutritionGoalStore } from "./nutrition-goal.store.ts";
 
 export type { NutritionGoalRecord, NutritionGoalStoreApi } from "./nutrition-goal.store.ts";
+
+export { NutritionGoalsService } from "./nutrition-goals.service.ts";
+
+export type { NutritionGoalsServiceApi } from "./nutrition-goals.service.ts";
 
 export { NutritionStorageError } from "./nutrition.errors.ts";
 
