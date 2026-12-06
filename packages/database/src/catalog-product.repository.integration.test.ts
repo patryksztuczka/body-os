@@ -152,6 +152,22 @@ describe("CatalogStore on Postgres", () => {
       }),
     );
 
+    it.effect("reads back the Nutrition Values it was given, without float noise", () =>
+      Effect.gen(function* () {
+        yield* seedCatalog;
+        const store = yield* CatalogStore;
+
+        const found = yield* store
+          .findFirstByBarcode([Barcode.make("5900820000165")])
+          .pipe(Effect.flatMap(Effect.fromOption));
+
+        assert.deepStrictEqual(
+          [found.nutritionValues.salt, found.nutritionValues.carbohydrates, found.packageAmount],
+          [0.1, 4, 200],
+        );
+      }),
+    );
+
     it.effect("hides from a User the products they replaced with a Personal Product", () =>
       Effect.gen(function* () {
         yield* seedCatalog;
