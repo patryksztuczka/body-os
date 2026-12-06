@@ -15,12 +15,13 @@ export {
   daysBetween,
   enumeratePeriod,
   isFreeDayNight,
+  resolvePeriod,
   shiftDay,
   utcDayFromDateTime,
   validatePeriod,
 } from "./day-math.ts";
 
-export type { DayPeriod } from "./day-math.ts";
+export type { DayPeriod, RequestedPeriod } from "./day-math.ts";
 
 export { DiagnosticsStorageError } from "./diagnostics.errors.ts";
 
@@ -28,11 +29,7 @@ export type { DiagnosticsServiceError } from "./diagnostics.errors.ts";
 
 export { DiagnosticsService } from "./diagnostics.service.ts";
 
-export type {
-  DiagnosticsServiceApi,
-  RecomputedDay,
-  TagCorrelationPeriod,
-} from "./diagnostics.service.ts";
+export type { CockpitDay, DiagnosticsServiceApi, RecomputedDay } from "./diagnostics.service.ts";
 
 export { DiagnosticsStore } from "./diagnostics.store.ts";
 

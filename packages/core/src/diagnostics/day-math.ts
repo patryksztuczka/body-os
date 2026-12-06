@@ -1,4 +1,7 @@
-import { DiagnosticsPeriodInvalidError } from "@body-os/domain/diagnostics/diagnostics.errors";
+import {
+  DiagnosticsPeriodInvalidError,
+  DiagnosticsPeriodTooLongError,
+} from "@body-os/domain/diagnostics/diagnostics.errors";
 import { Day } from "@body-os/domain/telemetry/day";
 import { DateTime, Result } from "effect";
 
@@ -45,6 +48,27 @@ export const validatePeriod = (
   from <= to
     ? Result.succeed({ from, to })
     : Result.fail(new DiagnosticsPeriodInvalidError({ from, to }));
+
+export interface RequestedPeriod {
+  readonly from?: Day | undefined;
+  readonly to?: Day | undefined;
+}
+
+export const resolvePeriod = (
+  requested: RequestedPeriod,
+  today: Day,
+  defaultDays: number,
+  maximumDays: number,
+): Result.Result<DayPeriod, DiagnosticsPeriodInvalidError | DiagnosticsPeriodTooLongError> => {
+  const to = requested.to ?? today;
+  const from = requested.from ?? shiftDay(to, -(defaultDays - 1));
+
+  return Result.flatMap(validatePeriod(from, to), (period) =>
+    daysBetween(period.from, period.to) + 1 > maximumDays
+      ? Result.fail(new DiagnosticsPeriodTooLongError({ ...period, maximumDays }))
+      : Result.succeed(period),
+  );
+};
 
 export const enumeratePeriod = (period: DayPeriod): ReadonlyArray<Day> => {
   const days: Array<Day> = [];

@@ -1,18 +1,21 @@
 import { addDays, enumerateDays, TelemetryProvider } from "@body-os/core/telemetry";
 import type { ProviderDailyTelemetry } from "@body-os/core/telemetry";
+import { Tag } from "@body-os/domain/context/check-in";
+import { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
 import {
   Experiment,
   ExperimentAdherence,
   ExperimentReport,
 } from "@body-os/domain/diagnostics/experiment";
+import { PeriodDiagnosis } from "@body-os/domain/diagnostics/period-diagnosis";
 import { TagCorrelationReport } from "@body-os/domain/diagnostics/tag-correlation";
 import { Day } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, layer } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Schema, Struct } from "effect";
 
 import { layerSeededPostgres, serveApp } from "../testing/app.ts";
 import type { SessionCookie } from "../testing/app.ts";
-import { callTool, read, send, ToolError, ToolResult } from "../testing/mcp.ts";
+import { callTool, ProgramResult, read, send, ToolError, ToolResult } from "../testing/mcp.ts";
 import type { Json } from "../testing/mcp.ts";
 
 const TAGGED_DAYS: ReadonlySet<string> = new Set([
@@ -25,13 +28,15 @@ const TAGGED_DAYS: ReadonlySet<string> = new Set([
   "2026-11-13",
 ]);
 
+const FEVER_DAY = "2026-09-15";
+
 const providerDay = (day: Day): ProviderDailyTelemetry => ({
   day,
   payloadHash: `hash-${day}`,
   coreMetrics: {
     hrvAverage: day >= "2026-06-02" && day <= "2026-06-15" ? 70 : 60,
     hrvSamples: [],
-    restingHeartRate: 50,
+    restingHeartRate: day === FEVER_DAY ? 56 : 50,
     firstHalfNightHeartRate: 52,
     allDayStress: 25,
     nightStress: TAGGED_DAYS.has(addDays(day, -1)) ? 22 : 14,
@@ -39,7 +44,7 @@ const providerDay = (day: Day): ProviderDailyTelemetry => ({
     sleepDurationSeconds: 27_000,
     sleepOnsetAt: null,
     wakeAt: null,
-    skinTemperatureDeviationCelsius: 0,
+    skinTemperatureDeviationCelsius: day === FEVER_DAY ? 0.8 : 0,
     respirationRate: 14,
     steps: 9_000,
     trainingLoad: null,
@@ -84,6 +89,10 @@ const json = <S extends Schema.Top>(schema: S, response: Response) =>
   );
 
 const ExperimentList = Schema.Struct({ experiments: Schema.Array(Experiment) });
+
+const OpenApiPaths = Schema.Struct({
+  paths: Schema.Record(Schema.String, Schema.Struct({ get: Schema.optional(Schema.Unknown) })),
+});
 
 const ALICE = "Bearer alice-token";
 
@@ -384,6 +393,210 @@ describe("Diagnostics capabilities on Postgres", () => {
           missing.content.map((part) => part.text).join(""),
           "ExperimentNotFoundError",
         );
+      }),
+    );
+
+    it.effect("answers the Daily Cockpit over HttpApi and MCP with the Day's data", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        yield* sync(handler, "2026-07-10", "2026-08-09");
+        yield* sync(handler, "2026-08-10", "2026-09-09");
+        yield* sync(handler, "2026-09-10", "2026-09-15");
+
+        const started = yield* json(
+          Experiment,
+          yield* send(
+            handler,
+            request("session=alice", "POST", "/diagnostics/experiments", {
+              intervention: "spacer po kolacji",
+              hypothesis: "Niższe tętno spoczynkowe",
+              startDay: "2026-09-10",
+              endDay: "2026-09-23",
+              targetSignals: ["resting_heart_rate"],
+            }),
+          ),
+        );
+
+        yield* send(
+          handler,
+          request(
+            "session=alice",
+            "PUT",
+            `/diagnostics/experiments/${started.id}/adherence/${FEVER_DAY}`,
+            { adhered: true },
+          ),
+        );
+
+        yield* send(
+          handler,
+          request("session=alice", "PUT", `/context/check-ins/${FEVER_DAY}`, {
+            tags: ["sauna"],
+            energy: 2,
+          }),
+        );
+
+        const overHttp = yield* json(
+          DailyCockpit,
+          yield* send(
+            handler,
+            request("session=alice", "GET", `/diagnostics/cockpit?day=${FEVER_DAY}`),
+          ),
+        );
+
+        const { result } = yield* read(
+          ToolResult(DailyCockpit),
+          yield* send(handler, callTool(ALICE, "body_os.get_daily_cockpit", { day: FEVER_DAY })),
+        );
+
+        const { result: forBob } = yield* read(
+          ToolResult(DailyCockpit),
+          yield* send(handler, callTool(BOB, "body_os.get_daily_cockpit", { day: FEVER_DAY })),
+        );
+
+        const [, , restingHeartRate] = overHttp.facts;
+        const [experimentDay] = overHttp.experiments;
+
+        assert.strictEqual(overHttp.day, FEVER_DAY);
+        assert.strictEqual(overHttp.overallSeverity, "alert");
+        assert.strictEqual(overHttp.headline, "Wczesny sygnał infekcji lub stanu zapalnego");
+        assert.strictEqual(overHttp.findings[0]?.ruleId, "health_early_infection");
+        assert.strictEqual(restingHeartRate?.value, 56);
+        assert.strictEqual(restingHeartRate?.baselineMean, 50);
+        assert.strictEqual(restingHeartRate?.direction, "higher");
+        assert.isTrue(overHttp.checkIn.logged);
+        assert.strictEqual(overHttp.checkIn.checkIn?.energy, 2);
+        assert.strictEqual(experimentDay?.experiment.id, started.id);
+        assert.strictEqual(experimentDay?.dayOfExperiment, 6);
+        assert.strictEqual(experimentDay?.plannedDays, 14);
+        assert.isTrue(experimentDay?.adherence?.adhered);
+        assert.deepStrictEqual(
+          overHttp.dayStrip.map((day) => [String(day.day), day.completeness, day.severity]),
+          [
+            ["2026-09-09", 0.86, "ok"],
+            ["2026-09-10", 0.86, "ok"],
+            ["2026-09-11", 0.86, "ok"],
+            ["2026-09-12", 0.86, "ok"],
+            ["2026-09-13", 0.86, "ok"],
+            ["2026-09-14", 0.86, "ok"],
+            [FEVER_DAY, 1, "alert"],
+          ],
+        );
+        assert.isFalse(result.isError ?? false);
+        assert.deepStrictEqual(
+          Struct.omit(result.structuredContent, ["computedAt"]),
+          Struct.omit(overHttp, ["computedAt"]),
+        );
+        assert.strictEqual(forBob.structuredContent.headline, "Brak danych z zegarka");
+        assert.isTrue(forBob.structuredContent.facts.every((fact) => fact.value === null));
+        assert.deepStrictEqual(forBob.structuredContent.experiments, []);
+      }),
+    );
+
+    it.effect("diagnoses a Period over HttpApi, MCP and code mode in one call", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        const overHttp = yield* json(
+          PeriodDiagnosis,
+          yield* send(
+            handler,
+            request(
+              "session=alice",
+              "GET",
+              "/diagnostics/period-diagnosis?from=2026-09-02&to=2026-09-15",
+            ),
+          ),
+        );
+
+        const { result } = yield* read(
+          ToolResult(PeriodDiagnosis),
+          yield* send(
+            handler,
+            callTool(ALICE, "body_os.diagnose_period", { from: "2026-09-02", to: "2026-09-15" }),
+          ),
+        );
+
+        const { result: program } = yield* read(
+          ToolResult(ProgramResult),
+          yield* send(
+            handler,
+            callTool(ALICE, "execute", {
+              code: 'const d = await tools["body_os.diagnose_period"]({ from: "2026-09-02", to: "2026-09-15" }); return [d.overallSeverity, ...d.findings.map((f) => f.ruleId), ...d.experiments.map((r) => r.experiment.intervention)];',
+            }),
+          ),
+        );
+
+        const tooLong = yield* send(
+          handler,
+          request(
+            "session=alice",
+            "GET",
+            "/diagnostics/period-diagnosis?from=2025-09-01&to=2026-09-15",
+          ),
+        );
+
+        const { result: reversed } = yield* read(
+          ToolError,
+          yield* send(
+            handler,
+            callTool(ALICE, "body_os.diagnose_period", { from: "2026-09-15", to: "2026-09-02" }),
+          ),
+        );
+
+        const restingHeartRate = overHttp.trends.find(
+          (trend) => trend.signal === "resting_heart_rate",
+        );
+
+        assert.strictEqual(overHttp.days, 14);
+        assert.strictEqual(overHttp.telemetryDays, 14);
+        assert.strictEqual(overHttp.overallSeverity, "alert");
+        assert.deepStrictEqual(
+          overHttp.findings.map((finding) => [String(finding.ruleId), finding.days.map(String)]),
+          [["health_early_infection", [FEVER_DAY]]],
+        );
+        assert.strictEqual(restingHeartRate?.baselineMean, 50);
+        assert.strictEqual(restingHeartRate?.latestValue, 56);
+        assert.strictEqual(restingHeartRate?.sampleCount, 14);
+        assert.deepStrictEqual(overHttp.pillarsNotAssessed, ["training", "body_composition"]);
+        assert.strictEqual(overHttp.context.checkInDays, 1);
+        assert.deepStrictEqual(overHttp.context.topTags, [{ tag: Tag.make("sauna"), days: 1 }]);
+        assert.deepStrictEqual(overHttp.tagCorrelations.collecting, [
+          { tag: Tag.make("sauna"), nWith: 0, nWithout: 0 },
+        ]);
+        assert.deepStrictEqual(
+          overHttp.experiments.map((report) => report.experiment.intervention),
+          ["spacer po kolacji"],
+        );
+        assert.deepStrictEqual(
+          Struct.omit(result.structuredContent, ["computedAt"]),
+          Struct.omit(overHttp, ["computedAt"]),
+        );
+        assert.deepStrictEqual(program.structuredContent.result, [
+          "alert",
+          "health_early_infection",
+          "spacer po kolacji",
+        ]);
+        assert.deepStrictEqual(program.structuredContent.toolCalls, ["body_os.diagnose_period"]);
+        assert.strictEqual(tooLong.status, 400);
+        assert.include(
+          reversed.content.map((part) => part.text).join(""),
+          "DiagnosticsPeriodInvalidError",
+        );
+      }),
+    );
+
+    it.effect("lists both answers in the OpenAPI document", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        const document = yield* json(
+          OpenApiPaths,
+          yield* send(handler, new Request("http://localhost/api/openapi.json")),
+        );
+
+        assert.isDefined(document.paths["/api/diagnostics/cockpit"]?.get);
+        assert.isDefined(document.paths["/api/diagnostics/period-diagnosis"]?.get);
       }),
     );
   });

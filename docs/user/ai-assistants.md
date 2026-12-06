@@ -1,6 +1,8 @@
 # Łączenie asystenta AI
 
-Możesz pozwolić asystentowi AI, który obsługuje MCP, takiemu jak Claude czy Cursor, działać w Twoim imieniu. Potrafi sprawdzić, na jakim koncie działa, prowadzić Twój [codzienny check-in](check-in.md), zapisywać i odczytywać ważenia, obwody i badania krwi ([Ciało i badania krwi](body.md)) zapisywać i czytać Twoje treningi siłowe ([Trening siłowy](training.md)) oraz szukać wzorców w Twoich nocach i prowadzić eksperymenty ([Wzorce i eksperymenty](patterns-and-experiments.md)). Kolejne narzędzia body-os dojdą tutaj, gdy powstaną.
+Możesz pozwolić asystentowi AI, który obsługuje MCP, takiemu jak Claude czy Cursor, działać w Twoim imieniu. Potrafi sprawdzić, na jakim koncie działa, prowadzić Twój [codzienny check-in](check-in.md), zapisywać i odczytywać ważenia, obwody i badania krwi ([Ciało i badania krwi](body.md)) zapisywać i czytać Twoje treningi siłowe ([Trening siłowy](training.md)) szukać wzorców w Twoich nocach i prowadzić eksperymenty ([Wzorce i eksperymenty](patterns-and-experiments.md)) oraz powiedzieć, jak stoisz dziś i co działo się w wybranym okresie ([Dziś i analiza okresu](today-and-analysis.md)). Kolejne narzędzia body-os dojdą tutaj, gdy powstaną.
+
+Gdy pytasz o ogólny obraz, na przykład „Jak mi idzie?”, asystent dostaje analizę okresu w jednym kroku: trendy, wnioski, wzorce, check-iny i eksperymenty naraz.
 
 ## Połącz
 

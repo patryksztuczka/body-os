@@ -32,6 +32,7 @@ import { McpLayer } from "./mcp/mcp.layer.ts";
 
 const DiagnosticsLayer = DiagnosticsService.layer.pipe(
   Layer.provide(DiagnosticsRepository.layer),
+  Layer.provide(ExperimentRepository.layer),
   Layer.provide(TelemetryRepository.layer),
   Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
 );

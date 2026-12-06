@@ -95,9 +95,11 @@ export const formatDecimalPl = (value: number): string => {
 export const formatValuePl = (value: number, unit: SignalUnit): string =>
   `${formatDecimalPl(value)} ${UNIT_LABELS_PL[unit]}`;
 
+export const formatSignedValuePl = (value: number, unit: SignalUnit): string =>
+  `${value > 0 ? "+" : ""}${formatValuePl(value, unit)}`;
+
 export const formatChangePl = (comparison: MeanComparison, unit: SignalUnit): string => {
-  const sign = comparison.delta > 0 ? "+" : "";
-  const absolute = `${sign}${formatValuePl(comparison.delta, unit)}`;
+  const absolute = formatSignedValuePl(comparison.delta, unit);
 
   if (comparison.percentDelta === null) {
     return absolute;

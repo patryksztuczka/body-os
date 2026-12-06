@@ -10,6 +10,7 @@ Find what you need by who you are.
 - [The daily check-in](user/check-in.md)
 - [Strength training](user/training.md)
 - [Patterns and experiments](user/patterns-and-experiments.md)
+- [Today and period analysis](user/today-and-analysis.md)
 
 ## I run, deploy or adopt the starter
 

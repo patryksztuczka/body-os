@@ -13,6 +13,7 @@ import { SqlClient } from "effect/sql";
 
 import { CheckInRepository } from "./check-in.repository.ts";
 import { DiagnosticsRepository } from "./diagnostics.repository.ts";
+import { ExperimentRepository } from "./experiment.repository.ts";
 import { TelemetryDatabaseLayer } from "./telemetry.repository.ts";
 import { PgTestLayer } from "./testing/pg-test.ts";
 
@@ -38,6 +39,7 @@ const BasePgLayer = Layer.effectDiscard(seedUsers).pipe(Layer.provideMerge(PgTes
 
 const StoresLayer = Layer.mergeAll(
   DiagnosticsRepository.layer,
+  ExperimentRepository.layer,
   TelemetryDatabaseLayer,
   CheckInRepository.layer,
 ).pipe(Layer.provideMerge(BasePgLayer));
