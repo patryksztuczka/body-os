@@ -9,6 +9,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@body-os/domain": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
