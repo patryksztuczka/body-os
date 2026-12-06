@@ -20,6 +20,9 @@
       "path": "packages/domain"
     },
     {
+      "path": "packages/garmin"
+    },
+    {
       "path": "packages/mail"
     },
     {
