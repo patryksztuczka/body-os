@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { m } from "../../../paraglide/messages.js";
 import { useAuthGateway } from "../api/auth-gateway-context.tsx";
-import { AuthPage, Notice } from "../components/auth-page.tsx";
+import { AuthPage, Notice, TEXT_LINK } from "../components/auth-page.tsx";
 import { absoluteUrl } from "../redirect-to.ts";
 import { EmailOnlyForm } from "./email-form.tsx";
 
@@ -24,7 +24,7 @@ export const ForgotPasswordPage = () => {
       ) : (
         <Notice>{m.auth_forgot_sent({ email: sentTo })}</Notice>
       )}
-      <Link to="/sign-in" className="text-sm underline underline-offset-4">
+      <Link to="/sign-in" className={`${TEXT_LINK} self-start`}>
         {m.auth_back_to_sign_in()}
       </Link>
     </AuthPage>

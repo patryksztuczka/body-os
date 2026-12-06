@@ -21,7 +21,7 @@
   "auth_password_confirm": "Powtórz hasło",
   "auth_password_mismatch": "Hasła się różnią.",
   "auth_forgot_password_link": "Nie pamiętasz hasła?",
-  "auth_or": "albo",
+  "auth_or": "albo e-mailem",
   "auth_continue_with": "Kontynuuj przez {provider}",
   "auth_session_expired": "Sesja wygasła. Zaloguj się ponownie, żeby kontynuować.",
   "auth_unverified": "Najpierw potwierdź e-mail. Właśnie wysłaliśmy nowy link na {email}.",
@@ -80,5 +80,8 @@
   "mcp_clients_empty": "Żaden asystent nie ma jeszcze Twojej zgody.",
   "mcp_client_since": "Zgoda od {date}",
   "mcp_clients_failed": "Nie udało się wczytać asystentów: {reason}",
-  "mcp_retry": "Spróbuj ponownie"
+  "mcp_retry": "Spróbuj ponownie",
+  "brand_headline": "Twoje ciało, mierzone Twoją miarą.",
+  "brand_body": "Zegarek, waga, badania krwi i krótki check-in. Każdy sygnał porównany z Twoją własną normą, nie ze średnią.",
+  "brand_privacy": "Twoje dane zostają w Twojej bazie. Asystent widzi je dopiero po Twojej zgodzie."
 }

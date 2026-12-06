@@ -7,15 +7,104 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:root {
+  --page: #fdfdff;
+  --ink-primary: #1b2236;
+  --ink-secondary: #687190;
+  --ink-tertiary: #8a91ab;
+  --ink-on-haze: #ffffff;
+  --surface-card: #ffffff;
+  --surface-quiet: #edeff8;
+  --surface-divider: rgba(27, 34, 54, 0.085);
+  --surface-glass: rgba(255, 255, 255, 0.22);
+  --surface-glass-border: rgba(255, 255, 255, 0.36);
+  --tint-primary: #4355c7;
+  --tint-primary-top: #5466d6;
+  --tint-soft: rgba(67, 85, 199, 0.11);
+  --status-alert: #c03a4b;
+  --status-alert-bg: #fdecef;
+
+  --brand: var(--tint-primary);
+  --background: var(--page);
+  --foreground: var(--ink-primary);
+  --card: var(--surface-card);
+  --card-foreground: var(--ink-primary);
+  --primary: var(--tint-primary);
+  --primary-foreground: var(--ink-on-haze);
+  --secondary: var(--surface-quiet);
+  --secondary-foreground: var(--ink-primary);
+  --muted: var(--surface-quiet);
+  --muted-foreground: var(--ink-secondary);
+  --accent: var(--surface-quiet);
+  --accent-foreground: var(--ink-primary);
+  --destructive: var(--status-alert);
+  --border: rgba(27, 34, 54, 0.12);
+  --input: rgba(27, 34, 54, 0.063);
+  --ring: var(--tint-primary);
+}
+
 @theme inline {
-  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader", "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-page: var(--page);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+  --color-ink-on-haze: var(--ink-on-haze);
+  --color-surface-card: var(--surface-card);
+  --color-surface-quiet: var(--surface-quiet);
+  --color-surface-divider: var(--surface-divider);
+  --color-surface-glass: var(--surface-glass);
+  --color-surface-glass-border: var(--surface-glass-border);
+  --color-tint-primary: var(--tint-primary);
+  --color-tint-primary-top: var(--tint-primary-top);
+  --color-tint-soft: var(--tint-soft);
+  --color-status-alert: var(--status-alert);
+  --color-status-alert-bg: var(--status-alert-bg);
+
+  --radius-card: 30px;
+  --radius-panel: 20px;
+  --radius-control: 14px;
+  --radius-haze: 32px;
+
+  --shadow-card:
+    inset 0 1px 0 #ffffff, 0 22px 40px -22px rgba(28, 42, 110, 0.42),
+    0 3px 10px -3px rgba(28, 42, 110, 0.1);
+  --shadow-control: 0 1px 2px rgba(28, 42, 110, 0.06);
+  --shadow-tint: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 22px -12px rgba(42, 58, 158, 0.8);
+  --shadow-focus: 0 0 0 4px rgba(67, 85, 199, 0.11);
+  --shadow-focus-alert: 0 0 0 4px rgba(192, 58, 75, 0.12);
 }
 
 @utility font-display {
-  font-weight: 900;
-  font-stretch: 75%;
-  letter-spacing: -0.02em;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.022em;
+}
+
+@utility bg-haze {
+  background-color: #6e82c8;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(38, 54, 122, 0.26) 0%,
+      rgba(38, 54, 122, 0) 28%,
+      rgba(38, 54, 122, 0) 72%,
+      rgba(38, 54, 122, 0.38) 100%
+    ),
+    radial-gradient(
+      ellipse 80% 40% at 82% 34%,
+      rgba(246, 204, 230, 0.78) 0%,
+      rgba(246, 204, 230, 0) 100%
+    ),
+    linear-gradient(to bottom, #4964a7 0%, #7f92d5 34%, #ada6e2 60%, #3d549d 96%);
+}
+
+@utility text-on-haze {
+  color: var(--ink-on-haze);
+  text-shadow: 0 2px 40px rgba(34, 48, 116, 0.36);
 }
 
 @layer base {
@@ -24,6 +113,6 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
   }
 }

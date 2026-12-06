@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { m } from "../../../paraglide/messages.js";
 import { useAuthGateway } from "../api/auth-gateway-context.tsx";
-import { AuthPage, Notice, PRIMARY_ACTION } from "../components/auth-page.tsx";
+import { AuthPage, Notice, TEXT_LINK } from "../components/auth-page.tsx";
 import { SocialButtons } from "../components/social-buttons.tsx";
 import { absoluteUrl, safeRedirectTo } from "../redirect-to.ts";
 import { SignUpForm } from "./auth-form.schema.ts";
@@ -46,8 +46,8 @@ export const SignUpPage = () => {
 
   return (
     <AuthPage title={m.auth_sign_up_title()} description={m.auth_sign_up_description()}>
-      <SocialButtons redirectTo={redirectTo} />
-      <form noValidate className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <SocialButtons redirectTo={redirectTo} onFailure={setFailure} />
+      <form noValidate className="flex flex-col gap-2" onSubmit={onSubmit}>
         <FormField
           id="name"
           autoComplete="name"
@@ -71,16 +71,18 @@ export const SignUpPage = () => {
           error={errors.password === undefined ? undefined : m.auth_password_invalid()}
           {...form.register("password")}
         />
-        {failure === undefined ? undefined : (
-          <Notice tone="error">{m.auth_failed({ reason: failure })}</Notice>
-        )}
-        <Button type="submit" className={PRIMARY_ACTION} disabled={isSubmitting}>
-          {m.auth_sign_up_submit()}
-        </Button>
+        <div className="flex flex-col gap-3">
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {m.auth_sign_up_submit()}
+          </Button>
+          {failure === undefined ? undefined : (
+            <Notice tone="error">{m.auth_failed({ reason: failure })}</Notice>
+          )}
+        </div>
       </form>
       <Link
         to={`/sign-in?redirectTo=${encodeURIComponent(redirectTo)}`}
-        className="text-center text-sm underline underline-offset-4"
+        className={`${TEXT_LINK} self-center`}
       >
         {m.auth_to_sign_in()}
       </Link>

@@ -1,21 +1,19 @@
 import { consents, mcpClientProfile } from "@body-os/client-runtime/identity";
 import type { Consent } from "@body-os/client-runtime/identity";
 import { Button } from "@body-os/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@body-os/ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@body-os/ui/components/card";
 import { Input } from "@body-os/ui/components/input";
+import { Label } from "@body-os/ui/components/label";
+import { cn } from "@body-os/ui/lib/utils";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { DateTime, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
 
 import { m } from "../../../paraglide/messages.js";
 import { getLocale } from "../../../paraglide/runtime.js";
+import { PageHeading } from "../../../shared/components/page-heading.tsx";
 import { failureMessage } from "./consent-failure.ts";
 
 const MCP_PATH = "/api/mcp";
@@ -32,20 +30,38 @@ const ServerAddress = () => {
   };
 
   return (
-    <div className="grid gap-2">
-      <label htmlFor="mcp-server-address" className="text-sm font-medium">
-        {m.mcp_server_label()}
-      </label>
-      <div className="flex gap-2">
-        <Input id="mcp-server-address" readOnly value={address} className="font-mono" />
-        <Button type="button" variant="outline" onClick={copy}>
-          {copied ? m.mcp_copied() : m.mcp_copy()}
-        </Button>
+    <Card>
+      <div className="grid gap-[7px]">
+        <Label htmlFor="mcp-server-address">{m.mcp_server_label()}</Label>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <Input id="mcp-server-address" readOnly value={address} className="font-mono text-sm" />
+          <Button type="button" onClick={copy}>
+            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+            <span className="grid justify-items-center">
+              <span
+                aria-hidden={copied}
+                className={cn("col-start-1 row-start-1", copied && "invisible")}
+              >
+                {m.mcp_copy()}
+              </span>
+              <span
+                aria-hidden={!copied}
+                className={cn("col-start-1 row-start-1", !copied && "invisible")}
+              >
+                {m.mcp_copied()}
+              </span>
+            </span>
+          </Button>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">{m.mcp_server_hint()}</p>
-    </div>
+      <p className="pl-1 text-[13px] leading-[18px] text-pretty text-ink-secondary">
+        {m.mcp_server_hint()}
+      </p>
+    </Card>
   );
 };
+
+const ROW = "flex min-h-[66px] flex-col justify-center gap-1 py-3";
 
 const ConsentRow = ({ consent }: { readonly consent: Consent }) => {
   const profile = useAtomValue(mcpClientProfile(consent.clientId));
@@ -58,9 +74,11 @@ const ConsentRow = ({ consent }: { readonly consent: Consent }) => {
   const since = DateTime.toDateUtc(consent.createdAt).toLocaleDateString(getLocale());
 
   return (
-    <li className="flex flex-col gap-1 py-3">
-      <span className="font-medium">{name}</span>
-      <span className="text-sm text-muted-foreground">{m.mcp_client_since({ date: since })}</span>
+    <li className={ROW}>
+      <span className="text-[15px] leading-5 font-medium text-ink-primary">{name}</span>
+      <span className="text-[13px] leading-[18px] text-ink-secondary">
+        {m.mcp_client_since({ date: since })}
+      </span>
     </li>
   );
 };
@@ -72,38 +90,50 @@ const ConnectedClients = () => {
   const failure = failureMessage(list);
 
   return (
-    <div className="grid gap-3" aria-busy={list.waiting}>
-      <h3 className="text-base font-semibold">{m.mcp_clients_title()}</h3>
-      {failure === undefined ? undefined : (
-        <div role="alert" className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-destructive">{failure}</span>
-          <Button variant="outline" size="sm" onClick={refresh}>
-            {m.mcp_retry()}
-          </Button>
-        </div>
-      )}
-      {items === undefined ? undefined : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.mcp_clients_empty()}</p>
-      ) : (
-        <ul className="divide-y">
-          {items.map((consent) => (
-            <ConsentRow key={consent.id} consent={consent} />
-          ))}
-        </ul>
-      )}
-    </div>
+    <Card aria-busy={list.waiting} className="gap-2">
+      <CardHeader>
+        <CardTitle>
+          <h3>{m.mcp_clients_title()}</h3>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col">
+        {failure === undefined ? undefined : (
+          <div role="alert" className={cn(ROW, "flex-row items-center justify-between gap-3")}>
+            <span className="text-sm leading-5 text-status-alert">{failure}</span>
+            <Button variant="outline" onClick={refresh}>
+              {m.mcp_retry()}
+            </Button>
+          </div>
+        )}
+        {items === undefined ? (
+          failure === undefined ? (
+            <div aria-hidden="true" className={ROW}>
+              <span className="h-5 w-32 animate-pulse rounded-full bg-surface-quiet" />
+              <span className="h-[18px] w-24 animate-pulse rounded-full bg-surface-quiet" />
+            </div>
+          ) : undefined
+        ) : items.length === 0 ? (
+          <p className={cn(ROW, "text-[15px] leading-5 text-ink-secondary")}>
+            {m.mcp_clients_empty()}
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-surface-divider">
+            {items.map((consent) => (
+              <ConsentRow key={consent.id} consent={consent} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 };
 
 export const McpPage = () => (
-  <Card>
-    <CardHeader>
-      <CardTitle>{m.mcp_title()}</CardTitle>
-      <CardDescription>{m.mcp_description()}</CardDescription>
-    </CardHeader>
-    <CardContent className="grid gap-8">
+  <section className="flex w-full max-w-[520px] flex-col gap-7">
+    <PageHeading title={m.mcp_title()} description={m.mcp_description()} />
+    <div className="flex flex-col gap-4">
       <ServerAddress />
       <ConnectedClients />
-    </CardContent>
-  </Card>
+    </div>
+  </section>
 );

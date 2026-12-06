@@ -1,30 +1,24 @@
 import type { ReactNode } from "react";
 
-export const PRIMARY_ACTION = "h-11 w-full rounded-[10px] text-[15px] font-semibold";
+import { PageHeading } from "../../../shared/components/page-heading.tsx";
 
-export const SECONDARY_ACTION = `${PRIMARY_ACTION} border-[1.5px] border-foreground`;
+export const TEXT_LINK =
+  "rounded-sm text-sm font-medium text-tint-primary underline-offset-4 outline-none hover:underline focus-visible:underline";
 
 export const AuthPage = ({
+  lead,
   title,
   description,
   children,
 }: {
+  readonly lead?: ReactNode;
   readonly title: string;
   readonly description?: ReactNode;
   readonly children?: ReactNode;
 }) => (
-  <section className="mx-auto flex w-full max-w-sm flex-col gap-8 pt-6 sm:pt-12">
-    <div className="flex flex-col gap-3">
-      <h2 className="font-display text-[40px] leading-[42px] text-balance">
-        {title}
-        <span className="text-brand">.</span>
-      </h2>
-      {description === undefined ? undefined : (
-        <p className="text-[15px] leading-[23px] text-pretty text-muted-foreground">
-          {description}
-        </p>
-      )}
-    </div>
+  <section className="flex w-full max-w-[380px] flex-col gap-7">
+    {lead}
+    <PageHeading title={title} description={description} />
     {children}
   </section>
 );
@@ -40,8 +34,8 @@ export const Notice = ({
     role={tone === "error" ? "alert" : "status"}
     className={
       tone === "error"
-        ? "rounded-[10px] border-[1.5px] border-destructive/40 px-4 py-3 text-sm text-destructive"
-        : "rounded-[10px] bg-muted px-4 py-3 text-sm text-foreground"
+        ? "rounded-control bg-status-alert-bg px-4 py-3 text-sm leading-5 text-status-alert"
+        : "rounded-control bg-surface-quiet px-4 py-3 text-sm leading-5 text-ink-primary"
     }
   >
     {children}
@@ -49,9 +43,9 @@ export const Notice = ({
 );
 
 export const Divider = ({ label }: { readonly label: string }) => (
-  <div className="flex items-center gap-3 font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
-    <span className="h-px flex-1 bg-border" />
+  <div className="flex items-center gap-3.5 text-[13px] leading-4 text-ink-secondary">
+    <span className="h-px flex-1 bg-surface-divider" />
     {label}
-    <span className="h-px flex-1 bg-border" />
+    <span className="h-px flex-1 bg-surface-divider" />
   </div>
 );

@@ -6,14 +6,14 @@ import { Link, useSearchParams } from "react-router";
 
 import { m } from "../../../paraglide/messages.js";
 import { useAuthGateway } from "../api/auth-gateway-context.tsx";
-import { AuthPage, Notice, PRIMARY_ACTION } from "../components/auth-page.tsx";
+import { AuthPage, Notice } from "../components/auth-page.tsx";
 import { ResetPasswordForm } from "./auth-form.schema.ts";
 import type { ResetPasswordFormValues, ResetPasswordInput } from "./auth-form.schema.ts";
 import { FormField } from "./form-field.tsx";
 
 const ExpiredLink = () => (
   <AuthPage title={m.auth_reset_invalid_title()} description={m.auth_reset_invalid_body()}>
-    <Button asChild className={PRIMARY_ACTION}>
+    <Button asChild className="w-full">
       <Link to="/forgot-password">{m.auth_reset_request_new()}</Link>
     </Button>
   </AuthPage>
@@ -41,7 +41,7 @@ const NewPasswordForm = ({ token }: { readonly token: string }) => {
   if (done) {
     return (
       <AuthPage title={m.auth_reset_done_title()} description={m.auth_reset_done_body()}>
-        <Button asChild className={PRIMARY_ACTION}>
+        <Button asChild className="w-full">
           <Link to="/sign-in">{m.auth_sign_in_submit()}</Link>
         </Button>
       </AuthPage>
@@ -50,7 +50,7 @@ const NewPasswordForm = ({ token }: { readonly token: string }) => {
 
   return (
     <AuthPage title={m.auth_reset_title()} description={m.auth_reset_description()}>
-      <form noValidate className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <form noValidate className="flex flex-col gap-2" onSubmit={onSubmit}>
         <FormField
           id="password"
           type="password"
@@ -67,12 +67,14 @@ const NewPasswordForm = ({ token }: { readonly token: string }) => {
           error={errors.confirm === undefined ? undefined : m.auth_password_mismatch()}
           {...form.register("confirm")}
         />
-        {failure === undefined ? undefined : (
-          <Notice tone="error">{m.auth_failed({ reason: failure })}</Notice>
-        )}
-        <Button type="submit" className={PRIMARY_ACTION} disabled={isSubmitting}>
-          {m.auth_reset_submit()}
-        </Button>
+        <div className="flex flex-col gap-3">
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {m.auth_reset_submit()}
+          </Button>
+          {failure === undefined ? undefined : (
+            <Notice tone="error">{m.auth_failed({ reason: failure })}</Notice>
+          )}
+        </div>
       </form>
     </AuthPage>
   );

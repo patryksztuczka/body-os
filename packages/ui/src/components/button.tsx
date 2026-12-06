@@ -6,22 +6,24 @@ import type { ComponentProps } from "react";
 import { cn } from "../lib/utils.ts";
 
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full font-sans text-[15px] leading-5 font-medium whitespace-nowrap transition-[background-color,box-shadow,filter,opacity] outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
-        destructive: "bg-destructive text-white shadow-xs hover:bg-destructive/90",
-        outline: "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        default:
+          "bg-tint-primary bg-linear-to-b from-tint-primary-top to-tint-primary font-semibold text-ink-on-haze shadow-tint hover:brightness-105 focus-visible:shadow-[var(--shadow-tint),var(--shadow-focus)]",
+        destructive: "bg-status-alert font-semibold text-ink-on-haze hover:brightness-105",
+        outline:
+          "border border-border bg-surface-card text-ink-primary shadow-control hover:bg-surface-quiet",
+        secondary: "bg-surface-quiet text-ink-primary hover:bg-surface-quiet/70",
+        ghost: "text-ink-primary hover:bg-surface-quiet",
+        link: "rounded-none text-tint-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
+        default: "h-11 px-5",
+        sm: "h-9 gap-1.5 px-4 text-sm",
+        lg: "h-12 px-6 text-base",
+        icon: "size-11",
       },
     },
     defaultVariants: {

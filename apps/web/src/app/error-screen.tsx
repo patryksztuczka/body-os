@@ -1,6 +1,7 @@
 import { Button } from "@body-os/ui/components/button";
 
 import { m } from "../paraglide/messages.js";
+import { PageHeading } from "../shared/components/page-heading.tsx";
 
 interface ErrorScreenProps {
   readonly title: string;
@@ -9,31 +10,15 @@ interface ErrorScreenProps {
 }
 
 export const ErrorScreen = ({ title, description, reload = false }: ErrorScreenProps) => (
-  <section className="flex flex-col items-center gap-7 pt-8 pb-12 text-center sm:pt-[72px]">
-    <div className="flex flex-col items-center gap-3.5">
-      <h2 className="font-display text-[44px] leading-[0.97] sm:text-[60px]">
-        {title}
-        <span className="text-brand">.</span>
-      </h2>
-      <p className="max-w-[460px] text-[17px] leading-[27px] text-muted-foreground">
-        {description}
-      </p>
-    </div>
-    <div className="flex flex-wrap justify-center gap-3">
+  <section className="flex w-full max-w-[380px] flex-col gap-7">
+    <PageHeading title={title} description={description} />
+    <div className="flex flex-col gap-2.5 sm:flex-row">
       {reload ? (
-        <Button
-          type="button"
-          className="h-11 rounded-[10px] px-[22px] text-[15px] font-semibold"
-          onClick={() => globalThis.location.reload()}
-        >
+        <Button type="button" className="sm:flex-1" onClick={() => globalThis.location.reload()}>
           {m.error_reload()}
         </Button>
       ) : undefined}
-      <Button
-        asChild
-        variant={reload ? "outline" : "default"}
-        className="h-11 rounded-[10px] border-[1.5px] border-foreground px-[22px] text-[15px] font-semibold"
-      >
+      <Button asChild variant={reload ? "outline" : "default"} className="sm:flex-1">
         <a href="/">{m.nav_home()}</a>
       </Button>
     </div>

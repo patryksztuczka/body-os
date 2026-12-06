@@ -6,10 +6,12 @@ import { AsyncResult } from "effect/reactivity";
 
 const socialProviders = (
   result: AsyncResult.AsyncResult<SignInMethods, unknown>,
-): ReadonlyArray<SocialProvider> =>
-  Option.match(AsyncResult.value(result), {
-    onNone: () => [],
-    onSome: (methods) => methods.socialProviders,
-  });
+): ReadonlyArray<SocialProvider> | undefined =>
+  AsyncResult.isInitial(result)
+    ? undefined
+    : Option.match(AsyncResult.value(result), {
+        onNone: () => [],
+        onSome: (methods) => methods.socialProviders,
+      });
 
 export const useSocialProviders = () => useAtomValue(signInMethods, socialProviders);

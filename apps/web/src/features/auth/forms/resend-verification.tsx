@@ -28,16 +28,16 @@ export const ResendVerification = ({ email }: { readonly email: string }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      {state === "failed" ? <Notice tone="error">{m.auth_failed({ reason })}</Notice> : undefined}
       <Button
         type="button"
-        variant="link"
-        className="h-auto self-start p-0 font-semibold text-foreground underline"
+        variant="secondary"
+        className="self-start"
         disabled={state === "sending"}
         onClick={resend}
       >
         {m.auth_resend()}
       </Button>
+      {state === "failed" ? <Notice tone="error">{m.auth_failed({ reason })}</Notice> : undefined}
     </div>
   );
 };
