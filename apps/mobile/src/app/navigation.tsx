@@ -18,7 +18,7 @@ const RootStack = createNativeStackNavigator({
     SignIn: {
       if: useIsSignedOut,
       screen: SignInScreen,
-      options: { title: m.auth_sign_in_title() },
+      options: { headerShown: false },
     },
     Main: {
       if: useIsSignedIn,

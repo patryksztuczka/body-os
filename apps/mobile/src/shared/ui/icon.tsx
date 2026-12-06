@@ -11,6 +11,10 @@ const paths = {
   plus: "M12 5v14M5 12h14",
   watch: "M12 7.5v5.5M12 16.5v.01M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z",
   alert: "M12 4 21 19.5H3L12 4ZM12 10v4.5M12 17.2v.01",
+  clock: "M12 7.5V12l3 2M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  eye: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z",
+  eyeOff: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12ZM4 4l16 16",
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -31,6 +35,9 @@ export const Icon = ({ name, color, size = 22 }: IconProps) => (
       strokeLinejoin="round"
     />
     {name === "body" ? <Circle cx={12} cy={4} r={2} stroke={color} strokeWidth={1.7} /> : undefined}
+    {name === "eye" || name === "eyeOff" ? (
+      <Circle cx={12} cy={12} r={3} stroke={color} strokeWidth={1.7} />
+    ) : undefined}
     {name === "account" ? (
       <Circle cx={12} cy={9} r={3.5} stroke={color} strokeWidth={1.7} />
     ) : undefined}

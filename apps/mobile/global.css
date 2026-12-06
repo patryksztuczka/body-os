@@ -45,6 +45,7 @@
 
 @theme {
   --font-serif: "Newsreader_400Regular";
+  --font-serif-italic: "Newsreader_400Regular_Italic";
   --font-serif-medium: "Newsreader_500Medium";
   --font-sans: "Geist_400Regular";
   --font-sans-medium: "Geist_500Medium";

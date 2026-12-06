@@ -34,11 +34,11 @@ APP_VARIANT=development EXPO_PUBLIC_API_URL=http://10.0.2.2:<web port> pnpm exec
 
 `APP_VARIANT` picks one of three builds, which can sit side by side on one device:
 
-| `APP_VARIANT`           | Name                | Bundle id and package    | URL scheme        |
-| ----------------------- | ------------------- | ------------------------ | ----------------- |
-| `development`           | `body-os (dev)`     | `com.bodyos.app.dev`     | `body-os-dev`     |
-| `preview`               | `body-os (preview)` | `com.bodyos.app.preview` | `body-os-preview` |
-| `production` (or unset) | `body-os`           | `com.bodyos.app`         | `body-os`         |
+| `APP_VARIANT`           | Name               | Bundle id and package    | URL scheme        |
+| ----------------------- | ------------------ | ------------------------ | ----------------- |
+| `development`           | `BodyOS (dev)`     | `com.bodyos.app.dev`     | `body-os-dev`     |
+| `preview`               | `BodyOS (preview)` | `com.bodyos.app.preview` | `body-os-preview` |
+| `production` (or unset) | `BodyOS`           | `com.bodyos.app`         | `body-os`         |
 
 `app.config.ts` holds the table. The api trusts all three schemes as origins (`packages/auth/src/better-auth.ts`), so a new variant needs its scheme added there too.
 
@@ -135,4 +135,11 @@ npx eas-cli build --profile preview --platform ios
 
 ## Icons
 
-The icon is the template's beaver on a white background, kept until the project has its own mark; a new icon replaces the three files below. iOS refuses transparent icons, so `assets/icon.png` is flattened onto white. `assets/adaptive-icon.png` is the beaver alone, shrunk to fit Android's safe zone, on the white background colour from `app.config.ts`. `assets/splash-icon.png` is the beaver for the white launch screen.
+The icon, the splash and the web favicon come from the Paper file _Body OS · Design System & iPhone_, page "Eksport · ikony i splash", exported at 1x. A new mark means a new export of every file below.
+
+- `assets/icon.png`: the mark on the Dawn haze, 1024 px, square and opaque. iOS refuses transparent icons and rounds the corners itself.
+- `assets/adaptive-icon.png`: the white mark alone on a transparent ground, inside Android's safe zone. It is also the monochrome icon. `assets/adaptive-icon-background.png` is the haze behind it.
+- `assets/splash.png`: the full launch screen on iOS, 1290×2796, the haze with the mark in the middle, drawn edge to edge with `enableFullScreenImage_legacy`.
+- `assets/splash-icon.png`: the white mark alone, which Android's launch screen draws on the haze colour `#6E82C8`.
+
+`src/app/app.tsx` hides the splash, with a short fade on iOS, once the fonts and the session have loaded and the first screen has laid out, so the haze of the splash runs straight into the haze of the first screen.

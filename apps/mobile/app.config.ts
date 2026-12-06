@@ -10,17 +10,17 @@ interface Variant {
 
 export const VARIANTS: Readonly<Record<AppVariant, Variant>> = {
   development: {
-    name: "body-os (dev)",
+    name: "BodyOS (dev)",
     identifier: "com.bodyos.app.dev",
     scheme: "body-os-dev",
   },
   preview: {
-    name: "body-os (preview)",
+    name: "BodyOS (preview)",
     identifier: "com.bodyos.app.preview",
     scheme: "body-os-preview",
   },
   production: {
-    name: "body-os",
+    name: "BodyOS",
     identifier: "com.bodyos.app",
     scheme: "body-os",
   },
@@ -36,10 +36,12 @@ export const appVariant = (value: string | undefined): AppVariant => {
   );
 };
 
-const WHITE = "#ffffff";
+const HAZE = "#6E82C8";
+
+const HAZE_DEEP = "#5A6FB5";
 
 const HEALTH_SHARE_USAGE =
-  "body-os czyta wagę, którą Mi Fitness zapisuje w Apple Health, i liczy z niej trend wagi.";
+  "BodyOS czyta wagę, którą Mi Fitness zapisuje w Apple Health, i liczy z niej trend wagi.";
 
 export const appConfig = (variant: AppVariant, apiUrl: string | undefined): ExpoConfig => {
   const { name, identifier, scheme } = VARIANTS[variant];
@@ -69,13 +71,26 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
     },
     android: {
       package: identifier,
-      adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: WHITE },
+      adaptiveIcon: {
+        foregroundImage: "./assets/adaptive-icon.png",
+        backgroundImage: "./assets/adaptive-icon-background.png",
+        monochromeImage: "./assets/adaptive-icon.png",
+        backgroundColor: HAZE_DEEP,
+      },
     },
     plugins: [
       "expo-secure-store",
       [
         "expo-splash-screen",
-        { image: "./assets/splash-icon.png", imageWidth: 200, backgroundColor: WHITE },
+        {
+          backgroundColor: HAZE,
+          ios: {
+            image: "./assets/splash.png",
+            enableFullScreenImage_legacy: true,
+            resizeMode: "cover",
+          },
+          android: { image: "./assets/splash-icon.png", imageWidth: 132 },
+        },
       ],
     ],
     extra: { appVariant: variant, apiUrl: apiUrl ?? null },
