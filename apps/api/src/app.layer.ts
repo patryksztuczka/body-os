@@ -1,6 +1,8 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
 import type { Mailer } from "@body-os/core/mail";
+import { TrainingService } from "@body-os/core/training";
+import { TrainingRepository } from "@body-os/database";
 import { MailpitMailer } from "@body-os/mail";
 import { Config, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
@@ -9,7 +11,10 @@ import type { SqlClient } from "effect/sql";
 import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
 
-export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer);
+export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
+  Layer.provide(TrainingService.layer),
+  Layer.provide(TrainingRepository.layer),
+);
 
 const isAuthPath = (pathname: string) =>
   pathname === "/api/auth" ||

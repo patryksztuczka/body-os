@@ -1,5 +1,6 @@
 import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
+import { TrainingService } from "@body-os/core/training";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
@@ -34,6 +35,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
   Effect.gen(function* () {
     const { handler, dispose } = HttpRouter.toWebHandler(
       McpLayer.pipe(
+        Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -176,7 +178,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity tools and code mode", () =>
+  it.effect("lists the Identity and Training tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -187,7 +189,21 @@ describe("McpLayer with access tokens", () => {
 
       assert.deepStrictEqual(
         result.tools.map((tool) => tool.name),
-        ["getCurrentUser", "search", "execute"],
+        [
+          "getCurrentUser",
+          "listExercises",
+          "createExercise",
+          "listTemplates",
+          "createTemplate",
+          "updateTemplate",
+          "removeTemplate",
+          "getPreviousPerformance",
+          "getTemplatePreviousPerformance",
+          "logStrengthSession",
+          "getTrainingLoad",
+          "search",
+          "execute",
+        ],
       );
     }),
   );
