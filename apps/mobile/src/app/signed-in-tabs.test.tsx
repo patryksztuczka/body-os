@@ -13,7 +13,7 @@ const Tabs = createStaticNavigation(SignedInTabs);
 const hazeAround = (testID: string) =>
   screen.getByTestId(testID).closest('[data-testid^="haze-"]')?.getAttribute("data-testid");
 
-const tabIDs = ["tab-today", "tab-analysis", "tab-body", "tab-training"];
+const tabIDs = ["tab-today", "tab-analysis", "tab-food", "tab-body", "tab-training"];
 
 const selectedTabs = () =>
   tabIDs.filter((testID) => screen.getByTestId(testID).getAttribute("aria-selected") === "true");
@@ -65,6 +65,7 @@ describe("SignedInTabs", () => {
 
   it.each([
     ["tab-analysis", "analysis-screen", "haze-mist"],
+    ["tab-food", "food-screen", "haze-glow"],
     ["tab-body", "body-screen", "haze-mist"],
     ["tab-training", "training-screen", "haze-dusk"],
   ])("switches to %s, shows %s over %s", async (tab, screenID, haze) => {

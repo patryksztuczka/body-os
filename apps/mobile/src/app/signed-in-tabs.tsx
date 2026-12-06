@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AnalysisScreen } from "../features/analysis/index.ts";
 import { BodyScreen } from "../features/body/index.ts";
+import { NutritionScreen } from "../features/nutrition/index.ts";
 import { TodayScreen } from "../features/today/index.ts";
 import { TrainingScreen } from "../features/training/index.ts";
 import { m } from "../paraglide/messages.js";
@@ -18,29 +19,59 @@ import { HazeShiftProvider } from "../shared/ui/haze-shift.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { palette } from "../shared/ui/palette.ts";
 
-type SignedInTab = IslandTab<string> & { readonly haze: HazeVariant };
+type SignedInTab = IslandTab<string> & {
+  readonly haze: HazeVariant;
+  readonly account: boolean;
+};
 
 const signedInTabs: ReadonlyArray<SignedInTab> = [
-  { key: "Today", label: m.tab_today(), icon: "today", testID: "tab-today", haze: "dawn" },
+  {
+    key: "Today",
+    label: m.tab_today(),
+    icon: "today",
+    testID: "tab-today",
+    haze: "dawn",
+    account: true,
+  },
   {
     key: "Analysis",
     label: m.tab_analysis(),
     icon: "analysis",
     testID: "tab-analysis",
     haze: "mist",
+    account: true,
   },
-  { key: "Body", label: m.tab_body(), icon: "body", testID: "tab-body", haze: "mist" },
+  {
+    key: "Food",
+    label: m.tab_food(),
+    icon: "food",
+    testID: "tab-food",
+    haze: "glow",
+    account: false,
+  },
+  {
+    key: "Body",
+    label: m.tab_body(),
+    icon: "body",
+    testID: "tab-body",
+    haze: "mist",
+    account: true,
+  },
   {
     key: "Training",
     label: m.tab_training(),
     icon: "training",
     testID: "tab-training",
     haze: "dusk",
+    account: true,
   },
 ];
 
 const hazeOf = (routeName: string) =>
   signedInTabs.find((tab) => tab.key === routeName)?.haze ?? "mist";
+
+const hasAccountOrb = (routeName: string) =>
+  signedInTabs.find((tab) => tab.key === routeName)?.account ?? true;
 
 const styles = StyleSheet.create({
   edge: { position: "absolute", left: 0, right: 0, pointerEvents: "none" },
@@ -119,7 +150,9 @@ const TabsLayout = ({
       <HazeShiftsContext.Provider value={shift}>{children}</HazeShiftsContext.Provider>
       <View style={[styles.edge, styles.topEdge, { height: insets.top + 24 }]} />
       <View style={[styles.edge, styles.bottomEdge, { height: insets.bottom + 96 }]} />
-      <AccountOrb top={insets.top + 16} onPress={onAccount} />
+      {hasAccountOrb(routeName) ? (
+        <AccountOrb top={insets.top + 16} onPress={onAccount} />
+      ) : undefined}
     </HazeBackground>
   );
 };
@@ -182,6 +215,7 @@ export const SignedInTabs = createBottomTabNavigator({
   screens: {
     Today: TodayScreen,
     Analysis: AnalysisScreen,
+    Food: NutritionScreen,
     Body: BodyScreen,
     Training: TrainingScreen,
   },
