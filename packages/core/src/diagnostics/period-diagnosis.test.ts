@@ -1,4 +1,9 @@
+import { WeightTrendPoint } from "@body-os/domain/body/body-and-labs";
+import { Circumference } from "@body-os/domain/body/circumference";
+import { Day as BodyDay } from "@body-os/domain/body/day";
+import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { CheckIn, Energy, Soreness, Tag } from "@body-os/domain/context/check-in";
+import { DIAGNOSTIC_RULE_IDS } from "@body-os/domain/diagnostics/diagnostics";
 import {
   Experiment,
   ExperimentAdherence,
@@ -9,8 +14,10 @@ import {
 import { UserId } from "@body-os/domain/identity/user";
 import { DailyTelemetry, DailyTelemetryId, Day } from "@body-os/domain/telemetry/telemetry";
 import type { DailyCoreMetrics } from "@body-os/domain/telemetry/telemetry";
+import { Exercise, ExerciseId, ExerciseName } from "@body-os/domain/training/exercise";
+import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 
 import { daysBetween, enumeratePeriod, shiftDay } from "./day-math.ts";
 import { assemblePeriodDiagnosis, periodDiagnosisTelemetryRange } from "./period-diagnosis.ts";
@@ -129,7 +136,24 @@ describe("assemblePeriodDiagnosis", () => {
     assert.strictEqual(diagnosis.overallSeverity, "ok");
     assert.include(diagnosis.verdict, "Brak pomiarów z zegarka w okresie 2026-11-01 – 2026-11-14");
     assert.deepStrictEqual(diagnosis.findings, []);
-    assert.deepStrictEqual(diagnosis.pillarsNotAssessed, ["training", "body_composition"]);
+    assert.deepStrictEqual(diagnosis.pillarsNotAssessed, []);
+    assert.deepStrictEqual(
+      diagnosis.pillars.map((pillar) => pillar.pillar),
+      ["health", "well_being", "training", "body_composition"],
+    );
+    assert.deepStrictEqual(diagnosis.body, {
+      weighInCount: 0,
+      latestWeightTrendKg: null,
+      weeklyChangeKg: null,
+      waistMeasurementCount: 0,
+      latestWaistCm: null,
+      waistDeltaCm: null,
+    });
+    assert.deepStrictEqual(diagnosis.training, {
+      strengthSessionCount: 0,
+      workingSetCount: 0,
+      exercises: [],
+    });
     assert.isTrue(diagnosis.dayStatuses.every((day) => day.severity === null));
     assert.strictEqual(hrv?.sampleCount, 0);
     assert.isNull(hrv?.periodMean);
@@ -325,5 +349,107 @@ describe("assemblePeriodDiagnosis", () => {
     assert.strictEqual(report?.adherence.adheredDays, 1);
     assert.strictEqual(report?.signals[0]?.status, "ready");
     assert.strictEqual(report?.signals[0]?.baselineN, 60);
+  });
+
+  it("summarizes Body and Training context and surfaces cross-cutting findings across the Period", () => {
+    const squatId = ExerciseId.make("11111111-1111-4111-8111-111111111111");
+
+    const squat = new Exercise({
+      id: squatId,
+      name: ExerciseName.make("Przysiad ze sztangą"),
+      primaryMuscleGroup: "quadriceps",
+      secondaryMuscleGroups: ["glutes"],
+      equipment: "barbell",
+      builtIn: false,
+    });
+
+    const sessionOn = (idSuffix: string, day: Day) =>
+      new StrengthSession({
+        id: StrengthSessionId.make(`44444444-4444-4444-8444-4444444444${idSuffix}`),
+        day,
+        startedAt: null,
+        endedAt: null,
+        templateId: null,
+        note: null,
+        exercises: [
+          {
+            exerciseId: squatId,
+            sets: [
+              { kind: "warmUp", load: 60, reps: 5, rir: 4 },
+              { kind: "working", load: 100, reps: 5, rir: 1.5 },
+              { kind: "working", load: 100, reps: 5, rir: 1.5 },
+            ],
+          },
+        ],
+        loggedAt: DateTime.makeUnsafe(`${day}T18:00:00.000Z`),
+      });
+
+    const diagnosis = diagnose({
+      body: {
+        weightTrend: [
+          new WeightTrendPoint({
+            weighIn: new WeighIn({
+              takenAt: DateTime.makeUnsafe("2026-11-05T07:00:00.000Z"),
+              weightKg: 82,
+              source: "apple-health",
+              biaReading: Option.none(),
+            }),
+            trendKg: 82,
+          }),
+          new WeightTrendPoint({
+            weighIn: new WeighIn({
+              takenAt: DateTime.makeUnsafe("2026-11-12T07:00:00.000Z"),
+              weightKg: 81.5,
+              source: "apple-health",
+              biaReading: Option.none(),
+            }),
+            trendKg: 81.5,
+          }),
+        ],
+        circumferences: [
+          new Circumference({ day: BodyDay.make("2026-11-05"), site: "waist", centimetres: 86 }),
+          new Circumference({ day: BodyDay.make("2026-11-12"), site: "waist", centimetres: 85 }),
+        ],
+      },
+      training: {
+        exercises: [squat],
+        strengthSessions: [
+          sessionOn("01", Day.make("2026-10-29")),
+          sessionOn("02", Day.make("2026-11-05")),
+          sessionOn("03", Day.make("2026-11-12")),
+        ],
+      },
+    });
+
+    assert.deepStrictEqual(diagnosis.body, {
+      weighInCount: 2,
+      latestWeightTrendKg: 81.5,
+      weeklyChangeKg: -0.5,
+      waistMeasurementCount: 2,
+      latestWaistCm: 85,
+      waistDeltaCm: -1,
+    });
+    assert.strictEqual(diagnosis.training.strengthSessionCount, 2);
+    assert.strictEqual(diagnosis.training.workingSetCount, 4);
+    assert.deepStrictEqual(diagnosis.training.exercises, [
+      {
+        exerciseId: squatId,
+        exerciseName: ExerciseName.make("Przysiad ze sztangą"),
+        sessionCount: 2,
+        latestE1rm: 121.7,
+        e1rmDelta: 0,
+        averageRir: 1.5,
+      },
+    ]);
+    assert.isDefined(
+      diagnosis.findings.find(
+        (finding) => finding.ruleId === DIAGNOSTIC_RULE_IDS.trainingStrengthPlateau,
+      ),
+    );
+    assert.isDefined(
+      diagnosis.findings.find(
+        (finding) => finding.ruleId === DIAGNOSTIC_RULE_IDS.bodyCompositionTextbookCut,
+      ),
+    );
   });
 });

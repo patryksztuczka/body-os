@@ -18,6 +18,7 @@ import type { Activity, DailyTelemetry, Day } from "@body-os/domain/telemetry/te
 import type { DateTime } from "effect";
 
 import { SIGNAL_METADATA, extractCoreSignalValue, round2 } from "./baseline.ts";
+import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { daysBetween, shiftDay } from "./day-math.ts";
 import { evaluateDailyDiagnostics } from "./rules.ts";
 import type { EvaluatedDailyDiagnostics } from "./rules.ts";
@@ -51,6 +52,8 @@ export interface DailyCockpitInput {
   readonly telemetryHistory: ReadonlyArray<DailyTelemetry>;
   readonly activities: ReadonlyArray<Activity>;
   readonly checkIns: ReadonlyArray<CheckIn>;
+  readonly body?: DiagnosticsBodyInput | undefined;
+  readonly training?: DiagnosticsTrainingInput | undefined;
   readonly experiments: ReadonlyArray<ExperimentWithAdherence>;
   readonly computedAt: DateTime.Utc;
 }
@@ -133,6 +136,8 @@ export const evaluateDay = (input: DayEvaluationInput, day: Day): EvaluatedDay =
     telemetryHistory: input.telemetryHistory,
     activities: input.activities,
     checkIns: input.checkIns,
+    body: input.body,
+    training: input.training,
     computedAt: input.computedAt,
   });
 

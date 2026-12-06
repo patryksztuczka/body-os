@@ -1,3 +1,4 @@
+import { Day as BodyDay } from "@body-os/domain/body/day";
 import { CHECK_IN_RANGE_MAX_DAYS } from "@body-os/domain/context/check-in";
 import type { CheckIn } from "@body-os/domain/context/check-in";
 import type { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
@@ -33,10 +34,16 @@ import type { UserId } from "@body-os/domain/identity/user";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
+import { BodyService } from "../body/index.ts";
+import type { BodyStorageError } from "../body/index.ts";
 import { CheckInsService } from "../context/index.ts";
 import type { CheckInStorageError } from "../context/index.ts";
 import { TelemetryStore } from "../telemetry/index.ts";
 import type { TelemetryStorageError } from "../telemetry/index.ts";
+import { TrainingService } from "../training/index.ts";
+import type { TrainingStorageError } from "../training/index.ts";
+import { BODY_LOOKBACK_DAYS, TRAINING_LOOKBACK_DAYS } from "./cross-cutting-rules.ts";
+import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { assembleDailyCockpit, dayStripPeriod, experimentCoversDay } from "./daily-cockpit.ts";
 import type { ExperimentWithAdherence } from "./daily-cockpit.ts";
 import {
@@ -73,27 +80,20 @@ export interface CockpitDay {
   readonly day?: Day | undefined;
 }
 
-type AnswerError = DiagnosticsStorageError | TelemetryStorageError | CheckInStorageError;
+type AnswerError =
+  | DiagnosticsStorageError
+  | TelemetryStorageError
+  | CheckInStorageError
+  | BodyStorageError
+  | TrainingStorageError;
 
 export interface DiagnosticsServiceApi {
-  readonly recomputeDay: (
-    userId: UserId,
-    day: Day,
-  ) => Effect.Effect<
-    RecomputedDay,
-    DiagnosticsStorageError | TelemetryStorageError | CheckInStorageError
-  >;
+  readonly recomputeDay: (userId: UserId, day: Day) => Effect.Effect<RecomputedDay, AnswerError>;
   readonly recomputePeriod: (
     userId: UserId,
     from: Day,
     to: Day,
-  ) => Effect.Effect<
-    RecomputeSummary,
-    | DiagnosticsStorageError
-    | DiagnosticsPeriodInvalidError
-    | TelemetryStorageError
-    | CheckInStorageError
-  >;
+  ) => Effect.Effect<RecomputeSummary, DiagnosticsPeriodInvalidError | AnswerError>;
   readonly runNightlyRecompute: (
     day: Day,
   ) => Effect.Effect<NightlyRecomputeSummary, DiagnosticsStorageError>;
@@ -154,6 +154,42 @@ export class DiagnosticsService extends Context.Service<
     const telemetryStore = yield* TelemetryStore;
     const checkIns = yield* CheckInsService;
     const experimentStore = yield* ExperimentStore;
+    const bodyService = yield* BodyService;
+    const trainingService = yield* TrainingService;
+
+    const loadBodyAndTraining = (
+      userId: UserId,
+      from: Day,
+      to: Day,
+    ): Effect.Effect<
+      {
+        readonly body: DiagnosticsBodyInput;
+        readonly training: DiagnosticsTrainingInput;
+      },
+      BodyStorageError | TrainingStorageError
+    > =>
+      Effect.gen(function* () {
+        const bodySince = BodyDay.make(shiftDay(from, -BODY_LOOKBACK_DAYS));
+        const bodyAndLabs = yield* bodyService.getBodyAndLabs(userId, Option.some(bodySince));
+        const exercises = yield* trainingService.listExercises(userId);
+
+        const strengthSessions = yield* trainingService.listStrengthSessions(
+          userId,
+          shiftDay(from, -TRAINING_LOOKBACK_DAYS),
+          to,
+        );
+
+        return {
+          body: {
+            weightTrend: bodyAndLabs.weight.weightTrend,
+            circumferences: bodyAndLabs.circumferences.history,
+          },
+          training: {
+            exercises,
+            strengthSessions,
+          },
+        };
+      });
 
     const listCheckInsInChunks = (
       userId: UserId,
@@ -195,11 +231,12 @@ export class DiagnosticsService extends Context.Service<
       });
 
       const activities = yield* telemetryStore.listActivities(userId, {
-        from: day,
+        from: checkInFrom,
         to: day,
       });
 
       const checkInEntries = yield* listCheckInsInChunks(userId, checkInFrom, day);
+      const { body, training } = yield* loadBodyAndTraining(userId, day, day);
       const computedAt = yield* DateTime.now;
 
       const evaluated = evaluateDailyDiagnostics({
@@ -208,6 +245,8 @@ export class DiagnosticsService extends Context.Service<
         telemetryHistory,
         activities,
         checkIns: checkInEntries,
+        body,
+        training,
         computedAt,
       });
 
@@ -235,11 +274,12 @@ export class DiagnosticsService extends Context.Service<
       });
 
       const activities = yield* telemetryStore.listActivities(userId, {
-        from: period.from,
+        from: checkInFrom,
         to: period.to,
       });
 
       const checkInEntries = yield* listCheckInsInChunks(userId, checkInFrom, period.to);
+      const { body, training } = yield* loadBodyAndTraining(userId, period.from, period.to);
       const computedAt = yield* DateTime.now;
 
       const days = enumeratePeriod(period);
@@ -252,6 +292,8 @@ export class DiagnosticsService extends Context.Service<
           telemetryHistory,
           activities,
           checkIns: checkInEntries,
+          body,
+          training,
           computedAt,
         });
 
@@ -437,8 +479,13 @@ export class DiagnosticsService extends Context.Service<
         to: day,
       });
 
-      const activities = yield* telemetryStore.listActivities(userId, strip);
+      const activities = yield* telemetryStore.listActivities(userId, {
+        from: shiftDay(strip.from, -1),
+        to: day,
+      });
+
       const checkInEntries = yield* listCheckInsInChunks(userId, shiftDay(strip.from, -1), day);
+      const { body, training } = yield* loadBodyAndTraining(userId, strip.from, day);
       const active = yield* experimentStore.list(userId, Option.some("active"));
 
       const experiments = yield* withAdherence(
@@ -452,6 +499,8 @@ export class DiagnosticsService extends Context.Service<
         telemetryHistory,
         activities,
         checkIns: checkInEntries,
+        body,
+        training,
         experiments,
         computedAt,
       });
@@ -480,13 +529,18 @@ export class DiagnosticsService extends Context.Service<
         periodDiagnosisTelemetryRange(period, experiments),
       );
 
-      const activities = yield* telemetryStore.listActivities(userId, period);
+      const activities = yield* telemetryStore.listActivities(userId, {
+        from: shiftDay(period.from, -1),
+        to: period.to,
+      });
 
       const checkInEntries = yield* listCheckInsInChunks(
         userId,
         shiftDay(period.from, -1),
         period.to,
       );
+
+      const { body, training } = yield* loadBodyAndTraining(userId, period.from, period.to);
 
       return assemblePeriodDiagnosis({
         userId,
@@ -495,6 +549,8 @@ export class DiagnosticsService extends Context.Service<
         telemetryHistory,
         activities,
         checkIns: checkInEntries,
+        body,
+        training,
         experiments,
         computedAt,
       });

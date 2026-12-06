@@ -35,6 +35,8 @@ const DiagnosticsLayer = DiagnosticsService.layer.pipe(
   Layer.provide(ExperimentRepository.layer),
   Layer.provide(TelemetryRepository.layer),
   Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
+  Layer.provide(BodyService.layer.pipe(Layer.provide(BodyRepository.layer))),
+  Layer.provide(TrainingService.layer.pipe(Layer.provide(TrainingRepository.layer))),
 );
 
 const SCHEDULED_SYNC_DAYS = 3;
