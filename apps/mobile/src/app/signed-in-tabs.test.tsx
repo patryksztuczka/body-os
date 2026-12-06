@@ -2,7 +2,8 @@ import { createStaticNavigation } from "@react-navigation/native";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 
-import { renderOnPhone } from "../test/render.tsx";
+import { nothingLogged } from "../test/clients.ts";
+import { renderSignedIn } from "../test/render.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
 const Tabs = createStaticNavigation(SignedInTabs);
@@ -23,7 +24,7 @@ const openTab = async (testID: string) => {
 
 describe("SignedInTabs", () => {
   it("opens on Dziś over the dawn haze", async () => {
-    renderOnPhone(<Tabs />);
+    renderSignedIn(<Tabs />, nothingLogged);
 
     expect(await screen.findByTestId("today-screen")).toBeTruthy();
     expect(hazeAround("today-screen")).toBe("haze-dawn");
@@ -35,7 +36,7 @@ describe("SignedInTabs", () => {
     ["tab-body", "body-screen", "haze-mist"],
     ["tab-training", "training-screen", "haze-dusk"],
   ])("switches to %s, shows %s over %s", async (tab, screenID, haze) => {
-    renderOnPhone(<Tabs />);
+    renderSignedIn(<Tabs />, nothingLogged);
     await screen.findByTestId("today-screen");
 
     await openTab(tab);
@@ -46,7 +47,7 @@ describe("SignedInTabs", () => {
   });
 
   it("goes back to Dziś with the day a person picked", async () => {
-    renderOnPhone(<Tabs />);
+    renderSignedIn(<Tabs />, nothingLogged);
     await screen.findByTestId("today-screen");
 
     const [firstDay] = screen.getAllByRole("button", { name: /kompletność danych/ });
@@ -64,7 +65,7 @@ describe("SignedInTabs", () => {
   });
 
   it("offers the account on every tab", async () => {
-    renderOnPhone(<Tabs />);
+    renderSignedIn(<Tabs />, nothingLogged);
     await screen.findByTestId("today-screen");
 
     expect(screen.getByRole("button", { name: "Otwórz konto" })).toBeTruthy();

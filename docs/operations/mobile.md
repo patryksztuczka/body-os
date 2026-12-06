@@ -62,11 +62,11 @@ The signed-in screens follow the Gestalt design system ([design-system.md](../pr
 - **Glass.** Floating controls on the haze (the tab island, the segmented control, the day strip, the account orb) blur what is behind them with `expo-blur`.
 - **Components.** `Card`, `HeroCard`, `Tile`, `PrimaryButton`, `QuietButton`, `GlassSegmentedControl`, `DayStrip`, `ActionPromptCard` and `FloatingIslandTabBar` live in `src/shared/ui/`, where every feature may import them.
 
-`expo-blur`, `expo-font` and `react-native-svg` are native modules. A checkout that built the app before they arrived needs `pnpm --filter @body-os/mobile exec expo prebuild --clean` and a new `pnpm dev:mobile`.
+`expo-blur`, `expo-font`, `expo-haptics` and `react-native-svg` are native modules. A checkout that built the app before they arrived needs `pnpm --filter @body-os/mobile exec expo prebuild --clean` and a new `pnpm dev:mobile`.
 
 ## Tests
 
-`pnpm --filter @body-os/mobile test` renders components in jsdom through `react-native-web`: `apps/mobile/vite.config.ts` points `react-native` at it, so a test taps a control by its `testID` the way agent-device does, without mocking a module. `src/test/render.tsx` wraps a screen in a phone-sized safe area. Expo modules that only work on a device stay out of the screens under test: `src/app/app.tsx` loads the fonts, and the tests never reach it.
+`pnpm --filter @body-os/mobile test` renders components in jsdom through `react-native-web`: `apps/mobile/vite.config.ts` points `react-native` at it, so a test taps a control by its `testID` the way agent-device does, without mocking a module. `src/test/render.tsx` wraps a screen in a phone-sized safe area. Expo modules that only work on a device stay out of the screens under test: `src/app/app.tsx` loads the fonts and provides the device haptics (`src/app/haptics.ts`) through `HapticsProvider`, and the tests never reach it. A screen calls `useHaptics()`; outside the provider it is silent, and a test passes its own to check that a tap was felt. `src/test/render.tsx` has `renderSignedIn`, which seeds `clientLayer` with stub clients from `src/test/clients.ts`.
 
 ## Accessibility and test ids
 

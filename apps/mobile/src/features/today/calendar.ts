@@ -1,7 +1,8 @@
+import { Day } from "@body-os/domain/telemetry/day";
 import { DateTime } from "effect";
 
 export type CalendarDay = {
-  readonly key: string;
+  readonly key: Day;
   readonly weekday: string;
   readonly dayOfMonth: number;
   readonly longLabel: string;
@@ -17,7 +18,7 @@ export const lastSevenDays = (today: DateTime.Zoned): ReadonlyArray<CalendarDay>
     const day = DateTime.subtract(today, { days: 6 - index });
 
     return {
-      key: DateTime.formatIsoDate(day),
+      key: Day.make(DateTime.formatIsoDate(day)),
       weekday: DateTime.format(day, { locale: LOCALE, weekday: "short" }),
       dayOfMonth: DateTime.getPart(day, "day"),
       longLabel: DateTime.format(day, {

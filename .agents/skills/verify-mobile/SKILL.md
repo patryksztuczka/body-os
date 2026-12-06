@@ -65,6 +65,7 @@ If the `wait` times out on "Save Password?", iOS is asking over the app: `press 
 Then open the feature file for what you changed and follow its steps:
 
 - [features/tabs.md](features/tabs.md): sign in, the four tabs, the account sheet, sign out
+- [features/check-in.md](features/check-in.md): the daily check-in sheet on Dziś
 
 Select controls by `id="<testID>"`. Every control in `apps/mobile/src` has one (the `@body-os/frontend/accessible-controls` lint rule, [mobile.md](../../../docs/operations/mobile.md#accessibility-and-test-ids)); read them from the screen's source or from `snapshot -i`. A ref like `@e3` comes from your own latest snapshot and goes stale after every change on the screen. Every relaunch needs the same `--metro-port` and `--launch-url`. After a JavaScript change, `pnpm -s device metro reload --session "$SESSION"` loads it without a rebuild.
 
