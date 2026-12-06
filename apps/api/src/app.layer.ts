@@ -7,16 +7,25 @@ import {
   ExperimentsService,
   utcDayFromDateTime,
 } from "@body-os/core/diagnostics";
-import { FavouritesService, ProductsService } from "@body-os/core/nutrition";
+import {
+  FavouritesService,
+  FoodDaysService,
+  FoodEntriesService,
+  NutritionGoalsService,
+  ProductsService,
+} from "@body-os/core/nutrition";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import {
   BodyRepository,
   CatalogProductRepository,
   CheckInRepository,
+  DayClosureRepository,
   DiagnosticsRepository,
   ExperimentRepository,
   FavouriteRepository,
+  FoodEntryRepository,
+  NutritionGoalRepository,
   PersonalProductRepository,
   ProviderConnectionRepository,
   ServingRepository,
@@ -41,6 +50,26 @@ const DiagnosticsLayer = DiagnosticsService.layer.pipe(
   Layer.provide(TrainingService.layer.pipe(Layer.provide(TrainingRepository.layer))),
 );
 
+const NutritionLayer = Layer.mergeAll(
+  FavouritesService.layer,
+  FoodEntriesService.layer,
+  FoodDaysService.layer,
+).pipe(
+  Layer.provideMerge(NutritionGoalsService.layer),
+  Layer.provideMerge(ProductsService.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      CatalogProductRepository.layer,
+      PersonalProductRepository.layer,
+      ServingRepository.layer,
+      FavouriteRepository.layer,
+      FoodEntryRepository.layer,
+      DayClosureRepository.layer,
+      NutritionGoalRepository.layer,
+    ),
+  ),
+);
+
 const SCHEDULED_SYNC_DAYS = 3;
 
 const TelemetryLayer = TelemetryService.layer.pipe(Layer.provide(TelemetryDatabaseLayer));
@@ -61,12 +90,7 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(TelemetryLayer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),
-  Layer.provide(FavouritesService.layer),
-  Layer.provide(FavouriteRepository.layer),
-  Layer.provide(ProductsService.layer),
-  Layer.provide(CatalogProductRepository.layer),
-  Layer.provide(PersonalProductRepository.layer),
-  Layer.provide(ServingRepository.layer),
+  Layer.provide(NutritionLayer),
   Layer.provide(TelemetryRepository.layer),
 );
 

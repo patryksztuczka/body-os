@@ -1,16 +1,19 @@
 import { UserId } from "@body-os/domain/identity/user";
 import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { SearchQuery } from "@body-os/domain/nutrition/food-search";
+import { LoggedServing } from "@body-os/domain/nutrition/food-entry";
+import { FoodSearchSection, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
 import { ProductReference } from "@body-os/domain/nutrition/product";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Option } from "effect";
+import { DateTime, Effect, Layer, Option } from "effect";
 
 import { CatalogStorageError } from "./catalog.errors.ts";
 import { CatalogStore } from "./catalog.store.ts";
 import type { CatalogProductRecord, CatalogStoreApi, WordMatching } from "./catalog.store.ts";
+import { FoodEntryStore } from "./food-entry.store.ts";
+import type { FoodEntryStoreApi } from "./food-entry.store.ts";
 import { PersonalProductStore } from "./personal-product.store.ts";
 import type { PersonalProductStoreApi } from "./personal-product.store.ts";
 import { ProductsService } from "./products.service.ts";
@@ -68,16 +71,33 @@ const noServings: Partial<ServingStoreApi> = {
   listForCatalogProducts: () => Effect.succeed([]),
 };
 
+const noEatenFoods: Partial<FoodEntryStoreApi> = {
+  searchEaten: () => Effect.succeed({ count: 0, foods: [] }),
+};
+
 const withStores = (stores: {
   readonly catalog?: Partial<CatalogStoreApi>;
   readonly personal?: Partial<PersonalProductStoreApi>;
   readonly servings?: Partial<ServingStoreApi>;
+  readonly entries?: Partial<FoodEntryStoreApi>;
 }) =>
   ProductsService.layer.pipe(
     Layer.provide(Layer.mock(CatalogStore)(stores.catalog ?? {})),
     Layer.provide(Layer.mock(PersonalProductStore)({ ...noPersonalProducts, ...stores.personal })),
     Layer.provide(Layer.mock(ServingStore)({ ...noServings, ...stores.servings })),
+    Layer.provide(Layer.mock(FoodEntryStore)({ ...noEatenFoods, ...stores.entries })),
   );
+
+const lastEatenAt = DateTime.makeZonedUnsafe("2026-12-05T19:30:00+01:00", {
+  timeZone: DateTime.zoneMakeOffset(60 * 60 * 1000),
+});
+
+const eatenSkyr = {
+  food: ProductReference.cases.CatalogProduct.make({ barcode: skyr.barcode }),
+  amount: 150,
+  serving: new LoggedServing({ name: ServingName.make("Kubek"), count: 1 }),
+  eatenAt: lastEatenAt,
+};
 
 describe("ProductsService.search", () => {
   it.effect("answers Personal Products first, then the Catalog with the User's Servings", () =>
@@ -91,11 +111,16 @@ describe("ProductsService.search", () => {
         found.sections.map((section) => [section._tag, section.count]),
         [
           ["PersonalProductsSection", 1],
+          ["EatenBeforeSection", 0],
           ["CatalogSection", 3],
         ],
       );
       assert.deepStrictEqual(
-        found.sections[1]?.products.map((product) => product.servings.map(({ name }) => name)),
+        found.sections
+          .filter(FoodSearchSection.guards.CatalogSection)
+          .flatMap(({ products: catalog }) =>
+            catalog.map((product) => product.servings.map(({ name }) => name)),
+          ),
         [["Opakowanie", "Łyżka"]],
       );
     }).pipe(
@@ -123,7 +148,7 @@ describe("ProductsService.search", () => {
         { words: ["skry", "piatnica"], matching: "prefix" },
         { words: ["skry", "piatnica"], matching: "similar" },
       ]);
-      assert.strictEqual(found.sections[1]?.count, 1);
+      assert.strictEqual(found.sections[2]?.count, 1);
     }).pipe(
       Effect.provide(
         withStores({
@@ -178,9 +203,97 @@ describe("ProductsService.search", () => {
 
       assert.deepStrictEqual(
         found.sections.map(({ count }) => count),
-        [0, 0],
+        [0, 0, 0],
       );
     }).pipe(Effect.provide(withStores({}))),
+  );
+
+  it.effect("shows a food the User ate before once, with the Serving they last used", () =>
+    Effect.gen(function* () {
+      const products = yield* ProductsService;
+
+      const found = yield* products.search(alice, SearchQuery.make("skyr"));
+
+      assert.deepStrictEqual(
+        found.sections.map((section) =>
+          FoodSearchSection.match(section, {
+            PersonalProductsSection: ({ count, products: personal }) => [
+              count,
+              personal.map(({ name }) => name),
+            ],
+            EatenBeforeSection: ({ count, foods }) => [
+              count,
+              foods.map(({ food, amount, serving }) => `${food.name} ${serving?.name} ${amount}`),
+            ],
+            CatalogSection: ({ count, products: catalog }) => [
+              count,
+              catalog.map(({ name }) => name),
+            ],
+          }),
+        ),
+        [
+          [0, []],
+          [1, ["Skyr naturalny Kubek 150"]],
+          [1, []],
+        ],
+      );
+    }).pipe(
+      Effect.provide(
+        withStores({
+          catalog: {
+            search: () => Effect.succeed({ count: 2, products: [skyr] }),
+            findByBarcodes: () => Effect.succeed([skyr]),
+          },
+          personal: { findByIds: () => Effect.succeed([]) },
+          entries: {
+            searchEaten: () => Effect.succeed({ count: 1, foods: [eatenSkyr] }),
+          },
+        }),
+      ),
+    ),
+  );
+});
+
+describe("ProductsService.listRecent", () => {
+  it.effect("lists the foods of the last 30 days and leaves out a deleted product", () =>
+    Effect.gen(function* () {
+      const asked: Array<string> = [];
+
+      const products = yield* ProductsService.pipe(
+        Effect.provide(
+          withStores({
+            catalog: { findByBarcodes: () => Effect.succeed([skyr]) },
+            personal: { findByIds: () => Effect.succeed([]) },
+            entries: {
+              listEatenSince: (_userId, since, limit) =>
+                Effect.sync(() => {
+                  asked.push(`${DateTime.formatIso(since)} ${limit}`);
+
+                  return [
+                    eatenSkyr,
+                    {
+                      ...eatenSkyr,
+                      food: ProductReference.cases.PersonalProduct.make({ id: correctedSkyr.id }),
+                    },
+                  ];
+                }),
+            },
+          }),
+        ),
+      );
+
+      const recent = yield* products.listRecent(alice);
+
+      assert.deepStrictEqual(asked, ["1969-12-02T00:00:00.000Z 20"]);
+      assert.deepStrictEqual(
+        recent.map(({ food, amount, lastEatenAt }) => [
+          food.name,
+          amount,
+          DateTime.formatIsoZoned(lastEatenAt),
+        ]),
+        [["Skyr naturalny", 150, "2026-12-05T19:30:00.000+01:00"]],
+      );
+    }),
   );
 });
 

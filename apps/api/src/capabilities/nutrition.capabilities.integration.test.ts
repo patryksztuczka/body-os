@@ -67,8 +67,17 @@ const correctedSkyrValues = {
   salt: null,
 };
 
+const namesIn = (section: FoodSearchSection) =>
+  FoodSearchSection.match(section, {
+    PersonalProductsSection: ({ products }) => products.map(({ name }) => name),
+    EatenBeforeSection: ({ foods }) => foods.map(({ food }) => food.name),
+    CatalogSection: ({ products }) => products.map(({ name }) => name),
+  });
+
+const allNames = (search: FoodSearch) => search.sections.flatMap(namesIn);
+
 const names = (search: FoodSearch) =>
-  search.sections.map((section) => [section._tag, section.products.map(({ name }) => name)]);
+  search.sections.map((section) => [section._tag, namesIn(section)]);
 
 const ErrorTag = Schema.Struct({ _tag: Schema.String });
 
@@ -109,6 +118,7 @@ describe("Nutrition capabilities on Postgres", () => {
           search.sections.map((section) =>
             FoodSearchSection.match(section, {
               PersonalProductsSection: ({ count }) => [section._tag, count, []],
+              EatenBeforeSection: ({ count }) => [section._tag, count, []],
               CatalogSection: ({ count, products }) => [
                 section._tag,
                 count,
@@ -118,6 +128,7 @@ describe("Nutrition capabilities on Postgres", () => {
           ),
           [
             ["PersonalProductsSection", 0, []],
+            ["EatenBeforeSection", 0, []],
             ["CatalogSection", 2, [["Skyr naturalny", "Open Food Facts"]]],
           ],
         );
@@ -138,14 +149,8 @@ describe("Nutrition capabilities on Postgres", () => {
           yield* send(handler, api("session=bob", "/products?query=twarg%20piatnca")),
         );
 
-        assert.deepStrictEqual(
-          plain.sections.flatMap(({ products }) => products.map(({ name }) => name)),
-          ["Twaróg półtłusty"],
-        );
-        assert.deepStrictEqual(
-          typo.sections.flatMap(({ products }) => products.map(({ name }) => name)),
-          ["Twaróg półtłusty"],
-        );
+        assert.deepStrictEqual(allNames(plain), ["Twaróg półtłusty"]);
+        assert.deepStrictEqual(allNames(typo), ["Twaróg półtłusty"]);
       }),
     );
 
@@ -204,12 +209,10 @@ describe("Nutrition capabilities on Postgres", () => {
           ),
         );
 
-        assert.deepStrictEqual(
-          searched.result.structuredContent.sections.flatMap(({ products }) =>
-            products.map(({ name }) => name),
-          ),
-          ["Skyr naturalny", "Skyr waniliowy"],
-        );
+        assert.deepStrictEqual(allNames(searched.result.structuredContent), [
+          "Skyr naturalny",
+          "Skyr waniliowy",
+        ]);
         assert.strictEqual(found.result.structuredContent.product.name, "Skyr naturalny");
         assert.include(
           missing.result.content.map(({ text }) => text).join(""),
@@ -252,10 +255,12 @@ describe("Nutrition capabilities on Postgres", () => {
         );
         assert.deepStrictEqual(names(alices), [
           ["PersonalProductsSection", ["Twaróg domowy"]],
+          ["EatenBeforeSection", []],
           ["CatalogSection", ["Twaróg półtłusty"]],
         ]);
         assert.deepStrictEqual(names(bobs), [
           ["PersonalProductsSection", []],
+          ["EatenBeforeSection", []],
           ["CatalogSection", ["Twaróg półtłusty"]],
         ]);
       }),
@@ -385,6 +390,7 @@ describe("Nutrition capabilities on Postgres", () => {
           );
           assert.deepStrictEqual(names(searched), [
             ["PersonalProductsSection", ["Skyr naturalny"]],
+            ["EatenBeforeSection", []],
             ["CatalogSection", ["Skyr waniliowy"]],
           ]);
           assert.deepStrictEqual(
@@ -407,6 +413,7 @@ describe("Nutrition capabilities on Postgres", () => {
           )).sections.flatMap(
             FoodSearchSection.match({
               PersonalProductsSection: ({ products }) => products,
+              EatenBeforeSection: () => [],
               CatalogSection: () => [],
             }),
           );

@@ -1,8 +1,10 @@
 import type { UserId } from "@body-os/domain/identity/user";
 import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
 import { checkConsistency } from "@body-os/domain/nutrition/consistency-check";
+import { FoodReference } from "@body-os/domain/nutrition/food";
 import {
   CatalogSection,
+  EatenBeforeSection,
   FoodSearch,
   PersonalProductsSection,
   SEARCH_LIMIT_DEFAULT,
@@ -20,8 +22,12 @@ import type {
   PersonalProductDetails,
   PersonalProductId,
 } from "@body-os/domain/nutrition/personal-product";
-import { ProductReference, referenceOf } from "@body-os/domain/nutrition/product";
-import type { Product } from "@body-os/domain/nutrition/product";
+import { Product, ProductReference, referenceOf } from "@body-os/domain/nutrition/product";
+import {
+  RECENT_FOODS_DAYS,
+  RECENT_FOODS_LIMIT_DEFAULT,
+  RecentFood,
+} from "@body-os/domain/nutrition/recent-food";
 import type { Serving } from "@body-os/domain/nutrition/serving";
 import { Array as Arr, Context, DateTime, Effect, Layer, Option } from "effect";
 
@@ -30,6 +36,8 @@ import { toCatalogProduct } from "./catalog-product.ts";
 import type { CatalogStorageError } from "./catalog.errors.ts";
 import { CatalogStore } from "./catalog.store.ts";
 import type { CatalogMatches, CatalogProductRecord, WordMatching } from "./catalog.store.ts";
+import { FoodEntryStore } from "./food-entry.store.ts";
+import type { EatenFood, EatenFoodMatches } from "./food-entry.store.ts";
 import type { NutritionStorageError } from "./nutrition.errors.ts";
 import { PersonalProductStore } from "./personal-product.store.ts";
 import type { PersonalProductMatches, PersonalProductRecord } from "./personal-product.store.ts";
@@ -85,11 +93,38 @@ export interface ProductsServiceApi {
     product: ProductReference,
     serving: Serving,
   ) => Effect.Effect<Product, ProductLookupError | ProductsStorageError>;
+  readonly listRecent: (
+    userId: UserId,
+    limit?: number,
+  ) => Effect.Effect<ReadonlyArray<RecentFood>, ProductsStorageError>;
 }
 
 const NO_CATALOG_MATCHES: CatalogMatches = { count: 0, products: [] };
 
 const NO_PERSONAL_MATCHES: PersonalProductMatches = { count: 0, products: [] };
+
+const NO_EATEN_MATCHES: EatenFoodMatches = { count: 0, foods: [] };
+
+const isProductOf = (product: Product, food: FoodReference) =>
+  FoodReference.match(food, {
+    CatalogProduct: ({ barcode }) =>
+      Product.guards.CatalogProduct(product) && product.barcode === barcode,
+    PersonalProduct: ({ id }) => Product.guards.PersonalProduct(product) && product.id === id,
+  });
+
+const leaveOut = <A extends Product>(
+  matches: { readonly count: number; readonly products: ReadonlyArray<A> },
+  eaten: ReadonlyArray<RecentFood>,
+) => {
+  const products = matches.products.filter(
+    (product) => !eaten.some(({ food }) => isProductOf(product, referenceOf(food))),
+  );
+
+  return {
+    count: Math.max(0, matches.count - (matches.products.length - products.length)),
+    products,
+  };
+};
 
 export class ProductsService extends Context.Service<ProductsService, ProductsServiceApi>()(
   "body-os/core/nutrition/ProductsService",
@@ -98,6 +133,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
       const catalog = yield* CatalogStore;
       const personal = yield* PersonalProductStore;
       const servings = yield* ServingStore;
+      const entries = yield* FoodEntryStore;
 
       const withUserServings = (userId: UserId, records: ReadonlyArray<CatalogProductRecord>) =>
         servings
@@ -126,17 +162,23 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
       ) =>
         Effect.all({
           personal: personal.search(userId, words, matching, limit),
+          eaten: entries.searchEaten(userId, words, matching, limit),
           catalog: catalog.search(userId, words, matching, limit),
         });
 
       const searchBoth = (userId: UserId, query: SearchQuery, limit: number) =>
         Option.match(searchWords(query), {
           onNone: () =>
-            Effect.succeed({ personal: NO_PERSONAL_MATCHES, catalog: NO_CATALOG_MATCHES }),
+            Effect.succeed({
+              personal: NO_PERSONAL_MATCHES,
+              eaten: NO_EATEN_MATCHES,
+              catalog: NO_CATALOG_MATCHES,
+            }),
           onSome: (words) =>
             matchesOf(userId, words, "prefix", limit).pipe(
               Effect.filterOrElse(
-                (matches) => matches.personal.count + matches.catalog.count > 0,
+                (matches) =>
+                  matches.personal.count + matches.eaten.count + matches.catalog.count > 0,
                 () => matchesOf(userId, words, "similar", limit),
               ),
             ),
@@ -149,12 +191,19 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
       ) {
         const matches = yield* searchBoth(userId, query, limit);
         const catalogProducts = yield* withUserServings(userId, matches.catalog.products);
+        const eaten = yield* recentFoodsOf(userId, matches.eaten.foods);
 
         return new FoodSearch({
           query,
           sections: [
-            new PersonalProductsSection(matches.personal),
-            new CatalogSection({ count: matches.catalog.count, products: catalogProducts }),
+            new PersonalProductsSection(leaveOut(matches.personal, eaten)),
+            new EatenBeforeSection({
+              count: Math.max(0, matches.eaten.count - (matches.eaten.foods.length - eaten.length)),
+              foods: eaten,
+            }),
+            new CatalogSection(
+              leaveOut({ count: matches.catalog.count, products: catalogProducts }, eaten),
+            ),
           ],
         });
       });
@@ -248,6 +297,37 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
             PersonalProduct: ({ id }) => personalProducts.filter((found) => found.id === id),
           }),
         );
+      });
+
+      const recentFoodsOf = Effect.fn("ProductsService.recentFoodsOf")(function* (
+        userId: UserId,
+        eaten: ReadonlyArray<EatenFood>,
+      ) {
+        if (eaten.length === 0) {
+          return [];
+        }
+
+        const products = yield* findAll(
+          userId,
+          eaten.map(({ food }) => food),
+        );
+
+        return eaten.flatMap(({ food, amount, serving, eatenAt }) =>
+          products
+            .filter((product) => isProductOf(product, food))
+            .map(
+              (product) => new RecentFood({ food: product, amount, serving, lastEatenAt: eatenAt }),
+            ),
+        );
+      });
+
+      const listRecent = Effect.fn("ProductsService.listRecent")(function* (
+        userId: UserId,
+        limit: number = RECENT_FOODS_LIMIT_DEFAULT,
+      ) {
+        const since = DateTime.subtract(yield* DateTime.now, { days: RECENT_FOODS_DAYS });
+
+        return yield* recentFoodsOf(userId, yield* entries.listEatenSince(userId, since, limit));
       });
 
       const recordOf = (
@@ -352,6 +432,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         updatePersonalProduct,
         deletePersonalProduct,
         addServing,
+        listRecent,
       };
     }),
   },

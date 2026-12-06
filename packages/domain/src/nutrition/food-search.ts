@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { CatalogProduct } from "./catalog-product.ts";
 import { PersonalProduct } from "./personal-product.ts";
+import { RecentFood } from "./recent-food.ts";
 
 export const SEARCH_QUERY_MAX_LENGTH = 100;
 
@@ -30,6 +31,14 @@ export class PersonalProductsSection extends Schema.TaggedClass<
   products: Schema.Array(PersonalProduct),
 }) {}
 
+export class EatenBeforeSection extends Schema.TaggedClass<
+  EatenBeforeSection,
+  { readonly brand: unique symbol }
+>()("EatenBeforeSection", {
+  count: SectionCount,
+  foods: Schema.Array(RecentFood),
+}) {}
+
 export class CatalogSection extends Schema.TaggedClass<
   CatalogSection,
   { readonly brand: unique symbol }
@@ -38,9 +47,11 @@ export class CatalogSection extends Schema.TaggedClass<
   products: Schema.Array(CatalogProduct),
 }) {}
 
-export const FoodSearchSection = Schema.Union([PersonalProductsSection, CatalogSection]).pipe(
-  Schema.toTaggedUnion("_tag"),
-);
+export const FoodSearchSection = Schema.Union([
+  PersonalProductsSection,
+  EatenBeforeSection,
+  CatalogSection,
+]).pipe(Schema.toTaggedUnion("_tag"));
 
 export type FoodSearchSection = typeof FoodSearchSection.Type;
 
