@@ -1,6 +1,8 @@
 import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
+import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
+import { TrainingService } from "@body-os/core/training";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
@@ -51,7 +53,9 @@ const serve = (auth: Layer.Layer<Auth>) =>
   Effect.gen(function* () {
     const { handler, dispose } = HttpRouter.toWebHandler(
       McpLayer.pipe(
+        Layer.provide(Layer.mock(BodyService)({})),
         Layer.provide(CheckInsServiceFake),
+        Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -101,7 +105,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity and Context tools and code mode", () =>
+  it.effect("lists the Identity, Body, Context and Training tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -114,10 +118,24 @@ describe("McpLayer with access tokens", () => {
         result.tools.map((tool) => tool.name),
         [
           "getCurrentUser",
+          "setBodyProfile",
+          "logBodyMeasurement",
+          "logLabResults",
+          "getBodyAndLabs",
           "body_os.log_daily_context",
           "body_os.get_check_in",
           "body_os.list_check_ins",
           "body_os.list_tags",
+          "listExercises",
+          "createExercise",
+          "listTemplates",
+          "createTemplate",
+          "updateTemplate",
+          "removeTemplate",
+          "getPreviousPerformance",
+          "getTemplatePreviousPerformance",
+          "logStrengthSession",
+          "getTrainingLoad",
           "search",
           "execute",
         ],

@@ -1,9 +1,17 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
+import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, utcDayFromDateTime } from "@body-os/core/diagnostics";
 import type { Mailer } from "@body-os/core/mail";
-import { CheckInRepository, DiagnosticsRepository, TelemetryRepository } from "@body-os/database";
+import { TrainingService } from "@body-os/core/training";
+import {
+  BodyRepository,
+  CheckInRepository,
+  DiagnosticsRepository,
+  TelemetryRepository,
+  TrainingRepository,
+} from "@body-os/database";
 import { CloudflareEmailMailer, MailpitMailer } from "@body-os/mail";
 import type { CloudflareEmailBinding } from "@body-os/mail";
 import { Config, DateTime, Effect, Layer } from "effect";
@@ -20,8 +28,12 @@ const DiagnosticsLayer = DiagnosticsService.layer.pipe(
 );
 
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
+  Layer.provide(BodyService.layer),
+  Layer.provide(BodyRepository.layer),
   Layer.provide(CheckInsService.layer),
   Layer.provide(CheckInRepository.layer),
+  Layer.provide(TrainingService.layer),
+  Layer.provide(TrainingRepository.layer),
 );
 
 const isAuthPath = (pathname: string) =>

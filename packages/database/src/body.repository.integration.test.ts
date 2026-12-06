@@ -1,0 +1,201 @@
+import { BodyStore } from "@body-os/core/body";
+import { BodyProfile } from "@body-os/domain/body/body-profile";
+import { Circumference } from "@body-os/domain/body/circumference";
+import { Day } from "@body-os/domain/body/day";
+import { BiomarkerCode, Bounds, LabResult } from "@body-os/domain/body/lab-panel";
+import { BiaReading, WeighIn } from "@body-os/domain/body/weigh-in";
+import { assert, describe, layer } from "@effect/vitest";
+import { DateTime, Effect, Layer, Option } from "effect";
+
+import { BodyRepository } from "./body.repository.ts";
+import { PgTestLayer } from "./testing/pg-test.ts";
+import { insertUser } from "./testing/users.ts";
+
+const TestLayer = BodyRepository.layer.pipe(Layer.provideMerge(PgTestLayer));
+
+const weighIn = (takenAt: string, weightKg: number, biaReading = Option.none<BiaReading>()) =>
+  new WeighIn({
+    takenAt: DateTime.makeUnsafe(takenAt),
+    weightKg,
+    source: "apple-health",
+    biaReading,
+  });
+
+const circumference = (day: string, site: Circumference["site"], centimetres: number) =>
+  new Circumference({ day: Day.make(day), site, centimetres });
+
+const labResult = (
+  biomarker: string,
+  value: number,
+  unit: string,
+  labRange = Option.none<Bounds>(),
+) => new LabResult({ biomarker: BiomarkerCode.make(biomarker), value, unit, labRange });
+
+describe("BodyRepository", () => {
+  layer(TestLayer)((it) => {
+    it.effect("saves a Body Profile and replaces it when set again", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("profile-owner");
+
+        assert.isTrue(Option.isNone(yield* store.findBodyProfile(userId)));
+
+        yield* store.saveBodyProfile(userId, new BodyProfile({ heightCm: 180, sex: "male" }));
+        yield* store.saveBodyProfile(userId, new BodyProfile({ heightCm: 181.5, sex: "male" }));
+
+        assert.deepStrictEqual(
+          yield* store.findBodyProfile(userId),
+          Option.some(new BodyProfile({ heightCm: 181.5, sex: "male" })),
+        );
+      }),
+    );
+
+    it.effect("keeps one Weigh-in per time taken however often it is synced", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("weigh-in-owner");
+
+        const bia = Option.some(
+          new BiaReading({
+            bodyFatPercent: Option.some(18.2),
+            muscleMassKg: Option.some(62.1),
+            waterPercent: Option.none(),
+          }),
+        );
+
+        yield* store.saveMeasurements(userId, {
+          weighIns: [
+            weighIn("2026-11-21T06:10:00.000Z", 82.1),
+            weighIn("2026-11-20T06:05:00.000Z", 82.4),
+          ],
+          circumferences: [],
+        });
+
+        const saved = yield* store.saveMeasurements(userId, {
+          weighIns: [weighIn("2026-11-21T06:10:00.000Z", 82, bia)],
+          circumferences: [],
+        });
+
+        const listed = yield* store.listWeighIns(userId);
+
+        assert.deepStrictEqual(saved.weighIns, [weighIn("2026-11-21T06:10:00.000Z", 82, bia)]);
+        assert.deepStrictEqual(listed, [
+          weighIn("2026-11-20T06:05:00.000Z", 82.4),
+          weighIn("2026-11-21T06:10:00.000Z", 82, bia),
+        ]);
+      }),
+    );
+
+    it.effect("keeps one Circumference per day and site, ordered by day", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("tape-owner");
+
+        yield* store.saveMeasurements(userId, {
+          weighIns: [],
+          circumferences: [
+            circumference("2026-11-20", "waist", 88),
+            circumference("2026-11-13", "waist", 89),
+          ],
+        });
+        yield* store.saveMeasurements(userId, {
+          weighIns: [],
+          circumferences: [circumference("2026-11-20", "waist", 87.5)],
+        });
+
+        assert.deepStrictEqual(yield* store.listCircumferences(userId), [
+          circumference("2026-11-13", "waist", 89),
+          circumference("2026-11-20", "waist", 87.5),
+        ]);
+      }),
+    );
+
+    it.effect("adds to the Lab Panel of the same day and replaces a Biomarker logged again", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("lab-owner");
+        const day = Day.make("2026-11-18");
+        const range = Option.some(new Bounds({ min: Option.some(70), max: Option.some(99) }));
+
+        const first = yield* store.saveLabPanel(userId, {
+          day,
+          lab: Option.some("Diagnostyka"),
+          note: Option.none(),
+          pdfObjectKey: Option.some("labs/2026-11-18.pdf"),
+          results: [labResult("glucose", 92, "mg/dL", range), labResult("insulin", 7, "µIU/mL")],
+        });
+
+        const second = yield* store.saveLabPanel(userId, {
+          day,
+          lab: Option.none(),
+          note: Option.some("na czczo"),
+          pdfObjectKey: Option.none(),
+          results: [labResult("glucose", 88, "mg/dL", range), labResult("ferritin", 120, "ng/mL")],
+        });
+
+        assert.strictEqual(second.id, first.id);
+        assert.deepStrictEqual(second.lab, Option.some("Diagnostyka"));
+        assert.deepStrictEqual(second.note, Option.some("na czczo"));
+        assert.deepStrictEqual(second.pdfObjectKey, Option.some("labs/2026-11-18.pdf"));
+        assert.deepStrictEqual(second.results, [
+          labResult("ferritin", 120, "ng/mL"),
+          labResult("glucose", 88, "mg/dL", range),
+          labResult("insulin", 7, "µIU/mL"),
+        ]);
+      }),
+    );
+
+    it.effect("lists Lab Panels newest first, each with only its own results", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("panels-owner");
+
+        const panel = (day: string, value: number) =>
+          store.saveLabPanel(userId, {
+            day: Day.make(day),
+            lab: Option.none(),
+            note: Option.none(),
+            pdfObjectKey: Option.none(),
+            results: [labResult("tsh", value, "µIU/mL")],
+          });
+
+        yield* panel("2025-11-01", 2.4);
+        yield* panel("2026-05-01", 1.9);
+
+        const panels = yield* store.listLabPanels(userId);
+
+        assert.deepStrictEqual(
+          panels.map((each) => [each.day, each.results.map((result) => result.value)]),
+          [
+            ["2026-05-01", [1.9]],
+            ["2025-11-01", [2.4]],
+          ],
+        );
+      }),
+    );
+
+    it.effect("shows a User none of another User's measurements", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const owner = yield* insertUser("private-owner");
+        const stranger = yield* insertUser("private-stranger");
+
+        yield* store.saveMeasurements(owner, {
+          weighIns: [weighIn("2026-11-21T06:10:00.000Z", 70)],
+          circumferences: [circumference("2026-11-21", "waist", 75)],
+        });
+        yield* store.saveLabPanel(owner, {
+          day: Day.make("2026-11-21"),
+          lab: Option.none(),
+          note: Option.none(),
+          pdfObjectKey: Option.none(),
+          results: [labResult("ferritin", 80, "ng/mL")],
+        });
+
+        assert.deepStrictEqual(yield* store.listWeighIns(stranger), []);
+        assert.deepStrictEqual(yield* store.listCircumferences(stranger), []);
+        assert.deepStrictEqual(yield* store.listLabPanels(stranger), []);
+      }),
+    );
+  });
+});

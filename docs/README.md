@@ -6,7 +6,9 @@ Find what you need by who you are.
 
 - [Signing in](user/sign-in.md)
 - [Connecting an AI assistant](user/ai-assistants.md)
+- [Body and blood tests](user/body.md)
 - [The daily check-in](user/check-in.md)
+- [Strength training](user/training.md)
 
 ## I run, deploy or adopt the starter
 
@@ -26,7 +28,7 @@ Then the [Context Map](../CONTEXT-MAP.md): it names the bounded contexts, how th
 
 - [Identity](internals/identity/GLOSSARY.md) and its [ADRs](internals/identity/adr): Users, sign-in, Sessions and MCP clients
 - [Telemetry](internals/telemetry/GLOSSARY.md): what the watch measured, synced from Garmin Connect
-- [Body](internals/body/GLOSSARY.md): weight and its trend, circumferences, blood test results
+- [Body](internals/body/GLOSSARY.md) and its [ADRs](internals/body/adr): weight and its trend, circumferences, blood test results
 - [Context](internals/context/GLOSSARY.md): the daily Check-in
 - [Diagnostics](internals/diagnostics/GLOSSARY.md): Baselines, Diagnostic Rules, Tag Correlations, Experiments
 - [Training](internals/training/GLOSSARY.md): Exercises, Templates, Strength Sessions, e1RM and Weekly Volume

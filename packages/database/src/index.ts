@@ -1,3 +1,5 @@
+export { BodyRepository } from "./body.repository.ts";
+
 export { CheckInRepository } from "./check-in.repository.ts";
 
 export { DiagnosticsRepository } from "./diagnostics.repository.ts";
@@ -9,3 +11,5 @@ export {
   TelemetryDatabaseLayer,
   TelemetryRepository,
 } from "./telemetry.repository.ts";
+
+export { TrainingRepository } from "./training.repository.ts";
