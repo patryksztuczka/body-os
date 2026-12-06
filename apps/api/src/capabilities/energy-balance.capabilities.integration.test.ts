@@ -4,7 +4,7 @@ import { CatalogImportRepository } from "@body-os/database/catalog-import";
 import { catalogProductRecord } from "@body-os/database/testing";
 import { EnergyBalance, EnergyExpenditure } from "@body-os/domain/diagnostics/energy-balance";
 import { Barcode } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Layer, Schema, Stream } from "effect";
