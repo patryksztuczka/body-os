@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./credentials": "./src/credentials.ts"
+  },
+  "scripts": {
+    "test": "vp test"
   },
   "dependencies": {
     "@alchemy.run/better-auth": "catalog:",
@@ -15,5 +19,9 @@
     "alchemy": "catalog:",
     "better-auth": "catalog:",
     "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "vite-plus": "catalog:"
   }
 }
