@@ -38,7 +38,7 @@ packages/database/                   # adapter: the only SQL (root ADR 0003)
     todo.repository.integration.test.ts
     testing/pg-test.ts               # Testcontainers Postgres layer (12)
   migrations/                        # NNNN_name.sql, app and better-auth tables (root ADR 0011)
-packages/mail/src/                   # adapter: Mailpit provides Mailer
+packages/mail/src/                   # adapters: Mailpit and Cloudflare Email Service provide Mailer
 packages/auth/src/                   # adapter: better-auth, the authentication middleware layers
 packages/capability/src/             # defineContract, implement, the projections onto each transport (root ADR 0014)
 packages/client-runtime/src/         # what the apps share: api clients per context, their atoms (x.atoms.ts), clientRuntime, ApiOrigin, SessionExpiry

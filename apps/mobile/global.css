@@ -1,3 +1,52 @@
 @import "tailwindcss";
 @import "uniwind";
 @import "@body-os/ui/tokens.css";
+
+:root {
+  --ink-primary: #1b2236;
+  --ink-secondary: #687190;
+  --ink-on-haze: #ffffff;
+
+  --surface-card: #fdfdff;
+  --surface-quiet: #edeff8;
+  --surface-divider: rgba(27, 34, 54, 0.085);
+  --surface-glass: rgba(255, 255, 255, 0.22);
+  --surface-glass-border: rgba(255, 255, 255, 0.36);
+
+  --tint-primary: #4355c7;
+  --tint-soft: rgba(67, 85, 199, 0.11);
+
+  --status-ok: #1e7a56;
+  --status-ok-bg: #e7f5ee;
+  --status-watch: #b46218;
+  --status-watch-bg: #fdf1e4;
+  --status-alert: #c03a4b;
+  --status-alert-bg: #fdecef;
+}
+
+@theme inline {
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-on-haze: var(--ink-on-haze);
+  --color-surface-card: var(--surface-card);
+  --color-surface-quiet: var(--surface-quiet);
+  --color-surface-divider: var(--surface-divider);
+  --color-surface-glass: var(--surface-glass);
+  --color-surface-glass-border: var(--surface-glass-border);
+  --color-tint-primary: var(--tint-primary);
+  --color-tint-soft: var(--tint-soft);
+  --color-status-ok: var(--status-ok);
+  --color-status-ok-bg: var(--status-ok-bg);
+  --color-status-watch: var(--status-watch);
+  --color-status-watch-bg: var(--status-watch-bg);
+  --color-status-alert: var(--status-alert);
+  --color-status-alert-bg: var(--status-alert-bg);
+}
+
+@theme {
+  --font-serif: "Newsreader_400Regular";
+  --font-serif-medium: "Newsreader_500Medium";
+  --font-sans: "Geist_400Regular";
+  --font-sans-medium: "Geist_500Medium";
+  --font-sans-semibold: "Geist_600SemiBold";
+}

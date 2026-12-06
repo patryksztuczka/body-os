@@ -2,12 +2,14 @@ import { McpAuthenticationLayer } from "@body-os/auth";
 import { toToolkitHandlers } from "@body-os/capability";
 import { toCodeMode, toCodeModeHandlers } from "@body-os/capability/code-mode";
 import { BodyToolkit } from "@body-os/domain/body/body.contracts";
+import { ContextToolkit } from "@body-os/domain/context/context.contracts";
 import { CurrentUser } from "@body-os/domain/identity/current-user";
 import { IdentityToolkit } from "@body-os/domain/identity/identity.contracts";
 import { Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 
 import { BodyCapabilities } from "../capabilities/body.capabilities.ts";
+import { ContextCapabilities } from "../capabilities/context.capabilities.ts";
 import { IdentityCapabilities } from "../capabilities/identity.capabilities.ts";
 
 const McpTransportLayer = McpServer.layerHttpRequestScoped({
@@ -17,7 +19,7 @@ const McpTransportLayer = McpServer.layerHttpRequestScoped({
   protocols: [McpProtocol.v2026_07_28],
 }).pipe(Layer.orDie, Layer.provide(McpAuthenticationLayer));
 
-const CodeMode = toCodeMode([...IdentityCapabilities, ...BodyCapabilities]);
+const CodeMode = toCodeMode([...IdentityCapabilities, ...BodyCapabilities, ...ContextCapabilities]);
 
 export const McpLayer = Layer.mergeAll(
   McpServer.toolkit(IdentityToolkit).pipe(
@@ -25,6 +27,9 @@ export const McpLayer = Layer.mergeAll(
   ),
   McpServer.toolkit(BodyToolkit).pipe(
     Layer.provide(toToolkitHandlers(BodyToolkit, BodyCapabilities, [CurrentUser])),
+  ),
+  McpServer.toolkit(ContextToolkit).pipe(
+    Layer.provide(toToolkitHandlers(ContextToolkit, ContextCapabilities, [CurrentUser])),
   ),
   McpServer.toolkit(CodeMode.toolkit).pipe(
     Layer.provide(toCodeModeHandlers(CodeMode, [CurrentUser])),

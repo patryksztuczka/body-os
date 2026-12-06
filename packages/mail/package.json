@@ -6,7 +6,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test:integration": "vp test"
+    "test": "vp test --project unit",
+    "test:integration": "vp test --project integration"
   },
   "dependencies": {
     "@body-os/core": "workspace:*",

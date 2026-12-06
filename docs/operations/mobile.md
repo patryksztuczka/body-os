@@ -1,6 +1,6 @@
 # Mobile app
 
-`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and shows a Home screen that the product's screens will replace. iOS is the platform we run day to day; Android builds from the same code.
+`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening, which show empty states until the data contexts exist. iOS is the platform we run day to day; Android builds from the same code.
 
 ## Set up once
 
@@ -52,6 +52,22 @@ Screens use Tailwind classes in `className`, which Uniwind turns into React Nati
 
 The mobile app is light only. The dark values in `tokens.css` sit under the web's `.dark` class, which Uniwind does not treat as its dark theme.
 
+### Gestalt
+
+The signed-in screens follow the Gestalt design system ([design-system.md](../product/design-system.md)). Its colour tokens (`--ink-*`, `--surface-*`, `--tint-*`, `--status-*`) live in `apps/mobile/global.css` and become classes such as `text-ink-primary` or `bg-surface-card`. `src/shared/ui/palette.ts` repeats the few colours that SVG drawings need, and a test keeps it equal to `global.css`.
+
+- **Fonts.** `Newsreader` and `Geist` come from `@expo-google-fonts`, one file per weight, loaded by `expo-font` in `src/app/fonts.ts` before the splash screen hides. Use `font-serif`, `font-serif-medium`, `font-sans`, `font-sans-medium` or `font-sans-semibold`, never `font-medium` with a custom family: Android picks a custom font by file, not by weight. A new weight is a new import in `fonts.ts` and a new `--font-*` line in `global.css`.
+- **Text.** `Typography` in `src/shared/ui/typography.tsx` gives the type scale (`display`, `title`, `reflective`, `body`, `label`, `caption`). Pass `numeric` for every measured value (`54 ms`, `82,4 kg`) so its digits are tabular.
+- **Haze.** `HazeBackground` draws the `dawn`, `mist` and `dusk` skies with React Native's own `backgroundImage` gradients, a top vignette and the grain in `assets/haze-grain.png`. Dziś sits on `dawn`, Analiza and Ciało on `mist`, Trening on `dusk` (`src/app/signed-in-tabs.tsx`).
+- **Glass.** Floating controls on the haze (the tab island, the segmented control, the day strip, the account orb) blur what is behind them with `expo-blur`.
+- **Components.** `Card`, `HeroCard`, `Tile`, `PrimaryButton`, `QuietButton`, `GlassSegmentedControl`, `DayStrip`, `ActionPromptCard` and `FloatingIslandTabBar` live in `src/shared/ui/`, where every feature may import them.
+
+`expo-blur`, `expo-font` and `react-native-svg` are native modules. A checkout that built the app before they arrived needs `pnpm --filter @body-os/mobile exec expo prebuild --clean` and a new `pnpm dev:mobile`.
+
+## Tests
+
+`pnpm --filter @body-os/mobile test` renders components in jsdom through `react-native-web`: `apps/mobile/vite.config.ts` points `react-native` at it, so a test taps a control by its `testID` the way agent-device does, without mocking a module. `src/test/render.tsx` wraps a screen in a phone-sized safe area. Expo modules that only work on a device stay out of the screens under test: `src/app/app.tsx` loads the fonts, and the tests never reach it.
+
 ## Accessibility and test ids
 
 Agents drive the app through the accessibility tree, the same one VoiceOver reads. A control that is missing from that tree cannot be found by a selector, and the agent has to tap by coordinates. So every control in `apps/mobile/src` carries:
@@ -83,7 +99,7 @@ pnpm -s device screenshot "$PWD/.scratch/evidence/sign-in.png"
 pnpm -s device close
 ```
 
-Use the simulator `pnpm dev:mobile` opened the app on. `--launch-url` is the link `expo run:ios` opens the development build with. Without it agent-device builds its own link, and the development client then shows its floating menu button over the header's right corner, where it swallows taps on Sign out. `pnpm -s device help` prints the guide for the installed version, and `pnpm -s device help react-native` covers Metro, red boxes and React DevTools.
+Use the simulator `pnpm dev:mobile` opened the app on. `--launch-url` is the link `expo run:ios` opens the development build with. Without it agent-device builds its own link, and the development client then shows its floating menu button over the top right corner, where it swallows taps on the account orb. `pnpm -s device help` prints the guide for the installed version, and `pnpm -s device help react-native` covers Metro, red boxes and React DevTools.
 
 ## How the session works
 

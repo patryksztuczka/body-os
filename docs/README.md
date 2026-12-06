@@ -7,6 +7,7 @@ Find what you need by who you are.
 - [Signing in](user/sign-in.md)
 - [Connecting an AI assistant](user/ai-assistants.md)
 - [Body and blood tests](user/body.md)
+- [The daily check-in](user/check-in.md)
 
 ## I run, deploy or adopt the starter
 
