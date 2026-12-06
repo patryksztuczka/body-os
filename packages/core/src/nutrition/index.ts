@@ -23,6 +23,10 @@ export { catalogServings, toCatalogProduct } from "./catalog-product.ts";
 
 export type { CatalogImportSkip } from "./open-food-facts.ts";
 
+export { DayClosureStore } from "./day-closure.store.ts";
+
+export type { DayClosureStoreApi } from "./day-closure.store.ts";
+
 export { FavouriteStore } from "./favourite.store.ts";
 
 export type { FavouriteStoreApi } from "./favourite.store.ts";
@@ -30,6 +34,14 @@ export type { FavouriteStoreApi } from "./favourite.store.ts";
 export { FavouritesService } from "./favourites.service.ts";
 
 export type { FavouritesServiceApi } from "./favourites.service.ts";
+
+export { FoodEntryStore } from "./food-entry.store.ts";
+
+export type { EatenFood, EatenFoodMatches, FoodEntryStoreApi } from "./food-entry.store.ts";
+
+export { NutritionGoalStore } from "./nutrition-goal.store.ts";
+
+export type { NutritionGoalRecord, NutritionGoalStoreApi } from "./nutrition-goal.store.ts";
 
 export { NutritionStorageError } from "./nutrition.errors.ts";
 

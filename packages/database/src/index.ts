@@ -6,11 +6,17 @@ export { CheckInRepository } from "./check-in.repository.ts";
 
 export { DatabaseUrl } from "./database-url.ts";
 
+export { DayClosureRepository } from "./day-closure.repository.ts";
+
 export { DiagnosticsRepository } from "./diagnostics.repository.ts";
 
 export { ExperimentRepository } from "./experiment.repository.ts";
 
 export { FavouriteRepository } from "./favourite.repository.ts";
+
+export { FoodEntryRepository } from "./food-entry.repository.ts";
+
+export { NutritionGoalRepository } from "./nutrition-goal.repository.ts";
 
 export { PersonalProductRepository } from "./personal-product.repository.ts";
 
