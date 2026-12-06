@@ -81,6 +81,8 @@ const TabFrame = ({
           paddingHorizontal: 20,
         }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {children}
       </ScrollView>
