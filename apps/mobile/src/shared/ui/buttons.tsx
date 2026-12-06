@@ -1,8 +1,4 @@
-import { Pressable, StyleSheet, Text } from "react-native";
-
-const styles = StyleSheet.create({
-  primary: { boxShadow: "0 8px 14px -8px rgba(67, 85, 199, 0.9)" },
-});
+import { Pressable, Text } from "react-native";
 
 type ButtonProps = {
   readonly label: string;
@@ -13,8 +9,7 @@ type ButtonProps = {
 
 export const PrimaryButton = ({ label, onPress, testID, disabled = false }: ButtonProps) => (
   <Pressable
-    className="min-h-9 items-center justify-center rounded-full bg-tint-primary px-4 py-2 active:opacity-80 disabled:opacity-50"
-    style={styles.primary}
+    className="min-h-11 items-center justify-center rounded-full bg-tint-primary px-5 py-2.5 active:opacity-80 disabled:opacity-50"
     onPress={onPress}
     disabled={disabled}
     hitSlop={4}
@@ -28,7 +23,7 @@ export const PrimaryButton = ({ label, onPress, testID, disabled = false }: Butt
 
 export const QuietButton = ({ label, onPress, testID, disabled = false }: ButtonProps) => (
   <Pressable
-    className="min-h-9 items-center justify-center rounded-full bg-surface-quiet px-4 py-2 active:opacity-70 disabled:opacity-50"
+    className="min-h-11 items-center justify-center rounded-full bg-surface-quiet px-5 py-2.5 active:opacity-70 disabled:opacity-50"
     onPress={onPress}
     disabled={disabled}
     hitSlop={4}

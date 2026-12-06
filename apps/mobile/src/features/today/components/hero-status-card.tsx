@@ -32,10 +32,26 @@ const severityText: Readonly<Record<Severity, string>> = {
   alert: "text-status-alert",
 };
 
+const MINIMUM_FONT_SCALE = 0.8;
+
 const Fact = ({ fact }: { readonly fact: HeadlineFact }) => (
-  <View className="flex-1 gap-0.5" testID={`today-fact-${fact.signal}`}>
-    <Typography variant="caption">{fact.label}</Typography>
-    <Typography variant="label" numeric testID={`today-fact-${fact.signal}-value`}>
+  <View className="flex-1 basis-0 gap-0.5" testID={`today-fact-${fact.signal}`}>
+    <Typography
+      variant="caption"
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={MINIMUM_FONT_SCALE}
+    >
+      {fact.label}
+    </Typography>
+    <Typography
+      variant="label"
+      numeric
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={MINIMUM_FONT_SCALE}
+      testID={`today-fact-${fact.signal}-value`}
+    >
       {fact.value === null
         ? m.today_fact_missing()
         : formatSignalValue(fact.signal, fact.value, fact.unit)}

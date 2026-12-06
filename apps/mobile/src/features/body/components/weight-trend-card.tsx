@@ -9,14 +9,19 @@ import { HeroCard } from "../../../shared/ui/card.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { weightTrendGeometry } from "../weight-trend-geometry.ts";
+import { useMeasuredWidth } from "./use-measured-width.ts";
 
-const CHART = { width: 320, height: 120, inset: 8 };
+const CHART = { height: 120, inset: 8 };
 
-const WeightTrendChart = ({ weight }: { readonly weight: WeightSummary }) =>
-  Option.match(weightTrendGeometry(weight.weightTrend, CHART), {
+const WeightTrendChart = ({ weight }: { readonly weight: WeightSummary }) => {
+  const [width, onLayout] = useMeasuredWidth();
+
+  return Option.match(weightTrendGeometry(weight.weightTrend, { ...CHART, width }), {
     onNone: () => <Typography variant="caption">{m.body_weight_chart_needs_two()}</Typography>,
     onSome: (geometry) => (
       <View
+        style={{ height: CHART.height }}
+        onLayout={onLayout}
         accessible
         accessibilityRole="image"
         accessibilityLabel={m.body_weight_chart({
@@ -26,37 +31,40 @@ const WeightTrendChart = ({ weight }: { readonly weight: WeightSummary }) =>
         })}
         testID="body-weight-chart"
       >
-        <Svg width="100%" height={CHART.height} viewBox={`0 0 ${CHART.width} ${CHART.height}`}>
-          <Line
-            x1={0}
-            x2={CHART.width}
-            y1={CHART.height - 1}
-            y2={CHART.height - 1}
-            stroke={palette.surfaceDivider}
-            strokeWidth={1}
-          />
-          {geometry.weighIns.map((point, index) => (
-            <Circle
-              key={`${String(index)}-${String(point.x)}`}
-              cx={point.x}
-              cy={point.y}
-              r={2.5}
-              fill={palette.inkSecondary}
-              opacity={0.45}
+        {width > 0 ? (
+          <Svg width={width} height={CHART.height}>
+            <Line
+              x1={0}
+              x2={width}
+              y1={CHART.height - 1}
+              y2={CHART.height - 1}
+              stroke={palette.surfaceDivider}
+              strokeWidth={1}
             />
-          ))}
-          <Path
-            d={geometry.trendPath}
-            stroke={palette.tintPrimary}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
+            {geometry.weighIns.map((point, index) => (
+              <Circle
+                key={`${String(index)}-${String(point.x)}`}
+                cx={point.x}
+                cy={point.y}
+                r={2.5}
+                fill={palette.inkSecondary}
+                opacity={0.45}
+              />
+            ))}
+            <Path
+              d={geometry.trendPath}
+              stroke={palette.tintPrimary}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </Svg>
+        ) : undefined}
       </View>
     ),
   });
+};
 
 export const WeightTrendCard = ({ weight }: { readonly weight: WeightSummary }) => {
   const latest = weight.weightTrend.at(-1);

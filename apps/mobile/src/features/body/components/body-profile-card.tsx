@@ -54,7 +54,7 @@ export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<B
           testID="body-profile-height"
         />
         <View
-          className="flex-1 flex-row gap-1 rounded-[14px] bg-surface-quiet p-1"
+          className="flex-1 flex-row rounded-full bg-surface-quiet"
           accessibilityRole="radiogroup"
         >
           {SEXES.map((option) => {
@@ -64,8 +64,8 @@ export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<B
               <Pressable
                 key={option.sex}
                 className={cn(
-                  "min-h-9 flex-1 items-center justify-center rounded-[11px]",
-                  checked ? "bg-surface-card" : undefined,
+                  "min-h-11 flex-1 items-center justify-center rounded-full active:opacity-80",
+                  checked ? "bg-tint-primary" : undefined,
                 )}
                 onPress={() => setSex(option.sex)}
                 accessibilityRole="radio"
@@ -75,7 +75,7 @@ export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<B
                 <Text
                   className={cn(
                     "font-sans-medium text-[14px] leading-5",
-                    checked ? "text-ink-primary" : "text-ink-secondary",
+                    checked ? "text-ink-on-haze" : "text-ink-secondary",
                   )}
                 >
                   {option.label()}

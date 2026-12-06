@@ -7,6 +7,7 @@ import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { Glass } from "../../../shared/ui/glass.tsx";
+import { Skeleton } from "../../../shared/ui/skeleton.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { RecoverySignal, recoverySignalOf } from "../recovery.ts";
 
@@ -45,8 +46,27 @@ const Banner = ({
   </Glass>
 );
 
+const BannerPlaceholder = () => (
+  <Glass radius={20} className="px-4 py-3">
+    <View
+      className="flex-row items-start gap-3"
+      accessible
+      accessibilityLabel={m.training_loading()}
+      testID="training-recovery-loading"
+    >
+      <Skeleton height={10} width={10} radius={999} tone="haze" className="mt-1.5" />
+      <View className="flex-1 gap-0.5">
+        <Skeleton height={20} width="55%" tone="haze" />
+        <Skeleton height={17} width="85%" tone="haze" />
+      </View>
+    </View>
+  </Glass>
+);
+
 export const RecoveryBanner = () => {
   const result = useAtomValue(dailyCockpit);
+
+  if (AsyncResult.isInitial(result)) return <BannerPlaceholder />;
 
   return Option.match(AsyncResult.value(result), {
     onNone: () => undefined,

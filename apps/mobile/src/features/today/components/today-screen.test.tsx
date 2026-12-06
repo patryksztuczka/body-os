@@ -7,7 +7,7 @@ import { DiagnosticRuleId, Finding } from "@body-os/domain/diagnostics/diagnosti
 import type { EvidenceItem } from "@body-os/domain/diagnostics/diagnostics";
 import { Day } from "@body-os/domain/telemetry/day";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Latch } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { HapticsProvider } from "../../../shared/haptics.tsx";
@@ -192,9 +192,9 @@ describe("TodayScreen", () => {
     );
     expect(textOf("today-hero-status")).toBe("Brak danych");
     expect(screen.getByTestId("today-status-missing")).toBeTruthy();
-    expect(textOf("today-fact-sleep_duration-value")).toBe("—");
-    expect(textOf("today-fact-night_stress-value")).toBe("—");
-    expect(textOf("today-fact-resting_heart_rate-value")).toBe("—");
+    expect(textOf("today-fact-sleep_duration-value")).toBe("brak");
+    expect(textOf("today-fact-night_stress-value")).toBe("brak");
+    expect(textOf("today-fact-resting_heart_rate-value")).toBe("brak");
   });
 
   it("fills each ring of the strip with that Day's real completeness", async () => {
@@ -229,6 +229,52 @@ describe("TodayScreen", () => {
     expect(await screen.findByText("Organizm w normie")).toBeTruthy();
     expect(textOf("today-hero-date")).toBe(longLabel(localDay(6)));
     expect(asked).toContain(dayKey(6));
+  });
+
+  it("holds the hero's place with a skeleton until the first Day arrives", async () => {
+    const arrived = Latch.makeUnsafe(false);
+
+    renderToday({
+      ...noDiagnostics,
+      getDailyCockpit: (day) => arrived.whenOpen(Effect.succeed(watchedDay(day))),
+    });
+
+    expect(screen.getByTestId("today-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("today-experiments-skeleton")).toBeTruthy();
+    expect(textOf("today-hero-date")).toBe(longLabel(localDay(0)));
+    expect(screen.queryByTestId("today-hero")).toBeNull();
+
+    await act(async () => arrived.openUnsafe());
+
+    expect(await screen.findByTestId("today-status-watch")).toBeTruthy();
+    expect(screen.queryByTestId("today-skeleton")).toBeNull();
+    expect(screen.queryByTestId("today-experiments-skeleton")).toBeNull();
+  });
+
+  it("keeps the previous Day on screen, dimmed, while the picked Day loads", async () => {
+    const arrived = Latch.makeUnsafe(false);
+
+    renderToday({
+      ...noDiagnostics,
+      getDailyCockpit: (day) =>
+        day === dayKey(0)
+          ? Effect.succeed(watchedDay(day))
+          : arrived.whenOpen(Effect.succeed(cockpitFor(day, { headline: "Organizm w normie" }))),
+    });
+
+    await screen.findByTestId("today-status-watch");
+    tap(`today-day-${dayKey(3)}`);
+
+    expect(screen.queryByTestId("today-skeleton")).toBeNull();
+    expect(textOf("today-hero-headline")).toBe("Wczesny sygnał infekcji lub stanu zapalnego");
+    expect(textOf("today-hero-date")).toBe(longLabel(localDay(0)));
+    expect(screen.getByTestId("today-hero-frame").getAttribute("aria-busy")).toBe("true");
+
+    await act(async () => arrived.openUnsafe());
+
+    await waitFor(() => expect(textOf("today-hero-headline")).toBe("Organizm w normie"));
+    expect(textOf("today-hero-date")).toBe(longLabel(localDay(3)));
+    expect(screen.getByTestId("today-hero-frame").getAttribute("aria-busy")).not.toBe("true");
   });
 
   it("asks for the check-in of the Day picked in the strip", async () => {
@@ -269,7 +315,7 @@ describe("TodayScreen", () => {
     expect(textOf("today-evidence-resting_heart_rate-baseline")).toBe("51 bpm ± 3 bpm");
     expect(textOf("today-evidence-resting_heart_rate-deviation")).toBe("+2,0 σ");
     expect(textOf("today-evidence-resting_heart_rate-sample")).toBe("n = 45 z 60 dni");
-    expect(textOf("today-evidence-hrv-value")).toBe("—");
+    expect(textOf("today-evidence-hrv-value")).toBe("brak");
     expect(textOf("today-evidence-hrv-sample")).toBe("Za mało danych: 3 z 7 potrzebnych dni");
 
     tap("today-evidence-toggle");

@@ -8,7 +8,6 @@ import {
   useIsSignedIn,
   useIsSignedOut,
 } from "../features/auth/index.ts";
-import { m } from "../paraglide/messages.js";
 import { SessionAtoms } from "./session-atoms.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
@@ -28,7 +27,7 @@ const RootStack = createNativeStackNavigator({
     Account: {
       if: useIsSignedIn,
       screen: AccountScreen,
-      options: { title: m.account_title(), presentation: "modal" },
+      options: { headerShown: false, presentation: "modal" },
     },
   },
 });

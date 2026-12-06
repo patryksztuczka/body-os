@@ -22,6 +22,10 @@ Aplikacja ma pomagać regulować układ nerwowy i podejmować spokojne decyzje, 
   --surface-divider: rgba(27, 34, 54, 0.085); /* Linie podziału wewnątrz kart */
   --surface-glass: rgba(255, 255, 255, 0.22); /* Pływające szkło na tle haze */
   --surface-glass-border: rgba(255, 255, 255, 0.36);
+  --surface-glass-ink: rgba(27, 34, 54, 0.62); /* Ciemne szkło chrome: tab bar, orb konta */
+  --surface-glass-ink-border: rgba(255, 255, 255, 0.14);
+  --surface-skeleton: #edeff8; /* Szkielet ładowania w białej karcie */
+  --surface-skeleton-on-haze: rgba(255, 255, 255, 0.22); /* Szkielet ładowania na tle haze */
 
   /* Brand & Action Tint */
   --tint-primary: #4355c7; /* Akcja główna (przyciski CTA, aktywne wskaźniki) */
@@ -67,14 +71,24 @@ Para fontów prosto z referencji Gestalt (świetnie wspiera polskie znaki diakry
 
 ## 3. Geometria, Cienie i Szkło
 
-| Element                                        | Promień (`radius`)       | Cień / Wykończenie                                                                                                                            |
-| :--------------------------------------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Karta główna (`.card`)**                     | `30px`                   | `inset 0 1px 0 #fff`, `0 22px 40px -22px rgba(28,42,110,0.42)`, `0 3px 10px -3px rgba(28,42,110,0.10)`                                        |
-| **Karta Hero (`.card-hero`)**                  | `30px`                   | Jak wyżej + delikatny różowy refleks w prawym górnym rogu: `radial-gradient(130% 100% at 100% 0%, rgba(255,224,238,0.58) 0, transparent 52%)` |
-| **Kafelek dotykowy (`.tile`)**                 | `14px` (`48×48px`)       | Gradient `#FFFFFF → #EFF1FA`, delikatny dolny rant `inset 0 -3px 0 rgba(67,85,199,0.09)` + `0 0 0 1px rgba(27,34,54,0.06)`                    |
-| **Przycisk główny (`.btn-primary`)**           | `999px` (`h: 36px`)      | Tło `--tint-primary`, tekst `#fff`, cień `0 8px 14px -8px rgba(67,85,199,0.9)`                                                                |
-| **Przycisk cichy (`.btn-quiet`)**              | `999px` (`h: 36px`)      | Tło `--surface-quiet`, tekst `--ink-primary`, bez cienia                                                                                      |
-| **Pływające szkło (Orbs, Segmented, Tab Bar)** | `20px` / `22px` / `32px` | `backdrop-filter: blur(20px)`, `rgba(255,255,255,0.20)` + obrys `1px solid rgba(255,255,255,0.34)`                                            |
+| Element                                        | Promień (`radius`)  | Cień / Wykończenie                                                                                                                            |
+| :--------------------------------------------- | :------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Karta główna (`.card`)**                     | `30px`              | `inset 0 1px 0 #fff`, `0 22px 40px -22px rgba(28,42,110,0.42)`, `0 3px 10px -3px rgba(28,42,110,0.10)`                                        |
+| **Karta Hero (`.card-hero`)**                  | `30px`              | Jak wyżej + delikatny różowy refleks w prawym górnym rogu: `radial-gradient(130% 100% at 100% 0%, rgba(255,224,238,0.58) 0, transparent 52%)` |
+| **Kafelek dotykowy (`.tile`)**                 | `14px` (`48×48px`)  | Gradient `#FFFFFF → #EFF1FA`, delikatny dolny rant `inset 0 -3px 0 rgba(67,85,199,0.09)` + `0 0 0 1px rgba(27,34,54,0.06)`                    |
+| **Przycisk główny (`.btn-primary`)**           | `999px` (`h: 44px`) | Tło `--tint-primary`, tekst `#fff`, bez cienia                                                                                                |
+| **Przycisk cichy (`.btn-quiet`)**              | `999px` (`h: 44px`) | Tło `--surface-quiet`, tekst `--ink-primary`, bez cienia                                                                                      |
+| **Pole tekstowe**                              | `14px` (`h: 44px`)  | Tło `--surface-quiet`                                                                                                                         |
+| **Szkło jasne (Day Strip, Segmented, banery)** | `20px` / `999px`    | `backdrop-filter: blur(20px)`, `--surface-glass` + obrys `--surface-glass-border`                                                             |
+| **Szkło ciemne (Tab Bar, orb konta)**          | `32px` / `999px`    | Ciemny blur, `--surface-glass-ink` + obrys `--surface-glass-ink-border`; czytelne także nad białą kartą                                       |
+
+**Skala promieni:** `30` (karty), `20` (panele wewnątrz kart, szkło), `14` (pola, kafelki), `999` (przyciski, pigułki). Innych wartości nie używamy.
+
+**Wysokość kontrolek:** każdy element dotykowy ma co najmniej `44px`.
+
+**Ładowanie bez skoków układu:** stan ładowania to szkielet (`Skeleton`) o docelowej geometrii karty, którą zastąpi. Ponowne pobranie danych, które są już na ekranie, nie wraca do szkieletu: zmiana dnia zostawia poprzedni dzień przygaszony do czasu nadejścia nowego, a komunikaty zapisu i błędów mają zarezerwowaną linię.
+
+**Arkusze:** u góry uchwyt (`36×5px`) oraz okrągły przycisk zamknięcia `44px` z ikoną ×, zamiast tekstu „Zamknij”.
 
 ---
 
@@ -87,7 +101,7 @@ Para fontów prosto z referencji Gestalt (świetnie wspiera polskie znaki diakry
 5. **`CorrelationRow`** — wiersz w karcie: po lewej kafelek `.tile` z efektem (`−13%`, `+7%`), w środku nazwa nawyku + liczność próby (`14 nocy`), po prawej wpływ na biomarkery.
 6. **`LabRangeRow`** — wiersz markera krwi z czystym paskiem zakresu **optymalnego** (nie tylko laboratoryjnego) i punktem aktualnego wyniku.
 7. **`SetTileRow`** — wiersz serii na siłowni: kafelek z numerem serii (kliknięcie animuje check w `--tint-primary`, dokładnie jak animacja potwierdzenia z referencji Gestalt!), w środku ciężar × powtórzenia + poprzedni wynik, po prawej RIR.
-8. **`FloatingIslandTabBar`** — pływająca pigułka nawigacji u dołu (`h: 64px`, `r: 32px`), 4 ikony: **Dziś**, **Analiza**, **Ciało**, **Trening** — aktywna zakładka płynnie rozwija etykietę tekstową.
+8. **`FloatingIslandTabBar`** — pływająca pigułka nawigacji u dołu (`h: 64px`, `r: 32px`), 4 ikony: **Dziś**, **Analiza**, **Ciało**, **Trening** — na ciemnym szkle, aktywna zakładka rozwija pigułkę i etykietę jedną sprężyną, a ekrany przenikają się na wspólnym tle haze.
 
 ---
 

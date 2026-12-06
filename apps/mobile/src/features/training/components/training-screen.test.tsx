@@ -3,6 +3,7 @@ import { StrengthSessionId } from "@body-os/domain/training/strength-session";
 import { TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { HapticsProvider } from "../../../shared/haptics.tsx";
@@ -99,6 +100,31 @@ describe("TrainingScreen", () => {
     expect(
       screen.getByText("Brak danych z zegarka na dziś. Trenuj według samopoczucia."),
     ).toBeTruthy();
+  });
+
+  it("holds the recovery banner's place while the Daily Cockpit loads", async () => {
+    const memory = trainingInMemory();
+
+    renderTraining({
+      ...memory,
+      training: { ...memory.training, getDailyCockpit: Effect.never },
+    });
+
+    expect(await screen.findByTestId("training-templates-empty")).toBeTruthy();
+    expect(screen.getByTestId("training-recovery-loading")).toBeTruthy();
+    expect(screen.queryByTestId("training-recovery-title")).toBeNull();
+  });
+
+  it("draws the Training cards as skeletons until the Exercise Catalog loads", async () => {
+    const memory = trainingInMemory();
+
+    renderTraining({
+      ...memory,
+      training: { ...memory.training, listExercises: Effect.never },
+    });
+
+    expect(await screen.findByTestId("training-skeleton")).toBeTruthy();
+    expect(screen.queryByTestId("training-templates")).toBeNull();
   });
 
   it("creates a Template from the Exercise Catalog with its target Sets", async () => {

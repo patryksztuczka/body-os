@@ -410,7 +410,7 @@ export const evaluateTrainingRecoveryDropRule = (
     pillar: "training",
     severity,
     title: "Spadek regeneracji przez kilka dni z rzędu",
-    verdict: `Regeneracja jest obniżona już ${streak} dni z rzędu (${streakStartDay} – ${targetDay}) względem Twojej 60-dniowej normy — nie dokładaj pełnej objętości treningowej.`,
+    verdict: `Regeneracja jest obniżona już ${streak} dni z rzędu (${streakStartDay} – ${targetDay}) względem Twojej 60-dniowej normy. Nie dokładaj pełnej objętości treningowej.`,
     recommendation: "Utrzymaj ciężar, zrób o 25 do 30% mniej serii roboczych.",
     relatedTags: [],
     evidence,
@@ -569,7 +569,7 @@ export const evaluateTrainingStrengthPlateauRule = (
     for (const session of [first, second, third]) {
       evidence.push({
         signal: "e1rm",
-        label: `${candidate.exerciseName} — e1RM (${session.day})`,
+        label: `${candidate.exerciseName}: e1RM (${session.day})`,
         value: session.e1rm,
         baselineMean: first.e1rm,
         baselineStandardDeviation: null,
@@ -584,7 +584,7 @@ export const evaluateTrainingStrengthPlateauRule = (
 
       evidence.push({
         signal: "rir",
-        label: `${candidate.exerciseName} — RIR (${session.day})`,
+        label: `${candidate.exerciseName}: RIR (${session.day})`,
         value: session.averageRir,
         baselineMean: PLATEAU_MAX_RIR,
         baselineStandardDeviation: null,
@@ -785,7 +785,7 @@ const buildBodyCompositionEvidence = (
   for (const strength of strengthWindows) {
     items.push({
       signal: "e1rm",
-      label: `${strength.exerciseName} — e1RM (${strength.reference.day} → ${strength.latest.day})`,
+      label: `${strength.exerciseName}: e1RM (${strength.reference.day} → ${strength.latest.day})`,
       value: strength.latest.e1rm,
       baselineMean: strength.reference.e1rm,
       baselineStandardDeviation: null,
@@ -880,9 +880,9 @@ export const evaluateBodyCompositionTrendRule = (
       pillar: "body_composition",
       severity: "ok",
       title: "Redukcja idzie książkowo",
-      verdict: `Redukcja idzie książkowo — trend wagi spada o ${formatPolishNumber(Math.abs(readyWeight.weeklyChangeKg), 2)} kg/tyg, ${waistPhrase}, a siła (e1RM) jest utrzymana.`,
+      verdict: `Redukcja idzie książkowo: trend wagi spada o ${formatPolishNumber(Math.abs(readyWeight.weeklyChangeKg), 2)} kg/tyg, ${waistPhrase}, a siła (e1RM) jest utrzymana.`,
       recommendation:
-        "Utrzymaj obecny deficyt kaloryczny i objętość treningową — obecne tempo chroni siłę.",
+        "Utrzymaj obecny deficyt kaloryczny i objętość treningową, bo obecne tempo chroni siłę.",
       relatedTags: [],
       evidence: buildBodyCompositionEvidence(readyWeight, readyWaist, strengthWindows),
     });
@@ -904,7 +904,7 @@ export const evaluateBodyCompositionTrendRule = (
       pillar: "body_composition",
       severity,
       title: "Nadwyżka idzie głównie w tłuszcz",
-      verdict: `Nadwyżka idzie głównie w tłuszcz — trend wagi rośnie o ${formatSignedPolishNumber(readyWeight.weeklyChangeKg, 2)} kg/tyg, talia wzrosła o ${formatSignedPolishNumber(readyWaist.deltaCm, 1)} cm, a siła (e1RM) stoi w miejscu.`,
+      verdict: `Nadwyżka idzie głównie w tłuszcz: trend wagi rośnie o ${formatSignedPolishNumber(readyWeight.weeklyChangeKg, 2)} kg/tyg, talia wzrosła o ${formatSignedPolishNumber(readyWaist.deltaCm, 1)} cm, a siła (e1RM) stoi w miejscu.`,
       recommendation:
         "Zetnij lekko kalorie (o 150–250 kcal dziennie) albo popraw sen i regenerację, zanim zwiększysz objętość.",
       relatedTags: [],
@@ -1010,7 +1010,7 @@ export const evaluateBodyCompositionNeatCompensationRule = (
     pillar: "body_composition",
     severity: "watch",
     title: "Nieświadoma kompensacja NEAT po treningu",
-    verdict: `Po ciężkim treningu (${yesterday}) dzienna liczba kroków spadła o ${formatPolishNumber(dropPercent, 1)}% poniżej Twojej 60-dniowej normy (${Math.round(todaySteps)} wobec ${Math.round(stepsBaseline.mean)} kroków) — to sygnał nieświadomej kompensacji NEAT.`,
+    verdict: `Po ciężkim treningu (${yesterday}) dzienna liczba kroków spadła o ${formatPolishNumber(dropPercent, 1)}% poniżej Twojej 60-dniowej normy (${Math.round(todaySteps)} wobec ${Math.round(stepsBaseline.mean)} kroków). To sygnał nieświadomej kompensacji NEAT.`,
     recommendation:
       "Zaplanuj dzień po ciężkim treningu spokojny, 15–20-minutowy spacer, żeby utrzymać dzienny wydatek NEAT.",
     relatedTags: [],

@@ -20,8 +20,9 @@ import {
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
-import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
+import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { causeReasonOf, signalLabel } from "../../diagnostics/index.ts";
 import {
@@ -62,7 +63,7 @@ const Pill = ({
 }) => (
   <Pressable
     className={cn(
-      "min-h-9 items-center justify-center rounded-full px-4 py-2 active:opacity-80 disabled:opacity-50",
+      "min-h-11 items-center justify-center rounded-full px-4 py-2 active:opacity-80 disabled:opacity-50",
       picked ? "bg-tint-primary" : "bg-surface-quiet",
     )}
     onPress={onPress}
@@ -129,16 +130,12 @@ const StartExperimentForm = ({
         keyboardDismissMode="interactive"
         testID="experiment-form"
       >
-        <View className="flex-row items-start gap-4">
-          <Typography variant="title" accessibilityRole="header" className="flex-1">
-            {m.experiment_form_title()}
-          </Typography>
-          <QuietButton
-            label={m.experiment_form_close()}
-            onPress={onClose}
-            testID="experiment-form-close"
-          />
-        </View>
+        <SheetHeader
+          title={m.experiment_form_title()}
+          closeLabel={m.experiment_form_close()}
+          onClose={onClose}
+          closeTestID="experiment-form-close"
+        />
         <Card>
           <Typography variant="label">{m.experiment_form_intervention()}</Typography>
           <TextInput

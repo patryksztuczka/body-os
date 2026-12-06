@@ -13,6 +13,7 @@ import { GlassSegmentedControl } from "../../../shared/ui/glass-segmented-contro
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { AppleHealthCard } from "./apple-health-card.tsx";
 import { BodyProfileCard } from "./body-profile-card.tsx";
+import { LabPanelsSkeleton, WeighInsSkeleton } from "./body-skeleton.tsx";
 import { CircumferencesCard } from "./circumferences-card.tsx";
 import { LabPanelsView } from "./lab-panels-view.tsx";
 import { WeighInCard } from "./weigh-in-card.tsx";
@@ -68,11 +69,7 @@ export const BodyScreen = () => {
         testID="body-view"
       />
       {AsyncResult.matchWithError(result, {
-        onInitial: () => (
-          <Card testID="body-loading">
-            <Typography variant="caption">{m.body_loading()}</Typography>
-          </Card>
-        ),
+        onInitial: () => (view === "weigh-ins" ? <WeighInsSkeleton /> : <LabPanelsSkeleton />),
         onError: Match.valueTags({
           UnauthorizedError: () => undefined,
           BodyUnavailableError: ({ reason }) => <BodyUnavailable reason={reason} onRetry={retry} />,

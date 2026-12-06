@@ -21,7 +21,7 @@ type DayStripProps = {
 };
 
 const DayFace = ({ day, active }: { readonly day: StripDay; readonly active: boolean }) => (
-  <View className="flex-1 items-center justify-between py-2">
+  <View className="flex-1 items-center justify-between pt-2 pb-2.5">
     <Typography
       variant="caption"
       className={active ? "text-[12px]" : "text-[12px] text-ink-on-haze"}
@@ -37,7 +37,7 @@ const DayFace = ({ day, active }: { readonly day: StripDay; readonly active: boo
     </Typography>
     <CompletenessRing
       completeness={day.completeness}
-      track={active ? palette.surfaceDivider : "rgba(255, 255, 255, 0.32)"}
+      track={active ? palette.surfaceDivider : "rgba(255, 255, 255, 0.24)"}
       fill={active ? palette.tintPrimary : palette.inkOnHaze}
     />
   </View>
@@ -65,7 +65,7 @@ export const DayStrip = ({ days, selected, onSelect, testID }: DayStripProps) =>
               <DayFace day={day} active />
             </View>
           ) : (
-            <Glass radius={18} className="h-16 w-11">
+            <Glass radius={20} className="h-[72px] w-11">
               <DayFace day={day} active={false} />
             </Glass>
           )}

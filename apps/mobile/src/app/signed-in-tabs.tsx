@@ -1,8 +1,7 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { useNavigation } from "@react-navigation/native";
-import { useState } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StatusBar, View } from "react-native";
+import { Pressable, ScrollView, StatusBar, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AnalysisScreen } from "../features/analysis/index.ts";
@@ -43,27 +42,89 @@ const signedInTabs: ReadonlyArray<SignedInTab> = [
 const hazeOf = (routeName: string) =>
   signedInTabs.find((tab) => tab.key === routeName)?.haze ?? "mist";
 
-const AccountOrb = ({ top }: { readonly top: number }) => {
-  const navigation = useNavigation();
+const styles = StyleSheet.create({
+  edge: { position: "absolute", left: 0, right: 0, pointerEvents: "none" },
+  topEdge: {
+    top: 0,
+    backgroundImage: [
+      {
+        type: "linear-gradient",
+        direction: "to bottom",
+        colorStops: [
+          { color: "rgba(30, 40, 102, 0.62)", positions: ["0%"] },
+          { color: "rgba(30, 40, 102, 0.34)", positions: ["55%"] },
+          { color: "rgba(30, 40, 102, 0)", positions: ["100%"] },
+        ],
+      },
+    ],
+  },
+  bottomEdge: {
+    bottom: 0,
+    backgroundImage: [
+      {
+        type: "linear-gradient",
+        direction: "to bottom",
+        colorStops: [
+          { color: "rgba(30, 40, 102, 0)", positions: ["0%"] },
+          { color: "rgba(30, 40, 102, 0.42)", positions: ["100%"] },
+        ],
+      },
+    ],
+  },
+});
+
+const TAB_FADE_MS = 180;
+
+type HazeShifts = Readonly<Record<string, HazeVariant | undefined>>;
+
+const HazeShiftsContext = createContext<
+  (routeName: string, toward: HazeVariant | undefined) => void
+>(() => undefined);
+
+const AccountOrb = ({ top, onPress }: { readonly top: number; readonly onPress: () => void }) => (
+  <View className="absolute right-5" style={{ top }}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={m.account_open()}
+      testID="account-open"
+    >
+      <Glass radius={22} tone="ink" className="size-11 items-center justify-center">
+        <Icon name="account" color={palette.inkOnHaze} />
+      </Glass>
+    </Pressable>
+  </View>
+);
+
+const TabsLayout = ({
+  routeName,
+  onAccount,
+  children,
+}: {
+  readonly routeName: string;
+  readonly onAccount: () => void;
+  readonly children: ReactNode;
+}) => {
+  const insets = useSafeAreaInsets();
+  const [shifts, setShifts] = useState<HazeShifts>({});
+
+  const shift = useCallback((name: string, toward: HazeVariant | undefined) => {
+    setShifts((current) => (current[name] === toward ? current : { ...current, [name]: toward }));
+  }, []);
 
   return (
-    <View className="absolute right-5" style={{ top }}>
-      <Pressable
-        onPress={() => navigation.navigate("Account")}
-        hitSlop={4}
-        accessibilityRole="button"
-        accessibilityLabel={m.account_open()}
-        testID="account-open"
-      >
-        <Glass radius={22} className="size-11 items-center justify-center">
-          <Icon name="account" color={palette.inkOnHaze} />
-        </Glass>
-      </Pressable>
-    </View>
+    <HazeBackground variant={hazeOf(routeName)} toward={shifts[routeName]}>
+      <StatusBar barStyle="light-content" />
+      <HazeShiftsContext.Provider value={shift}>{children}</HazeShiftsContext.Provider>
+      <View style={[styles.edge, styles.topEdge, { height: insets.top + 24 }]} />
+      <View style={[styles.edge, styles.bottomEdge, { height: insets.bottom + 96 }]} />
+      <AccountOrb top={insets.top + 16} onPress={onAccount} />
+    </HazeBackground>
   );
 };
 
-const TabFrame = ({
+const TabScroll = ({
   routeName,
   children,
 }: {
@@ -71,32 +132,46 @@ const TabFrame = ({
   readonly children: ReactNode;
 }) => {
   const insets = useSafeAreaInsets();
-  const [toward, setToward] = useState<HazeVariant | undefined>(undefined);
+  const shift = useContext(HazeShiftsContext);
+
+  const shiftThisTab = useCallback(
+    (toward: HazeVariant | undefined) => shift(routeName, toward),
+    [shift, routeName],
+  );
 
   return (
-    <HazeBackground variant={hazeOf(routeName)} toward={toward}>
-      <StatusBar barStyle="light-content" />
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          paddingTop: insets.top + 20,
-          paddingBottom: insets.bottom + 120,
-          paddingHorizontal: 20,
-        }}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <HazeShiftProvider value={setToward}>{children}</HazeShiftProvider>
-      </ScrollView>
-      <AccountOrb top={insets.top + 16} />
-    </HazeBackground>
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{
+        paddingTop: insets.top + 20,
+        paddingBottom: insets.bottom + 120,
+        paddingHorizontal: 20,
+      }}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
+      <HazeShiftProvider value={shiftThisTab}>{children}</HazeShiftProvider>
+    </ScrollView>
   );
 };
 
 export const SignedInTabs = createBottomTabNavigator({
-  screenOptions: { headerShown: false },
-  screenLayout: ({ route, children }) => <TabFrame routeName={route.name}>{children}</TabFrame>,
+  layout: ({ state, navigation, children }) => (
+    <TabsLayout
+      routeName={state.routes[state.index]?.name ?? "Today"}
+      onAccount={() => navigation.navigate("Account")}
+    >
+      {children}
+    </TabsLayout>
+  ),
+  screenOptions: {
+    headerShown: false,
+    sceneStyle: { backgroundColor: "transparent" },
+    animation: "fade",
+    transitionSpec: { animation: "timing", config: { duration: TAB_FADE_MS } },
+  },
+  screenLayout: ({ route, children }) => <TabScroll routeName={route.name}>{children}</TabScroll>,
   tabBar: ({ state, navigation }) => (
     <FloatingIslandTabBar
       tabs={signedInTabs}

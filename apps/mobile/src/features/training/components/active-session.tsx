@@ -19,6 +19,7 @@ import { useHaptics } from "../../../shared/haptics.tsx";
 import { localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card, HeroCard } from "../../../shared/ui/card.tsx";
+import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { dayLabel } from "../labels.ts";
 import {
@@ -174,16 +175,12 @@ const ExercisePicker = ({
         contentContainerClassName="gap-4 p-5 pb-12"
         testID="training-picker-sheet"
       >
-        <View className="flex-row items-start gap-4">
-          <Typography variant="title" accessibilityRole="header" className="flex-1">
-            {m.training_picker_title()}
-          </Typography>
-          <QuietButton
-            label={m.training_close()}
-            onPress={onClose}
-            testID="training-picker-close"
-          />
-        </View>
+        <SheetHeader
+          title={m.training_picker_title()}
+          closeLabel={m.training_close()}
+          onClose={onClose}
+          closeTestID="training-picker-close"
+        />
         <ExerciseCatalogList
           catalog={catalog}
           picked={[]}

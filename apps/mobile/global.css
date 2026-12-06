@@ -13,6 +13,10 @@
   --surface-divider: rgba(27, 34, 54, 0.085);
   --surface-glass: rgba(255, 255, 255, 0.22);
   --surface-glass-border: rgba(255, 255, 255, 0.36);
+  --surface-glass-ink: rgba(27, 34, 54, 0.62);
+  --surface-glass-ink-border: rgba(255, 255, 255, 0.14);
+  --surface-skeleton: #edeff8;
+  --surface-skeleton-on-haze: rgba(255, 255, 255, 0.22);
 
   --tint-primary: #4355c7;
   --tint-soft: rgba(67, 85, 199, 0.11);
@@ -35,6 +39,10 @@
   --color-surface-divider: var(--surface-divider);
   --color-surface-glass: var(--surface-glass);
   --color-surface-glass-border: var(--surface-glass-border);
+  --color-surface-glass-ink: var(--surface-glass-ink);
+  --color-surface-glass-ink-border: var(--surface-glass-ink-border);
+  --color-surface-skeleton: var(--surface-skeleton);
+  --color-surface-skeleton-on-haze: var(--surface-skeleton-on-haze);
   --color-tint-primary: var(--tint-primary);
   --color-tint-soft: var(--tint-soft);
   --color-status-ok: var(--status-ok);

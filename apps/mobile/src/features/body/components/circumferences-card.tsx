@@ -3,7 +3,8 @@ import type { CircumferenceSummary } from "@body-os/domain/body/body-and-labs";
 import { Centimetres, Circumference } from "@body-os/domain/body/circumference";
 import type { BodySite } from "@body-os/domain/body/circumference";
 import { Day } from "@body-os/domain/body/day";
-import { DateTime, Option, Schema } from "effect";
+import { cn } from "@body-os/ui/lib/utils";
+import { Array as Arr, DateTime, Option, Schema } from "effect";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -22,17 +23,28 @@ const isCentimetres = Schema.is(Centimetres);
 
 type Entries = Readonly<Partial<Record<BodySite, string>>>;
 
+const SITE_ROWS = Arr.chunksOf(BODY_SITES, 2);
+
 const Metric = ({
   label,
   value,
   testID,
+  divided,
 }: {
   readonly label: string;
   readonly value: string;
   readonly testID: string;
+  readonly divided: boolean;
 }) => (
-  <View className="flex-1 gap-0.5 rounded-[18px] bg-surface-quiet p-3">
-    <Typography variant="caption">{label}</Typography>
+  <View
+    className={cn(
+      "min-h-11 flex-row items-center justify-between gap-3 py-2",
+      divided && "border-t border-surface-divider",
+    )}
+  >
+    <Typography variant="caption" numberOfLines={1} className="flex-1">
+      {label}
+    </Typography>
     <Typography variant="title" numeric testID={testID}>
       {value}
     </Typography>
@@ -96,7 +108,7 @@ export const CircumferencesCard = ({
   return (
     <Card testID="body-circumferences">
       <Typography variant="title">{m.body_circumferences_title()}</Typography>
-      <View className="flex-row gap-3">
+      <View className="rounded-[20px] bg-surface-quiet px-4 py-1">
         <Metric
           label={m.body_whtr()}
           value={Option.match(circumferences.whtr, {
@@ -104,6 +116,7 @@ export const CircumferencesCard = ({
             onSome: (whtr) => formatDecimal(whtr, 2),
           })}
           testID="body-whtr"
+          divided={false}
         />
         <Metric
           label={m.body_us_navy()}
@@ -112,24 +125,29 @@ export const CircumferencesCard = ({
             onSome: (percent) => m.body_us_navy_value({ value: formatDecimal(percent, 1) }),
           })}
           testID="body-us-navy"
+          divided
         />
       </View>
       {missing ? <Typography variant="caption">{hint}</Typography> : undefined}
       <Typography variant="caption">{m.body_circumferences_body()}</Typography>
-      <View className="flex-row flex-wrap gap-3">
-        {BODY_SITES.map((site) => (
-          <View key={site} className="w-[47%]">
-            <NumberField
-              label={bodySiteLabel[site]()}
-              value={entries[site] ?? ""}
-              onChangeText={(text) => setEntries((current) => ({ ...current, [site]: text }))}
-              placeholder={Option.match(latest(site), {
-                onNone: () => undefined,
-                onSome: (circumference) =>
-                  m.body_cm({ value: formatDecimal(circumference.centimetres, 1) }),
-              })}
-              testID={`body-circumference-${site}`}
-            />
+      <View className="gap-3">
+        {SITE_ROWS.map((row) => (
+          <View key={row.join("-")} className="flex-row gap-3">
+            {row.map((site) => (
+              <NumberField
+                key={site}
+                label={bodySiteLabel[site]()}
+                value={entries[site] ?? ""}
+                onChangeText={(text) => setEntries((current) => ({ ...current, [site]: text }))}
+                placeholder={Option.match(latest(site), {
+                  onNone: () => m.body_cm_unit(),
+                  onSome: (circumference) =>
+                    m.body_cm({ value: formatDecimal(circumference.centimetres, 1) }),
+                })}
+                testID={`body-circumference-${site}`}
+              />
+            ))}
+            {row.length === 1 ? <View className="flex-1" /> : undefined}
           </View>
         ))}
       </View>

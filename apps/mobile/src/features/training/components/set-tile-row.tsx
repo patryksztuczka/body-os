@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
 });
 
 const inputClassName =
-  "h-11 rounded-[12px] bg-surface-quiet px-2 text-center font-sans-medium text-[17px] text-ink-primary";
+  "h-11 rounded-[14px] bg-surface-quiet px-2 text-center font-sans-medium text-[17px] text-ink-primary";
 
 type SetTileRowProps = {
   readonly set: SetDraft;
@@ -69,7 +69,7 @@ const RirPill = ({
 }) => (
   <Pressable
     className={cn(
-      "h-9 min-w-9 flex-1 items-center justify-center rounded-full active:opacity-80",
+      "h-11 min-w-11 flex-1 items-center justify-center rounded-full active:opacity-80",
       picked ? "bg-tint-primary" : "bg-surface-quiet",
     )}
     onPress={onPick}
@@ -182,7 +182,7 @@ export const SetTileRow = ({
         </Pressable>
       </View>
       {open ? (
-        <View className="gap-2 pl-14" testID={`${testID}-options`}>
+        <View className="gap-2" testID={`${testID}-options`}>
           <View className="flex-row gap-1.5" accessibilityRole="radiogroup">
             {RIR_CHOICES.map((rir) => (
               <RirPill
@@ -201,7 +201,7 @@ export const SetTileRow = ({
           <View className="flex-row items-center gap-2">
             <Pressable
               className={cn(
-                "min-h-9 items-center justify-center rounded-full px-4 py-2 active:opacity-80",
+                "min-h-11 items-center justify-center rounded-full px-4 py-2 active:opacity-80",
                 set.warmUp ? "bg-tint-primary" : "bg-surface-quiet",
               )}
               onPress={() => onChange({ warmUp: !set.warmUp })}

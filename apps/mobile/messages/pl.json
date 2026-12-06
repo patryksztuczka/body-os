@@ -27,7 +27,7 @@
   "today_greeting_day": "Dzień dobry",
   "today_greeting_evening": "Dobry wieczór",
   "today_day_label": "{date}, kompletność danych {percent}%",
-  "today_fact_missing": "—",
+  "today_fact_missing": "brak",
   "today_loading_title": "Wczytuję Twój dzień…",
   "today_loading_body": "Porównuję dane z zegarka i check-in z Twoją normą.",
   "today_unavailable_title": "Nie udało się wczytać dnia",
@@ -202,7 +202,7 @@
   "body_whtr": "WHtR",
   "body_us_navy": "Tkanka tłuszczowa (US Navy)",
   "body_us_navy_value": "{value}%",
-  "body_metric_missing": "—",
+  "body_metric_missing": "brak",
   "body_needs_profile": "Uzupełnij dane ciała, żeby policzyć WHtR i US Navy.",
   "body_needs_waist": "Zapisz talię i szyję, żeby policzyć WHtR i US Navy.",
   "body_lab_panels_title": "Brak wyników badań",
@@ -357,5 +357,7 @@
   "check_in_note_count": "{count}/280",
   "check_in_save": "Zapisz",
   "check_in_saving": "Zapisuję…",
-  "check_in_failed": "Nie udało się zapisać: {reason}"
+  "check_in_failed": "Nie udało się zapisać: {reason}",
+  "account_close": "Zamknij",
+  "body_cm_unit": "cm"
 }

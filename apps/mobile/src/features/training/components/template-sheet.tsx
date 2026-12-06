@@ -17,8 +17,9 @@ import {
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
-import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
+import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { ExerciseCatalogList } from "./exercise-catalog-list.tsx";
 import { failureReason } from "./training-failure.ts";
@@ -46,7 +47,7 @@ const Stepper = ({
   readonly testID: string;
 }) => (
   <Pressable
-    className="size-9 items-center justify-center rounded-full bg-surface-quiet active:opacity-70 disabled:opacity-40"
+    className="size-11 items-center justify-center rounded-full bg-surface-quiet active:opacity-70 disabled:opacity-40"
     onPress={onPress}
     disabled={disabled}
     hitSlop={4}
@@ -178,20 +179,16 @@ const TemplateForm = ({
         keyboardDismissMode="interactive"
         testID="training-template-sheet"
       >
-        <View className="flex-row items-start gap-4">
-          <Typography variant="title" accessibilityRole="header" className="flex-1">
-            {m.training_template_sheet_title()}
-          </Typography>
-          <QuietButton
-            label={m.training_close()}
-            onPress={onClose}
-            testID="training-template-close"
-          />
-        </View>
+        <SheetHeader
+          title={m.training_template_sheet_title()}
+          closeLabel={m.training_close()}
+          onClose={onClose}
+          closeTestID="training-template-close"
+        />
         <Card>
           <Typography variant="label">{m.training_template_name()}</Typography>
           <TextInput
-            className="rounded-[14px] bg-surface-quiet px-4 py-3 font-sans text-[15px] leading-5 text-ink-primary"
+            className="min-h-11 rounded-[14px] bg-surface-quiet px-4 py-3 font-sans text-[15px] leading-5 text-ink-primary"
             placeholderTextColorClassName="accent-ink-secondary"
             value={name}
             onChangeText={setName}

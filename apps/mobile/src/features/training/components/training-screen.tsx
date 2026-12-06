@@ -21,6 +21,7 @@ import { ActiveSession } from "./active-session.tsx";
 import { RecoveryBanner } from "./recovery-banner.tsx";
 import { TemplateSheet } from "./template-sheet.tsx";
 import { TemplatesCard } from "./templates-card.tsx";
+import { TemplatesSkeleton, TrainingSkeleton, WeeklyVolumeSkeleton } from "./training-skeleton.tsx";
 import { WeeklyVolumeCard } from "./weekly-volume-card.tsx";
 
 const TrainingUnavailable = ({
@@ -38,19 +39,14 @@ const TrainingUnavailable = ({
   </Card>
 );
 
-const Loading = () => (
-  <Card testID="training-loading">
-    <Typography variant="caption">{m.training_loading()}</Typography>
-  </Card>
-);
-
 const matchLoaded = <A,>(
   result: AsyncResult.AsyncResult<A, TrainingClientError>,
   onRetry: () => void,
+  placeholder: ReactNode,
   onSuccess: (value: A) => ReactNode,
 ): ReactNode =>
   AsyncResult.matchWithError(result, {
-    onInitial: () => <Loading />,
+    onInitial: () => placeholder,
     onError: Match.valueTags({
       UnauthorizedError: () => undefined,
       TrainingUnavailableError: ({ reason }) => (
@@ -86,7 +82,7 @@ const TrainingHome = ({
           </Typography>
         </Glass>
       ) : undefined}
-      {matchLoaded(templateList, retryTemplates, (list) => (
+      {matchLoaded(templateList, retryTemplates, <TemplatesSkeleton />, (list) => (
         <TemplatesCard
           templates={list}
           onStart={(template) =>
@@ -96,7 +92,7 @@ const TrainingHome = ({
           onNew={() => setCreating(true)}
         />
       ))}
-      {matchLoaded(load, retryLoad, (value) => (
+      {matchLoaded(load, retryLoad, <WeeklyVolumeSkeleton />, (value) => (
         <WeeklyVolumeCard load={value} templates={known} />
       ))}
       <TemplateSheet catalog={catalog} open={creating} onClose={() => setCreating(false)} />
@@ -116,7 +112,7 @@ export const TrainingScreen = () => {
         {m.tab_training()}
       </Typography>
       <RecoveryBanner />
-      {matchLoaded(catalog, retryCatalog, (list) =>
+      {matchLoaded(catalog, retryCatalog, <TrainingSkeleton />, (list) =>
         Option.match(draft, {
           onNone: () => (
             <TrainingHome
