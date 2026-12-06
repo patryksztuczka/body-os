@@ -52,6 +52,17 @@ export { EnergyBalanceService } from "./energy-balance.service.ts";
 
 export type { EnergyBalanceRequest, EnergyBalanceServiceApi } from "./energy-balance.service.ts";
 
+export { foodDayGuidance, proteinRichFoods } from "./food-day-guidance.ts";
+
+export type { FoodDayGuidanceInput } from "./food-day-guidance.ts";
+
+export { FoodDayGuidanceService } from "./food-day-guidance.service.ts";
+
+export type {
+  FoodDayGuidanceRequest,
+  FoodDayGuidanceServiceApi,
+} from "./food-day-guidance.service.ts";
+
 export { ExperimentStore } from "./experiment.store.ts";
 
 export type { AdherenceRecord, ExperimentRecord, ExperimentStoreApi } from "./experiment.store.ts";

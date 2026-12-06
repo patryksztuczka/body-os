@@ -6,6 +6,7 @@ import {
   DiagnosticsService,
   EnergyBalanceService,
   ExperimentsService,
+  FoodDayGuidanceService,
   utcDayFromDateTime,
 } from "@body-os/core/diagnostics";
 import {
@@ -88,6 +89,7 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(DiagnosticsService.layer),
   Layer.provide(ExperimentsService.layer),
   Layer.provide(EnergyBalanceService.layer),
+  Layer.provide(FoodDayGuidanceService.layer),
   Layer.provide(DiagnosticsRepository.layer),
   Layer.provide(ExperimentRepository.layer),
   Layer.provide(BodyService.layer),

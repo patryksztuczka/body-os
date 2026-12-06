@@ -5,6 +5,7 @@ import {
   DiagnosticsService,
   EnergyBalanceService,
   ExperimentsService,
+  FoodDayGuidanceService,
 } from "@body-os/core/diagnostics";
 import {
   FavouritesService,
@@ -53,6 +54,7 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(Layer.mock(EnergyBalanceService)({})),
+        Layer.provide(Layer.mock(FoodDayGuidanceService)({})),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
         Layer.provide(Layer.mock(Auth)({ sessionOf, mcpResourceServer: Option.none() })),
         Layer.provide(HttpServer.layerServices),

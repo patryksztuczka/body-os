@@ -6,6 +6,7 @@ import {
   DiagnosticsService,
   EnergyBalanceService,
   ExperimentsService,
+  FoodDayGuidanceService,
 } from "@body-os/core/diagnostics";
 import {
   FavouritesService,
@@ -80,6 +81,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(Layer.mock(EnergyBalanceService)({})),
+        Layer.provide(Layer.mock(FoodDayGuidanceService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -191,6 +193,7 @@ describe("McpLayer with access tokens", () => {
             "body_os.diagnose_period",
             "body_os.get_tag_correlations",
             "body_os.get_energy_balance",
+            "body_os.get_food_day_guidance",
             "body_os.start_experiment",
             "body_os.list_experiments",
             "body_os.log_experiment_adherence",

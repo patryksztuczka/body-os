@@ -3,6 +3,7 @@ import {
   DiagnosticsService,
   EnergyBalanceService,
   ExperimentsService,
+  FoodDayGuidanceService,
 } from "@body-os/core/diagnostics";
 import {
   DiagnosePeriod,
@@ -10,6 +11,7 @@ import {
   GetDailyCockpit,
   GetEnergyBalance,
   GetExperimentReport,
+  GetFoodDayGuidance,
   GetTagCorrelations,
   ListExperiments,
   LogExperimentAdherence,
@@ -76,6 +78,20 @@ export const DiagnosticsCapabilities = [
       Effect.catchTags({
         NutritionStorageError: (error) => Effect.die(error),
         BodyStorageError: (error) => Effect.die(error),
+      }),
+    ),
+  ),
+  implement(GetFoodDayGuidance, (requested) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const guidance = yield* FoodDayGuidanceService;
+
+      return yield* guidance.get(user.id, requested);
+    }).pipe(
+      Effect.catchTags({
+        NutritionStorageError: (error) => Effect.die(error),
+        CatalogStorageError: (error) => Effect.die(error),
+        TelemetryStorageError: (error) => Effect.die(error),
       }),
     ),
   ),

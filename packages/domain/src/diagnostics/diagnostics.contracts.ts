@@ -24,6 +24,7 @@ import {
   NewAdherence,
   NewExperiment,
 } from "./experiment.ts";
+import { FoodDayGuidance } from "./food-day-guidance.ts";
 import { PeriodDiagnosis } from "./period-diagnosis.ts";
 import { TagCorrelationReport } from "./tag-correlation.ts";
 
@@ -69,6 +70,17 @@ export const GetEnergyBalance = defineContract("body_os.get_energy_balance", {
   failure: Schema.Never,
   annotations: { readOnly: true, idempotent: true },
   http: { method: "GET", path: "/energy-balance" },
+});
+
+export const GetFoodDayGuidance = defineContract("body_os.get_food_day_guidance", {
+  title: "Get the food day guidance",
+  description:
+    "Return the guidance for the signed-in User's food log on one Day (YYYY-MM-DD, the User's local date; leave out `day` for today, UTC), worked out with fixed rules, never a model. mealCutoff is the Meal Cutoff: the time to finish eating, 3 hours before the User's usual sleep onset (the mean sleep onset of the 60 Nights before the Night after `day`, rounded to 5 minutes), with at and sleepOnsetAt in the offset of the User's latest Food Entry, a Polish label such as 'Do 20:10 · 3 h przed snem' and sampleCount; it is null until 7 Nights with a sleep onset are synced. hint is at most one Polish sentence for the Day, by priority: 'FirstUse' when the User has no Food Entry that Day and none in the last 30 Days; 'DayClosed' when the Day is a Full Day; 'OverGoal' with overBy (kcal over the Nutrition Goal) when the Intake is above the goal; 'ProteinMissing' with missingGrams and foods (up to two Recent Foods with the most protein per kcal, at least 0.05 g per kcal) when the Day has a meal and protein is at least 1 g short of the goal's protein target; else null.",
+  input: Schema.Struct({ day: Schema.optional(Day) }),
+  output: FoodDayGuidance,
+  failure: Schema.Never,
+  annotations: { readOnly: true, idempotent: true },
+  http: { method: "GET", path: "/food-day-guidance" },
 });
 
 export const StartExperiment = defineContract("body_os.start_experiment", {
@@ -130,6 +142,7 @@ export const DiagnosticsContracts = [
   DiagnosePeriod,
   GetTagCorrelations,
   GetEnergyBalance,
+  GetFoodDayGuidance,
   StartExperiment,
   ListExperiments,
   LogExperimentAdherence,
