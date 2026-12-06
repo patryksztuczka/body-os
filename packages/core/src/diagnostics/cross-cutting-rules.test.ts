@@ -229,7 +229,7 @@ const runDiagnostics = (overrides: {
     computedAt,
   });
 
-describe("Training Pillar — sustained recovery drop", () => {
+describe("Training Pillar: sustained recovery drop", () => {
   it("does not fire on 2 consecutive depressed recovery days", () => {
     const history = [
       ...buildSteadyTelemetry(30, targetDay, (day) =>
@@ -341,7 +341,7 @@ describe("Training Pillar — sustained recovery drop", () => {
   });
 });
 
-describe("Training Pillar — strength plateau / deload signal", () => {
+describe("Training Pillar: strength plateau / deload signal", () => {
   it("does not fire on 2 stagnant sessions", () => {
     const training: DiagnosticsTrainingInput = {
       exercises: [squat],
@@ -465,7 +465,7 @@ describe("Training Pillar — strength plateau / deload signal", () => {
   });
 });
 
-describe("Body Composition Pillar — textbook cut and excess fat-gain surplus", () => {
+describe("Body Composition Pillar: textbook cut and excess fat-gain surplus", () => {
   const maintainedStrength: DiagnosticsTrainingInput = {
     exercises: [squat, bench],
     strengthSessions: [
@@ -675,7 +675,7 @@ describe("Body Composition Pillar — textbook cut and excess fat-gain surplus",
   });
 });
 
-describe("Body Composition Pillar — unconscious NEAT compensation", () => {
+describe("Body Composition Pillar: unconscious NEAT compensation", () => {
   const yesterday = shiftDay(targetDay, -1);
 
   const yesterdayStrength: DiagnosticsTrainingInput = {

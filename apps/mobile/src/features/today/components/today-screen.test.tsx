@@ -192,9 +192,9 @@ describe("TodayScreen", () => {
     );
     expect(textOf("today-hero-status")).toBe("Brak danych");
     expect(screen.getByTestId("today-status-missing")).toBeTruthy();
-    expect(textOf("today-fact-sleep_duration-value")).toBe("—");
-    expect(textOf("today-fact-night_stress-value")).toBe("—");
-    expect(textOf("today-fact-resting_heart_rate-value")).toBe("—");
+    expect(textOf("today-fact-sleep_duration-value")).toBe("brak");
+    expect(textOf("today-fact-night_stress-value")).toBe("brak");
+    expect(textOf("today-fact-resting_heart_rate-value")).toBe("brak");
   });
 
   it("fills each ring of the strip with that Day's real completeness", async () => {
@@ -315,7 +315,7 @@ describe("TodayScreen", () => {
     expect(textOf("today-evidence-resting_heart_rate-baseline")).toBe("51 bpm ± 3 bpm");
     expect(textOf("today-evidence-resting_heart_rate-deviation")).toBe("+2,0 σ");
     expect(textOf("today-evidence-resting_heart_rate-sample")).toBe("n = 45 z 60 dni");
-    expect(textOf("today-evidence-hrv-value")).toBe("—");
+    expect(textOf("today-evidence-hrv-value")).toBe("brak");
     expect(textOf("today-evidence-hrv-sample")).toBe("Za mało danych: 3 z 7 potrzebnych dni");
 
     tap("today-evidence-toggle");

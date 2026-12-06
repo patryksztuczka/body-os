@@ -317,7 +317,7 @@ export const evaluateHealthEarlyInfectionRule = (
     pillar: "health",
     severity: "alert",
     title: "Wczesny sygnał infekcji lub stanu zapalnego",
-    verdict: `Organizm prawdopodobnie walczy z infekcją — nocna temperatura skóry wzrosła o ${formatSignedPolishNumber(effectiveTempDelta, 1)}°C, a ${confirmingParts.join(" i ")} przekracza Twoją 60-dniową normę.`,
+    verdict: `Organizm prawdopodobnie walczy z infekcją: nocna temperatura skóry wzrosła o ${formatSignedPolishNumber(effectiveTempDelta, 1)}°C, a ${confirmingParts.join(" i ")} przekracza Twoją 60-dniową normę.`,
     recommendation:
       "Odpuść dziś ciężki trening, zadbaj o sen i nawodnienie oraz obserwuj samopoczucie.",
     relatedTags: [],
@@ -446,7 +446,7 @@ export const evaluateNocturnalRecoveryBlockageRule = (
     pillar: "well_being",
     severity,
     title: "Blokada nocnej regeneracji",
-    verdict: `Nocna regeneracja była zablokowana — stres nocny i ${heartRatePhrase} były wyraźnie powyżej Twojej normy.${causeSuffix}`,
+    verdict: `Nocna regeneracja była zablokowana: stres nocny i ${heartRatePhrase} były wyraźnie powyżej Twojej normy.${causeSuffix}`,
     recommendation,
     relatedTags: matchedTags,
     evidence,
@@ -539,7 +539,7 @@ export const evaluateCircadianDriftRule = (
     pillar: "well_being",
     severity,
     title: "Rozjechany rytm snu",
-    verdict: `Rytm snu jest rozjechany — social jetlag wynosi ${Math.round(socialJetlagMinutes)} min (${shiftDescription}).`,
+    verdict: `Rytm snu jest rozjechany: social jetlag wynosi ${Math.round(socialJetlagMinutes)} min (${shiftDescription}).`,
     recommendation:
       "Ustabilizuj godzinę pobudki w zakresie +/- 30 min przez najbliższe dni, także w dni wolne.",
     relatedTags: [],
@@ -705,7 +705,7 @@ export const evaluateNonTrainingStressRule = (
       pillar: "well_being",
       severity,
       title: "Podwyższony stres w dzień nietreningowy",
-      verdict: `Stres całodobowy jest podwyższony w dzień bez treningu${tagSuffix} — to obciążenie pracą lub sprawami pozatreningowymi, a nie przeciążenie siłownią.`,
+      verdict: `Stres całodobowy jest podwyższony w dzień bez treningu${tagSuffix}. To obciążenie pracą lub sprawami pozatreningowymi, a nie przeciążenie siłownią.`,
       recommendation:
         "Zrób dziś krótki spacer lub przerwę od bodźców i nie zmieniaj planu siłowego bez potrzeby.",
       relatedTags,
@@ -731,7 +731,7 @@ export const evaluateNonTrainingStressRule = (
     severity: "watch",
     title: "Stres powiązany z dużym obciążeniem treningowym",
     verdict:
-      "Podwyższony stres całodobowy pokrywa się dziś z wysokim obciążeniem treningowym — to typowa reakcja po wysiłku, a nie izolowany stres pozatreningowy.",
+      "Podwyższony stres całodobowy pokrywa się dziś z wysokim obciążeniem treningowym. To typowa reakcja po wysiłku, a nie izolowany stres pozatreningowy.",
     recommendation:
       "Domknij regenerację po treningu: pełnowartościowy posiłek, nawodnienie i pełna noc snu.",
     relatedTags: [],
@@ -772,20 +772,20 @@ const buildPillarVerdict = (
   switch (pillar) {
     case "health":
       return hasAnyReadyBaseline
-        ? "Brak sygnałów infekcji lub stanu zapalnego — kluczowe wskaźniki zdrowotne w Twojej normie."
-        : "Za mało danych do oceny filaru — zbieramy Twoją 60-dniową normę (minimum 7 dni).";
+        ? "Brak sygnałów infekcji lub stanu zapalnego. Kluczowe wskaźniki zdrowotne są w Twojej normie."
+        : "Za mało danych do oceny filaru. Zbieramy Twoją 60-dniową normę (minimum 7 dni).";
     case "well_being":
       return hasAnyReadyBaseline
         ? "Regeneracja nocna, rytm snu i stres dzienny mieszczą się w Twojej 60-dniowej normie."
-        : "Za mało danych do oceny filaru — zbieramy Twoją 60-dniową normę (minimum 7 dni).";
+        : "Za mało danych do oceny filaru. Zbieramy Twoją 60-dniową normę (minimum 7 dni).";
     case "training":
       return hasAnyReadyBaseline || hasTrainingData
-        ? "Regeneracja treningowa i progresja siły (e1RM) mieszczą się w normie — brak sygnałów do deloadu."
-        : "Za mało danych do oceny filaru — zbieramy 60-dniową normę regeneracji oraz historię treningów siłowych.";
+        ? "Regeneracja treningowa i progresja siły (e1RM) mieszczą się w normie, bez sygnałów do deloadu."
+        : "Za mało danych do oceny filaru. Zbieramy 60-dniową normę regeneracji oraz historię treningów siłowych.";
     case "body_composition":
       return hasAnyReadyBaseline || hasBodyData
         ? "Trend wagi, obwód talii i aktywność NEAT nie wykazują odchyleń wymagających korekty."
-        : "Za mało danych do oceny filaru — dodaj ważenia, obwód talii oraz historię kroków (minimum 7 dni).";
+        : "Za mało danych do oceny filaru. Dodaj ważenia, obwód talii oraz historię kroków (minimum 7 dni).";
   }
 };
 
@@ -801,14 +801,14 @@ const buildDailyVerdict = (
   }
 
   if (!hasTodayTelemetry) {
-    return "Brak dzisiejszych pomiarów z zegarka — po synchronizacji policzymy pełną ocenę dnia.";
+    return "Brak dzisiejszych pomiarów z zegarka. Po synchronizacji policzymy pełną ocenę dnia.";
   }
 
   if (!hasAnyReadyBaseline) {
-    return "Za mało danych do pełnej oceny — zbieramy Twoją 60-dniową normę (wymagane minimum 7 dni pomiarów).";
+    return "Za mało danych do pełnej oceny. Zbieramy Twoją 60-dniową normę (wymagane minimum 7 dni pomiarów).";
   }
 
-  return "Wszystkie kluczowe sygnały mieszczą się dziś w Twojej 60-dniowej normie — organizm jest dobrze zregenerowany.";
+  return "Wszystkie kluczowe sygnały mieszczą się dziś w Twojej 60-dniowej normie, a organizm jest dobrze zregenerowany.";
 };
 
 export const evaluateDailyDiagnostics = (
