@@ -38,4 +38,14 @@ A deploy to a shared stage, `alchemy destroy`, and a deploy whose plan replaces 
 
 ## Mail transport
 
-Sign-up sends a confirmation link, so a deployed api needs a way to send mail. Only Mailpit exists today, and without a real transport the api refuses to start. Root ADR 0006 describes how to add one and set `MAIL_TRANSPORT`.
+Sign-up sends a confirmation link, so a deployed api needs a way to send mail. In production the Worker sends it through Cloudflare Email Service: the stack gives the Worker a `send_email` binding named `MAIL`, and `packages/mail/src/cloudflare-email.ts` sends through it (root ADR 0006). Without `MAIL_TRANSPORT` the api refuses to start.
+
+Onboard the sending domain to Cloudflare Email Service in the dashboard, then add to `.env.production.local`:
+
+```sh
+MAIL_TRANSPORT=cloudflare
+MAIL_FROM_EMAIL=noreply@your-domain.example
+MAIL_FROM_NAME=body-os
+```
+
+`MAIL_FROM_EMAIL` must be an address on the onboarded domain. The binding needs no API key: Cloudflare authorises it through the Worker. `pnpm dev` keeps `MAIL_TRANSPORT=mailpit`, so local mail still lands in Mailpit. With `MAIL_TRANSPORT=cloudflare` under `alchemy dev`, Alchemy's local simulator writes each message as an `.eml` file under `.alchemy/local/email` instead of sending it.

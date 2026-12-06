@@ -4,11 +4,15 @@ import * as SQL from "@alchemy.run/sql/Postgres";
 import { ApiHandler, AuthLayer } from "@body-os/api/app";
 import { layerWorkerLoader } from "@body-os/capability/code-mode";
 import type { WorkerLoaderBinding } from "@body-os/capability/code-mode";
+import { CloudflareEmailBinding } from "@body-os/mail";
+import type { CloudflareEmailMessage } from "@body-os/mail";
 import * as Alchemy from "alchemy";
 import * as Http from "alchemy/Http";
 import { Config, Effect, Layer, Redacted } from "effect";
 
 const CODE_SANDBOX = "CODE_SANDBOX";
+
+const MAIL = "MAIL";
 
 const LOCAL_DATABASE_URL = "postgres://postgres:postgres@localhost:5432/app";
 
@@ -46,9 +50,26 @@ const Database = Effect.gen(function* () {
   });
 });
 
+type SendEmailBinding = Effect.Success<Cloudflare.Email.SendClient["raw"]>;
+
+const WorkerMailLayer = Layer.effect(
+  CloudflareEmailBinding,
+  Effect.gen(function* () {
+    yield* Cloudflare.Email.Send(yield* Cloudflare.Email.SendEmail(MAIL));
+
+    const environment = yield* Cloudflare.WorkerEnvironment;
+
+    return {
+      send: (message: CloudflareEmailMessage) =>
+        // SAFETY: `Cloudflare.Email.Send` above declares this `send_email` binding; Alchemy types the Worker environment as a dictionary it fills in at runtime.
+        (environment as Readonly<Record<typeof MAIL, SendEmailBinding>>)[MAIL].send(message),
+    };
+  }),
+).pipe(Layer.provide(Cloudflare.Email.SendBinding));
+
 const WorkerAuthLayer = Layer.unwrap(
   Effect.map(Database, (connection) => AuthLayer(CloudflareHyperdrive(connection))),
-);
+).pipe(Layer.provide(WorkerMailLayer));
 
 export default class Api extends Cloudflare.Worker<Api>()(
   "Api",
