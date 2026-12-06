@@ -1,3 +1,4 @@
+import type { UserId } from "@body-os/domain/identity/user";
 import type { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import type { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { Context } from "effect";
@@ -26,6 +27,7 @@ export interface CatalogMatches {
 
 export interface CatalogStoreApi {
   readonly search: (
+    userId: UserId,
     words: Arr.NonEmptyReadonlyArray<string>,
     matching: WordMatching,
     limit: number,
@@ -33,6 +35,9 @@ export interface CatalogStoreApi {
   readonly findFirstByBarcode: (
     barcodes: Arr.NonEmptyReadonlyArray<Barcode>,
   ) => Effect.Effect<Option.Option<CatalogProductRecord>, CatalogStorageError>;
+  readonly findByBarcodes: (
+    barcodes: ReadonlyArray<Barcode>,
+  ) => Effect.Effect<ReadonlyArray<CatalogProductRecord>, CatalogStorageError>;
 }
 
 export class CatalogStore extends Context.Service<CatalogStore, CatalogStoreApi>()(

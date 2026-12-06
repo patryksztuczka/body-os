@@ -16,7 +16,9 @@ import {
   CheckInRepository,
   DiagnosticsRepository,
   ExperimentRepository,
+  PersonalProductRepository,
   ProviderConnectionRepository,
+  ServingRepository,
   TelemetryDatabaseLayer,
   TelemetryRepository,
   TrainingRepository,
@@ -60,6 +62,8 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(TrainingRepository.layer),
   Layer.provide(ProductsService.layer),
   Layer.provide(CatalogProductRepository.layer),
+  Layer.provide(PersonalProductRepository.layer),
+  Layer.provide(ServingRepository.layer),
   Layer.provide(TelemetryRepository.layer),
 );
 

@@ -27,6 +27,10 @@ export { FavouriteStore } from "./favourite.store.ts";
 
 export type { FavouriteStoreApi } from "./favourite.store.ts";
 
+export { FavouritesService } from "./favourites.service.ts";
+
+export type { FavouritesServiceApi } from "./favourites.service.ts";
+
 export { NutritionStorageError } from "./nutrition.errors.ts";
 
 export { PersonalProductStore } from "./personal-product.store.ts";
@@ -38,6 +42,12 @@ export type {
 } from "./personal-product.store.ts";
 
 export { ProductsService } from "./products.service.ts";
+
+export type {
+  ProductLookupError,
+  ProductsServiceApi,
+  ProductsStorageError,
+} from "./products.service.ts";
 
 export { searchWords } from "./search-words.ts";
 

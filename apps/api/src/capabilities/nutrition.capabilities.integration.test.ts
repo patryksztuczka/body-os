@@ -1,8 +1,8 @@
 import { CatalogImportStore } from "@body-os/core/nutrition";
 import { CatalogImportRepository } from "@body-os/database/catalog-import";
 import { catalogProductRecord } from "@body-os/database/testing";
-import { CatalogProduct } from "@body-os/domain/nutrition/catalog-product";
-import { FoodSearch } from "@body-os/domain/nutrition/food-search";
+import { FoodSearch, FoodSearchSection } from "@body-os/domain/nutrition/food-search";
+import { Product } from "@body-os/domain/nutrition/product";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Layer, Schema, Stream } from "effect";
 
@@ -24,7 +24,7 @@ const json = <S extends Schema.Top>(schema: S, response: Response) =>
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
   );
 
-const FoundProduct = Schema.Struct({ product: CatalogProduct });
+const FoundProduct = Schema.Struct({ product: Product });
 
 const ErrorTag = Schema.Struct({ _tag: Schema.String });
 
@@ -62,11 +62,20 @@ describe("Nutrition capabilities on Postgres", () => {
         assert.strictEqual(response.status, 200);
         assert.strictEqual(search.query, "sky");
         assert.deepStrictEqual(
-          search.sections.map(({ count, products }) => [
-            count,
-            products.map(({ name, attribution }) => [name, attribution]),
-          ]),
-          [[2, [["Skyr naturalny", "Open Food Facts"]]]],
+          search.sections.map((section) =>
+            FoodSearchSection.match(section, {
+              PersonalProductsSection: ({ count }) => [section._tag, count, []],
+              CatalogSection: ({ count, products }) => [
+                section._tag,
+                count,
+                products.map(({ name, attribution }) => [name, attribution]),
+              ],
+            }),
+          ),
+          [
+            ["PersonalProductsSection", 0, []],
+            ["CatalogSection", 2, [["Skyr naturalny", "Open Food Facts"]]],
+          ],
         );
       }),
     );

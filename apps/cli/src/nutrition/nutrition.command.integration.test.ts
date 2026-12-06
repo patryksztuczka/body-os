@@ -2,6 +2,7 @@ import { CatalogImportService, CatalogStore } from "@body-os/core/nutrition";
 import { CatalogProductRepository } from "@body-os/database";
 import { CatalogImportRepository } from "@body-os/database/catalog-import";
 import { PgTestLayer } from "@body-os/database/testing";
+import { UserId } from "@body-os/domain/identity/user";
 import { Barcode } from "@body-os/domain/nutrition/catalog-product";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
@@ -11,6 +12,8 @@ import { Command } from "effect/cli";
 import { NutritionCommands } from "./nutrition.command.ts";
 
 const FIXTURE = new URL("./fixtures/openfoodfacts-products.jsonl.gz", import.meta.url);
+
+const anyone = UserId.make("user-without-personal-products");
 
 const printed: Array<string> = [];
 
@@ -92,8 +95,8 @@ describe("nutrition import-off on Postgres", () => {
         yield* importFixture;
         const catalog = yield* CatalogStore;
 
-        const skyr = yield* catalog.search(["skyr"], "prefix", 50);
-        const twarog = yield* catalog.search(["twarog"], "prefix", 50);
+        const skyr = yield* catalog.search(anyone, ["skyr"], "prefix", 50);
+        const twarog = yield* catalog.search(anyone, ["twarog"], "prefix", 50);
         const french = yield* catalog.findFirstByBarcode([Barcode.make("3033492056603")]);
 
         assert.strictEqual(skyr.count, 39);
@@ -122,7 +125,7 @@ describe("nutrition import-off on Postgres", () => {
             line.startsWith("Cannot read /nonexistent/openfoodfacts-products.jsonl.gz"),
           ),
         );
-        assert.strictEqual((yield* catalog.search(["skyr"], "prefix", 1)).count, 39);
+        assert.strictEqual((yield* catalog.search(anyone, ["skyr"], "prefix", 1)).count, 39);
       }),
     );
   });

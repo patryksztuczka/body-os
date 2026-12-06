@@ -1,18 +1,25 @@
-import { CatalogImportStore, CatalogStore } from "@body-os/core/nutrition";
+import { CatalogImportStore, CatalogStore, PersonalProductStore } from "@body-os/core/nutrition";
 import type { WordMatching } from "@body-os/core/nutrition";
-import { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { UserId } from "@body-os/domain/identity/user";
+import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { assert, describe, layer } from "@effect/vitest";
-import { Effect, Layer, Option, Stream } from "effect";
+import { DateTime, Effect, Layer, Option, Stream } from "effect";
 
 import { CatalogImportRepository } from "./catalog-import.repository.ts";
 import { CatalogProductRepository } from "./catalog-product.repository.ts";
+import { PersonalProductRepository } from "./personal-product.repository.ts";
 import { catalogProductRecord } from "./testing/catalog-products.ts";
 import { PgTestLayer } from "./testing/pg-test.ts";
+import { insertUser } from "./testing/users.ts";
 
 const CatalogOnPostgres = Layer.mergeAll(
   CatalogProductRepository.layer,
   CatalogImportRepository.layer,
+  PersonalProductRepository.layer,
 ).pipe(Layer.provideMerge(PgTestLayer));
+
+const anyone = UserId.make("user-without-personal-products");
 
 const catalog = [
   { barcode: "5900820000165", name: "Twaróg półtłusty", brand: "Piątnica", uniqueScans: 41 },
@@ -31,10 +38,15 @@ const seedCatalog = Effect.gen(function* () {
   yield* store.replace(Stream.fromIterable(catalog.map(catalogProductRecord)));
 });
 
-const search = (words: readonly [string, ...Array<string>], matching: WordMatching, limit = 20) =>
+const search = (
+  words: readonly [string, ...Array<string>],
+  matching: WordMatching,
+  limit = 20,
+  userId = anyone,
+) =>
   Effect.gen(function* () {
     const store = yield* CatalogStore;
-    const { count, products } = yield* store.search(words, matching, limit);
+    const { count, products } = yield* store.search(userId, words, matching, limit);
 
     return { count, names: products.map(({ name }) => name) };
   });
@@ -119,6 +131,63 @@ describe("CatalogStore on Postgres", () => {
           Option.some("Peanut butter (Sun)"),
         );
         assert.isTrue(Option.isNone(missing));
+      }),
+    );
+
+    it.effect("finds every product among the barcodes, skipping the missing ones", () =>
+      Effect.gen(function* () {
+        yield* seedCatalog;
+        const store = yield* CatalogStore;
+
+        const found = yield* store.findByBarcodes([
+          Barcode.make("5900820021481"),
+          Barcode.make("5900000000000"),
+          Barcode.make("5900820021474"),
+        ]);
+
+        assert.deepStrictEqual(found.map(({ name }) => name).toSorted(), [
+          "Skyr naturalny",
+          "Skyr waniliowy",
+        ]);
+      }),
+    );
+
+    it.effect("hides from a User the products they replaced with a Personal Product", () =>
+      Effect.gen(function* () {
+        yield* seedCatalog;
+        const userId = yield* insertUser("user-corrects-skyr");
+        const personal = yield* PersonalProductStore;
+
+        yield* personal.insert(
+          {
+            userId,
+            barcode: Barcode.make("5900820021474"),
+            name: ProductName.make("Skyr naturalny (poprawiony)"),
+            brand: null,
+            nutritionBasis: "g",
+            nutritionValues: new NutritionValues({
+              calories: 64,
+              protein: 12,
+              carbohydrates: 3.8,
+              fat: 0,
+              sugars: null,
+              saturatedFat: null,
+              fibre: null,
+              salt: null,
+            }),
+            savedAt: DateTime.makeUnsafe("2026-12-01T12:00:00.000Z"),
+          },
+          [],
+        );
+
+        assert.deepStrictEqual(yield* search(["sky"], "prefix", 20, userId), {
+          count: 1,
+          names: ["Skyr waniliowy"],
+        });
+        assert.deepStrictEqual((yield* search(["skyr"], "similar", 20, userId)).names, [
+          "Skyr waniliowy",
+        ]);
+        assert.strictEqual((yield* search(["sky"], "prefix")).count, 2);
       }),
     );
   });

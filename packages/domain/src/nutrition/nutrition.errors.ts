@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { Barcode } from "./catalog-product.ts";
+import { PersonalProductId } from "./personal-product.ts";
 
 export class ProductNotFoundError extends Schema.TaggedError<
   ProductNotFoundError,
@@ -23,4 +24,18 @@ export class NutritionValuesInconsistentError extends Schema.TaggedError<
   "NutritionValuesInconsistentError",
   { field: InconsistentField, actual: Schema.Finite, expected: Schema.Finite },
   { httpApiStatus: 422 },
+) {}
+
+export class PersonalProductNotFoundError extends Schema.TaggedError<
+  PersonalProductNotFoundError,
+  { readonly brand: unique symbol }
+>()("PersonalProductNotFoundError", { id: PersonalProductId }, { httpApiStatus: 404 }) {}
+
+export class BarcodeTakenError extends Schema.TaggedError<
+  BarcodeTakenError,
+  { readonly brand: unique symbol }
+>()(
+  "BarcodeTakenError",
+  { barcode: Barcode, personalProductId: PersonalProductId },
+  { httpApiStatus: 409 },
 ) {}

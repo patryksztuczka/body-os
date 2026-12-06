@@ -1,80 +1,358 @@
-import type { Barcode, CatalogProduct } from "@body-os/domain/nutrition/catalog-product";
+import type { UserId } from "@body-os/domain/identity/user";
+import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { checkConsistency } from "@body-os/domain/nutrition/consistency-check";
 import {
   CatalogSection,
   FoodSearch,
+  PersonalProductsSection,
   SEARCH_LIMIT_DEFAULT,
 } from "@body-os/domain/nutrition/food-search";
 import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
-import { ProductNotFoundError } from "@body-os/domain/nutrition/nutrition.errors";
-import { Context, Effect, Layer, Option } from "effect";
+import {
+  BarcodeTakenError,
+  PersonalProductNotFoundError,
+  ProductNotFoundError,
+} from "@body-os/domain/nutrition/nutrition.errors";
+import type { NutritionValuesInconsistentError } from "@body-os/domain/nutrition/nutrition.errors";
+import type {
+  NewPersonalProduct,
+  PersonalProduct,
+  PersonalProductDetails,
+  PersonalProductId,
+} from "@body-os/domain/nutrition/personal-product";
+import { ProductReference, referenceOf } from "@body-os/domain/nutrition/product";
+import type { Product } from "@body-os/domain/nutrition/product";
+import type { Serving } from "@body-os/domain/nutrition/serving";
+import { Array as Arr, Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { barcodeCandidates } from "./barcode.ts";
 import { toCatalogProduct } from "./catalog-product.ts";
 import type { CatalogStorageError } from "./catalog.errors.ts";
 import { CatalogStore } from "./catalog.store.ts";
-import type { CatalogMatches } from "./catalog.store.ts";
+import type { CatalogMatches, CatalogProductRecord, WordMatching } from "./catalog.store.ts";
+import type { NutritionStorageError } from "./nutrition.errors.ts";
+import { PersonalProductStore } from "./personal-product.store.ts";
+import type { PersonalProductMatches, PersonalProductRecord } from "./personal-product.store.ts";
 import { searchWords } from "./search-words.ts";
+import { ServingStore } from "./serving.store.ts";
+
+export type ProductsStorageError = CatalogStorageError | NutritionStorageError;
+
+export type ProductLookupError = ProductNotFoundError | PersonalProductNotFoundError;
 
 export interface ProductsServiceApi {
   readonly search: (
+    userId: UserId,
     query: SearchQuery,
     limit?: number,
-  ) => Effect.Effect<FoodSearch, CatalogStorageError>;
+  ) => Effect.Effect<FoodSearch, ProductsStorageError>;
   readonly findByBarcode: (
+    userId: UserId,
     barcode: Barcode,
-  ) => Effect.Effect<CatalogProduct, ProductNotFoundError | CatalogStorageError>;
+  ) => Effect.Effect<Product, ProductNotFoundError | ProductsStorageError>;
+  readonly find: (
+    userId: UserId,
+    product: ProductReference,
+  ) => Effect.Effect<Product, ProductLookupError | ProductsStorageError>;
+  readonly findAll: (
+    userId: UserId,
+    products: ReadonlyArray<ProductReference>,
+  ) => Effect.Effect<ReadonlyArray<Product>, ProductsStorageError>;
+  readonly createPersonalProduct: (
+    userId: UserId,
+    input: NewPersonalProduct,
+  ) => Effect.Effect<
+    PersonalProduct,
+    NutritionValuesInconsistentError | BarcodeTakenError | NutritionStorageError
+  >;
+  readonly updatePersonalProduct: (
+    userId: UserId,
+    id: PersonalProductId,
+    input: PersonalProductDetails,
+  ) => Effect.Effect<
+    PersonalProduct,
+    | PersonalProductNotFoundError
+    | NutritionValuesInconsistentError
+    | BarcodeTakenError
+    | NutritionStorageError
+  >;
+  readonly deletePersonalProduct: (
+    userId: UserId,
+    id: PersonalProductId,
+  ) => Effect.Effect<void, PersonalProductNotFoundError | NutritionStorageError>;
+  readonly addServing: (
+    userId: UserId,
+    product: ProductReference,
+    serving: Serving,
+  ) => Effect.Effect<Product, ProductLookupError | ProductsStorageError>;
 }
 
-const NO_MATCHES: CatalogMatches = { count: 0, products: [] };
+const NO_CATALOG_MATCHES: CatalogMatches = { count: 0, products: [] };
+
+const NO_PERSONAL_MATCHES: PersonalProductMatches = { count: 0, products: [] };
 
 export class ProductsService extends Context.Service<ProductsService, ProductsServiceApi>()(
   "body-os/core/nutrition/ProductsService",
   {
     make: Effect.gen(function* () {
       const catalog = yield* CatalogStore;
+      const personal = yield* PersonalProductStore;
+      const servings = yield* ServingStore;
 
-      const searchCatalog = (query: SearchQuery, limit: number) =>
+      const withUserServings = (userId: UserId, records: ReadonlyArray<CatalogProductRecord>) =>
+        servings
+          .listForCatalogProducts(
+            userId,
+            records.map(({ barcode }) => barcode),
+          )
+          .pipe(
+            Effect.map((saved) =>
+              records.map((record) =>
+                toCatalogProduct(
+                  record,
+                  saved.flatMap(({ barcode, serving }) =>
+                    barcode === record.barcode ? [serving] : [],
+                  ),
+                ),
+              ),
+            ),
+          );
+
+      const matchesOf = (
+        userId: UserId,
+        words: Arr.NonEmptyReadonlyArray<string>,
+        matching: WordMatching,
+        limit: number,
+      ) =>
+        Effect.all({
+          personal: personal.search(userId, words, matching, limit),
+          catalog: catalog.search(userId, words, matching, limit),
+        });
+
+      const searchBoth = (userId: UserId, query: SearchQuery, limit: number) =>
         Option.match(searchWords(query), {
-          onNone: () => Effect.succeed(NO_MATCHES),
+          onNone: () =>
+            Effect.succeed({ personal: NO_PERSONAL_MATCHES, catalog: NO_CATALOG_MATCHES }),
           onSome: (words) =>
-            catalog.search(words, "prefix", limit).pipe(
+            matchesOf(userId, words, "prefix", limit).pipe(
               Effect.filterOrElse(
-                (matches) => matches.count > 0,
-                () => catalog.search(words, "similar", limit),
+                (matches) => matches.personal.count + matches.catalog.count > 0,
+                () => matchesOf(userId, words, "similar", limit),
               ),
             ),
         });
 
       const search = Effect.fn("ProductsService.search")(function* (
+        userId: UserId,
         query: SearchQuery,
         limit: number = SEARCH_LIMIT_DEFAULT,
       ) {
-        const matches = yield* searchCatalog(query, limit);
+        const matches = yield* searchBoth(userId, query, limit);
+        const catalogProducts = yield* withUserServings(userId, matches.catalog.products);
 
         return new FoodSearch({
           query,
           sections: [
-            new CatalogSection({
-              count: matches.count,
-              products: matches.products.map(toCatalogProduct),
-            }),
+            new PersonalProductsSection(matches.personal),
+            new CatalogSection({ count: matches.catalog.count, products: catalogProducts }),
           ],
         });
       });
 
-      const findByBarcode = Effect.fn("ProductsService.findByBarcode")(function* (
-        barcode: Barcode,
+      const findCatalogProduct = Effect.fn("ProductsService.findCatalogProduct")(function* (
+        userId: UserId,
+        barcodes: Arr.NonEmptyReadonlyArray<Barcode>,
       ) {
-        const found = yield* catalog.findFirstByBarcode(barcodeCandidates(barcode));
+        const record = yield* catalog.findFirstByBarcode(barcodes);
 
-        if (Option.isNone(found)) {
-          return yield* new ProductNotFoundError({ barcode });
+        if (Option.isNone(record)) {
+          return yield* new ProductNotFoundError({ barcode: barcodes[0] });
         }
 
-        return toCatalogProduct(found.value);
+        const saved = yield* servings.listForCatalogProducts(userId, [record.value.barcode]);
+
+        return toCatalogProduct(
+          record.value,
+          saved.map(({ serving }) => serving),
+        );
       });
 
-      return { search, findByBarcode };
+      const findProduct = Effect.fn("ProductsService.findProduct")(function* (
+        userId: UserId,
+        barcodes: Arr.NonEmptyReadonlyArray<Barcode>,
+      ) {
+        const personalProduct = yield* personal.findFirstByBarcode(userId, barcodes);
+
+        if (Option.isSome(personalProduct)) {
+          return personalProduct.value;
+        }
+
+        return yield* findCatalogProduct(userId, barcodes);
+      });
+
+      const findPersonalProduct = Effect.fn("ProductsService.findPersonalProduct")(function* (
+        userId: UserId,
+        id: PersonalProductId,
+      ) {
+        const personalProduct = yield* personal.findById(userId, id);
+
+        if (Option.isNone(personalProduct)) {
+          return yield* new PersonalProductNotFoundError({ id });
+        }
+
+        return personalProduct.value;
+      });
+
+      const findByBarcode = Effect.fn("ProductsService.findByBarcode")(function* (
+        userId: UserId,
+        barcode: Barcode,
+      ) {
+        return yield* findProduct(userId, barcodeCandidates(barcode));
+      });
+
+      const find = Effect.fn("ProductsService.find")(function* (
+        userId: UserId,
+        product: ProductReference,
+      ): Effect.fn.Return<Product, ProductLookupError | ProductsStorageError> {
+        return yield* ProductReference.match<
+          Effect.Effect<Product, ProductLookupError | ProductsStorageError>
+        >(product, {
+          CatalogProduct: ({ barcode }) => findProduct(userId, [barcode]),
+          PersonalProduct: ({ id }) => findPersonalProduct(userId, id),
+        });
+      });
+
+      const findAll = Effect.fn("ProductsService.findAll")(function* (
+        userId: UserId,
+        products: ReadonlyArray<ProductReference>,
+      ) {
+        const personalProducts = yield* personal.findByIds(
+          userId,
+          products.flatMap((product) =>
+            ProductReference.guards.PersonalProduct(product) ? [product.id] : [],
+          ),
+        );
+
+        const catalogRecords = yield* catalog.findByBarcodes(
+          products.flatMap((product) =>
+            ProductReference.guards.CatalogProduct(product) ? [product.barcode] : [],
+          ),
+        );
+
+        const catalogProducts = yield* withUserServings(userId, catalogRecords);
+
+        return products.flatMap((product) =>
+          ProductReference.match<ReadonlyArray<Product>>(product, {
+            CatalogProduct: ({ barcode }) =>
+              catalogProducts.filter((found) => found.barcode === barcode),
+            PersonalProduct: ({ id }) => personalProducts.filter((found) => found.id === id),
+          }),
+        );
+      });
+
+      const recordOf = (
+        userId: UserId,
+        input: PersonalProductDetails,
+        savedAt: DateTime.Utc,
+      ): PersonalProductRecord => ({
+        userId,
+        barcode: input.barcode ?? null,
+        name: input.name,
+        brand: input.brand ?? null,
+        nutritionBasis: input.nutritionBasis,
+        nutritionValues: input.nutritionValues,
+        savedAt,
+      });
+
+      const requireBarcodeFree = Effect.fn("ProductsService.requireBarcodeFree")(function* (
+        userId: UserId,
+        barcode: Barcode | null,
+        except: PersonalProductId | null,
+      ) {
+        if (barcode === null) {
+          return;
+        }
+
+        const holder = yield* personal.findFirstByBarcode(userId, [barcode]);
+
+        if (Option.isSome(holder) && holder.value.id !== except) {
+          return yield* new BarcodeTakenError({ barcode, personalProductId: holder.value.id });
+        }
+      });
+
+      const createPersonalProduct = Effect.fn("ProductsService.createPersonalProduct")(function* (
+        userId: UserId,
+        input: NewPersonalProduct,
+      ) {
+        yield* Effect.fromResult(checkConsistency(input.nutritionValues));
+
+        const record = recordOf(userId, input, yield* DateTime.now);
+        const created = yield* personal.insert(record, input.servings ?? []);
+
+        if (Option.isNone(created)) {
+          yield* requireBarcodeFree(userId, record.barcode, null);
+
+          return yield* Effect.die(
+            new Error("Personal Product insert refused without a Barcode conflict"),
+          );
+        }
+
+        return created.value;
+      });
+
+      const updatePersonalProduct = Effect.fn("ProductsService.updatePersonalProduct")(function* (
+        userId: UserId,
+        id: PersonalProductId,
+        input: PersonalProductDetails,
+      ) {
+        yield* Effect.fromResult(checkConsistency(input.nutritionValues));
+
+        const record = recordOf(userId, input, yield* DateTime.now);
+
+        yield* requireBarcodeFree(userId, record.barcode, id);
+
+        const replaced = yield* personal.replace(id, record);
+
+        if (Option.isNone(replaced)) {
+          return yield* new PersonalProductNotFoundError({ id });
+        }
+
+        return replaced.value;
+      });
+
+      const deletePersonalProduct = Effect.fn("ProductsService.deletePersonalProduct")(function* (
+        userId: UserId,
+        id: PersonalProductId,
+      ) {
+        const removed = yield* personal.remove(userId, id);
+
+        if (!removed) {
+          return yield* new PersonalProductNotFoundError({ id });
+        }
+      });
+
+      const addServing = Effect.fn("ProductsService.addServing")(function* (
+        userId: UserId,
+        product: ProductReference,
+        serving: Serving,
+      ) {
+        const target = referenceOf(yield* find(userId, product));
+
+        yield* servings.save(userId, target, serving, yield* DateTime.now);
+
+        return yield* find(userId, target);
+      });
+
+      return {
+        search,
+        findByBarcode,
+        find,
+        findAll,
+        createPersonalProduct,
+        updatePersonalProduct,
+        deletePersonalProduct,
+        addServing,
+      };
     }),
   },
 ) {

@@ -1,5 +1,6 @@
 import { CatalogStorageError, CatalogStore } from "@body-os/core/nutrition";
 import type { CatalogProductRecord } from "@body-os/core/nutrition";
+import { UserId } from "@body-os/domain/identity/user";
 import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { Effect, Layer, Option, Schema } from "effect";
@@ -36,6 +37,7 @@ const CatalogProductRow = Schema.Struct({
 const MatchRow = Schema.Struct({ ...CatalogProductRow.fields, matches: Schema.Int });
 
 const SearchRequest = Schema.Struct({
+  userId: UserId,
   words: Schema.Array(Schema.String),
   limit: Schema.Int,
 });
@@ -79,10 +81,16 @@ export const CatalogProductRepository = {
         `"barcode", "name", "brand", "nutritionBasis", "calories", "protein", "carbohydrates", "fat", "sugars", "saturatedFat", "fibre", "salt", "packageAmount", "servingAmount", "uniqueScans", "lastModifiedAt"`,
       );
 
+      const notReplacedFor = (userId: string) => sql`not exists (
+        select 1 from "personalProducts"
+        where "personalProducts"."userId" = ${userId}
+          and "personalProducts"."barcode" = "catalogProducts"."barcode"
+      )`;
+
       const findPrefixed = SqlSchema.findAll({
         Request: SearchRequest,
         Result: MatchRow,
-        execute: ({ words, limit }) => sql`
+        execute: ({ userId, words, limit }) => sql`
           with "query" as (
             select regexp_replace("catalogSearchText"("word"), '([^[:alnum:]])', ${ESCAPED_CHARACTER}, 'g') as "pattern"
             from unnest(${words}::text[]) as "word"
@@ -90,6 +98,7 @@ export const CatalogProductRepository = {
           select ${columns}, (count(*) over ())::int as "matches"
           from "catalogProducts"
           where "searchText" ~ all (array(select ${WORD_START} || "pattern" from "query"))
+            and ${notReplacedFor(userId)}
           order by (
             select count(*) from "query" where "searchText" ~ (${WORD_START} || "pattern" || ${WORD_END})
           ) desc, "uniqueScans" desc, "barcode"
@@ -100,7 +109,7 @@ export const CatalogProductRepository = {
       const findSimilar = SqlSchema.findAll({
         Request: SearchRequest,
         Result: MatchRow,
-        execute: ({ words, limit }) => sql`
+        execute: ({ userId, words, limit }) => sql`
           with "query" as (
             select array(select "catalogSearchText"("word") from unnest(${words}::text[]) as "word") as "words"
           ),
@@ -109,6 +118,7 @@ export const CatalogProductRepository = {
               (select min(word_similarity("word", "searchText")) from unnest("query"."words") as "word") as "similarity",
               (select min(strict_word_similarity("word", "searchText")) from unnest("query"."words") as "word") as "wordSimilarity"
             from "catalogProducts", "query"
+            where ${notReplacedFor(userId)}
           )
           select ${columns}, (count(*) over ())::int as "matches"
           from "scored"
@@ -129,9 +139,17 @@ export const CatalogProductRepository = {
         `,
       });
 
+      const findAllByBarcodes = SqlSchema.findAll({
+        Request: Schema.Array(Barcode),
+        Result: CatalogProductRow,
+        execute: (barcodes) => sql`
+          select ${columns} from "catalogProducts" where "barcode" = any(${barcodes}::text[])
+        `,
+      });
+
       return CatalogStore.of({
-        search: (words, matching, limit) =>
-          (matching === "prefix" ? findPrefixed : findSimilar)({ words, limit }).pipe(
+        search: (userId, words, matching, limit) =>
+          (matching === "prefix" ? findPrefixed : findSimilar)({ userId, words, limit }).pipe(
             Effect.map(toMatches),
             Effect.mapError(storageError(`search.${matching}`)),
           ),
@@ -139,6 +157,11 @@ export const CatalogProductRepository = {
           findByBarcodes(barcodes).pipe(
             Effect.map(Option.map(toRecord)),
             Effect.mapError(storageError("findFirstByBarcode")),
+          ),
+        findByBarcodes: (barcodes) =>
+          findAllByBarcodes(barcodes).pipe(
+            Effect.map((rows) => rows.map(toRecord)),
+            Effect.mapError(storageError("findByBarcodes")),
           ),
       });
     }),

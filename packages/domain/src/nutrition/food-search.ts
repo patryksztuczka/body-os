@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { CatalogProduct } from "./catalog-product.ts";
+import { PersonalProduct } from "./personal-product.ts";
 
 export const SEARCH_QUERY_MAX_LENGTH = 100;
 
@@ -19,17 +20,33 @@ export const SearchLimit = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: SEARCH_LIMIT_MAX }),
 );
 
+const SectionCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+export class PersonalProductsSection extends Schema.TaggedClass<
+  PersonalProductsSection,
+  { readonly brand: unique symbol }
+>()("PersonalProductsSection", {
+  count: SectionCount,
+  products: Schema.Array(PersonalProduct),
+}) {}
+
 export class CatalogSection extends Schema.TaggedClass<
   CatalogSection,
   { readonly brand: unique symbol }
 >()("CatalogSection", {
-  count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  count: SectionCount,
   products: Schema.Array(CatalogProduct),
 }) {}
+
+export const FoodSearchSection = Schema.Union([PersonalProductsSection, CatalogSection]).pipe(
+  Schema.toTaggedUnion("_tag"),
+);
+
+export type FoodSearchSection = typeof FoodSearchSection.Type;
 
 export class FoodSearch extends Schema.Class<FoodSearch, { readonly brand: unique symbol }>(
   "FoodSearch",
 )({
   query: SearchQuery,
-  sections: Schema.Array(CatalogSection),
+  sections: Schema.Array(FoodSearchSection),
 }) {}

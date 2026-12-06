@@ -19,13 +19,16 @@ export const catalogServings = (
     : [new Serving({ name: OPEN_FOOD_FACTS_SERVING_NAME, amount: servingAmount })]),
 ];
 
-export const toCatalogProduct = (record: CatalogProductRecord): CatalogProduct =>
+export const toCatalogProduct = (
+  record: CatalogProductRecord,
+  userServings: ReadonlyArray<Serving>,
+): CatalogProduct =>
   new CatalogProduct({
     barcode: record.barcode,
     name: record.name,
     brand: record.brand,
     nutritionBasis: record.nutritionBasis,
     nutritionValues: record.nutritionValues,
-    servings: catalogServings(record.packageAmount, record.servingAmount),
+    servings: [...catalogServings(record.packageAmount, record.servingAmount), ...userServings],
     attribution: ATTRIBUTION,
   });
