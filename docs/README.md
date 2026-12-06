@@ -9,6 +9,7 @@ Find what you need by who you are.
 - [Body and blood tests](user/body.md)
 - [The daily check-in](user/check-in.md)
 - [Strength training](user/training.md)
+- [Patterns and experiments](user/patterns-and-experiments.md)
 
 ## I run, deploy or adopt the starter
 
