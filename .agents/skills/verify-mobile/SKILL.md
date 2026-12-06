@@ -101,6 +101,7 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **Data that only lives in the atom.** A mutation that forgets its reactivity key looks right until a relaunch. Relaunch after every write you check.
 - **The HealthKit sheet ignores selectors.** The permission sheet runs outside the app, so `press 'role="switch" label="Weight"'` reports a tap and changes nothing. Screenshot it and press by coordinates: the Weight switch, then "Allow" or "Continue", then "All Recorded Data and Future Data" and "Allow".
 - **The first tap after typing.** Save buttons below a text field must work with the keyboard up. If a tap only hides the keyboard, the screen's `ScrollView` is missing `keyboardShouldPersistTaps="handled"`.
+- **A red box the tests never showed.** The jsdom tests run on Node, the app on Hermes, which lacks some newer built-ins: `toSorted` crashed Wzorce with "undefined is not a function". Open every screen you touched on the device; when a built-in is missing, add it to `@body-os/frontend/hermes-builtins`.
 - **The same data on two screens.** After a write on one screen, go back to the screen that shows the same data and check it moved too.
 
 - **The build opens as `com.bodyos.app`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.
