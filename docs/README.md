@@ -14,6 +14,7 @@ The [README](../README.md) has the quickstart. The runbooks:
 
 - [Local development](operations/development.md): the dev stack, ports, mail, environment variables, social sign-in
 - [Mobile app](operations/mobile.md): run the Expo app on a simulator, test ids, drive it with agent-device, variants, EAS builds and updates
+- [Garmin Connect](operations/garmin.md): connect a Garmin account, backfill past Days, check the Sync status, the scheduled Sync
 - [Deploy](operations/deploy.md): Alchemy, the Cloudflare Worker, the database and the mail transport
 - [CI](operations/ci.md): the stages and what each one checks
 - [Pull request evidence](operations/pr-evidence.md): upload screenshots and recordings to R2 and paste them into a pull request
