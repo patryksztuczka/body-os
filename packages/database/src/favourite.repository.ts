@@ -1,26 +1,30 @@
 import { FavouriteStore, NutritionStorageError } from "@body-os/core/nutrition";
 import { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { PersonalProductId } from "@body-os/domain/nutrition/personal-product";
-import { ProductReference } from "@body-os/domain/nutrition/product";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 const FavouriteRow = Schema.Struct({
   catalogBarcode: Schema.NullOr(Barcode),
   personalProductId: Schema.NullOr(PersonalProductId),
+  recipeId: Schema.NullOr(RecipeId),
 });
 
 const toReference = ({
   catalogBarcode,
   personalProductId,
-}: typeof FavouriteRow.Type): ReadonlyArray<ProductReference> => {
+  recipeId,
+}: typeof FavouriteRow.Type): ReadonlyArray<FoodReference> => {
   if (catalogBarcode !== null) {
-    return [ProductReference.cases.CatalogProduct.make({ barcode: catalogBarcode })];
+    return [FoodReference.cases.CatalogProduct.make({ barcode: catalogBarcode })];
   }
 
-  return personalProductId === null
-    ? []
-    : [ProductReference.cases.PersonalProduct.make({ id: personalProductId })];
+  if (personalProductId !== null) {
+    return [FoodReference.cases.PersonalProduct.make({ id: personalProductId })];
+  }
+
+  return recipeId === null ? [] : [FoodReference.cases.Recipe.make({ id: recipeId })];
 };
 
 export const FavouriteRepository = {
@@ -38,7 +42,7 @@ export const FavouriteRepository = {
         add: (userId, food, starredAt) => {
           const createdAt = DateTime.toDateUtc(starredAt);
 
-          return ProductReference.match(food, {
+          return FoodReference.match(food, {
             CatalogProduct: ({ barcode }) => sql`
               insert into "favourites" ("userId", "catalogBarcode", "createdAt")
               values (${userId}, ${barcode}, ${createdAt})
@@ -50,11 +54,16 @@ export const FavouriteRepository = {
               on conflict ("userId", "personalProductId") where "personalProductId" is not null
               do nothing
             `,
+            Recipe: ({ id }) => sql`
+              insert into "favourites" ("userId", "recipeId", "createdAt")
+              values (${userId}, ${id}::uuid, ${createdAt})
+              on conflict ("userId", "recipeId") where "recipeId" is not null do nothing
+            `,
           }).pipe(Effect.asVoid, storageError("add"));
         },
 
         remove: (userId, food) =>
-          ProductReference.match(food, {
+          FoodReference.match(food, {
             CatalogProduct: ({ barcode }) => sql`
               delete from "favourites" where "userId" = ${userId} and "catalogBarcode" = ${barcode}
             `,
@@ -62,11 +71,15 @@ export const FavouriteRepository = {
               delete from "favourites"
               where "userId" = ${userId} and "personalProductId" = ${id}::uuid
             `,
+            Recipe: ({ id }) => sql`
+              delete from "favourites" where "userId" = ${userId} and "recipeId" = ${id}::uuid
+            `,
           }).pipe(Effect.asVoid, storageError("remove")),
 
         list: (userId) =>
           sql`
-            select "catalogBarcode", "personalProductId"::text as "personalProductId"
+            select "catalogBarcode", "personalProductId"::text as "personalProductId",
+              "recipeId"::text as "recipeId"
             from "favourites"
             where "userId" = ${userId}
             order by "createdAt" desc, "id" desc

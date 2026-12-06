@@ -1,12 +1,12 @@
 import { DayClosureStore, FoodEntryStore, NutritionGoalStore } from "@body-os/core/nutrition";
 import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
 import {
   FoodEntry,
   foodEntryFields,
   FoodEntryId,
   LoggedServing,
 } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { PersonalProductId } from "@body-os/domain/nutrition/personal-product";

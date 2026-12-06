@@ -2,8 +2,8 @@ import { FoodEntryStore, NutritionStorageError } from "@body-os/core/nutrition";
 import type { EatenFood } from "@body-os/core/nutrition";
 import type { UserId } from "@body-os/domain/identity/user";
 import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
 import { FoodEntry, FoodEntryId, LoggedServing } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { Meal } from "@body-os/domain/nutrition/meal";
 import { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { PersonalProductId } from "@body-os/domain/nutrition/personal-product";
@@ -22,6 +22,7 @@ const NullableNumber = Schema.NullOr(Schema.Finite);
 const EatenFoodRow = Schema.Struct({
   catalogBarcode: Schema.NullOr(Barcode),
   personalProductId: Schema.NullOr(PersonalProductId),
+  recipeId: Schema.NullOr(RecipeId),
   amount: Schema.Finite,
   servingName: Schema.NullOr(ServingName),
   servingCount: NullableNumber,
@@ -62,9 +63,11 @@ const foodOf = (row: typeof EatenFoodRow.Type): ReadonlyArray<FoodReference> => 
     return [FoodReference.cases.CatalogProduct.make({ barcode: row.catalogBarcode })];
   }
 
-  return row.personalProductId === null
-    ? []
-    : [FoodReference.cases.PersonalProduct.make({ id: row.personalProductId })];
+  if (row.personalProductId !== null) {
+    return [FoodReference.cases.PersonalProduct.make({ id: row.personalProductId })];
+  }
+
+  return row.recipeId === null ? [] : [FoodReference.cases.Recipe.make({ id: row.recipeId })];
 };
 
 const servingOf = (row: typeof EatenFoodRow.Type) =>
@@ -120,9 +123,19 @@ const columnsOf = (userId: UserId, entry: FoodEntry, at: DateTime.Utc) => {
     ...FoodReference.match<{
       readonly catalogBarcode: Barcode | null;
       readonly personalProductId: PersonalProductId | null;
+      readonly recipeId: RecipeId | null;
     }>(entry.food, {
-      CatalogProduct: ({ barcode }) => ({ catalogBarcode: barcode, personalProductId: null }),
-      PersonalProduct: ({ id }) => ({ catalogBarcode: null, personalProductId: id }),
+      CatalogProduct: ({ barcode }) => ({
+        catalogBarcode: barcode,
+        personalProductId: null,
+        recipeId: null,
+      }),
+      PersonalProduct: ({ id }) => ({
+        catalogBarcode: null,
+        personalProductId: id,
+        recipeId: null,
+      }),
+      Recipe: ({ id }) => ({ catalogBarcode: null, personalProductId: null, recipeId: id }),
     }),
     name: entry.name,
     brand: entry.brand,
@@ -155,7 +168,7 @@ export const FoodEntryRepository = {
           effect.pipe(Effect.mapError((cause) => new NutritionStorageError({ operation, cause })));
 
       const eatenColumns = sql.literal(
-        `"catalogBarcode", "personalProductId"::text as "personalProductId", "amount", "servingName", "servingCount", "eatenAt", "eatenAtOffsetMinutes"`,
+        `"catalogBarcode", "personalProductId"::text as "personalProductId", "recipeId"::text as "recipeId", "amount", "servingName", "servingCount", "eatenAt", "eatenAtOffsetMinutes"`,
       );
 
       const entryColumns = sql.literal(
@@ -171,10 +184,10 @@ export const FoodEntryRepository = {
 
       const lastEatenOf = (userId: UserId, condition: Statement.Fragment, limit: number) => sql`
         with "lastEaten" as (
-          select distinct on ("catalogBarcode", "personalProductId") *
+          select distinct on ("catalogBarcode", "personalProductId", "recipeId") *
           from "foodEntries"
           where "userId" = ${userId} and ${condition}
-          order by "catalogBarcode", "personalProductId", "eatenAt" desc, "loggedAt" desc
+          order by "catalogBarcode", "personalProductId", "recipeId", "eatenAt" desc, "loggedAt" desc
         )
         select ${eatenColumns}, (count(*) over ())::int as "matches"
         from "lastEaten"
