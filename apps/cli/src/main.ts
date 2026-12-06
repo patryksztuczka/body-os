@@ -5,6 +5,7 @@ import { Command } from "effect/cli";
 
 import { DbCommand } from "./commands/db.ts";
 import { HealthCommand } from "./commands/health.ts";
+import { NutritionCommand } from "./commands/nutrition.ts";
 import { OpenApiCommand } from "./commands/openapi.ts";
 import { TelemetryCommand } from "./commands/telemetry.ts";
 import { UserCommand } from "./commands/user.ts";
@@ -15,6 +16,7 @@ Command.make("body-os").pipe(
     DbCommand,
     OpenApiCommand,
     HealthCommand,
+    NutritionCommand,
     TelemetryCommand,
     UserCommand,
   ]),
