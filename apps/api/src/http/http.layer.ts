@@ -4,6 +4,7 @@ import { Api } from "@body-os/domain/api";
 import { Layer } from "effect";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 
+import { ContextCapabilities } from "../capabilities/context.capabilities.ts";
 import { IdentityCapabilities } from "../capabilities/identity.capabilities.ts";
 import { HealthHttpLayer } from "./health.http.ts";
 import { SignInMethodsHttpLayer } from "./sign-in-methods.http.ts";
@@ -14,6 +15,7 @@ export const HttpLayer = Layer.mergeAll(
       HealthHttpLayer,
       SignInMethodsHttpLayer,
       toHttpApiHandlers(Api, "identity", IdentityCapabilities),
+      toHttpApiHandlers(Api, "context", ContextCapabilities),
     ]),
     Layer.provide(HttpAuthenticationLayer),
   ),
