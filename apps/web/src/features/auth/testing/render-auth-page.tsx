@@ -1,4 +1,5 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
+import { BodyClient } from "@body-os/client-runtime/body";
 import { CheckIns } from "@body-os/client-runtime/context";
 import {
   Consents,
@@ -54,6 +55,7 @@ const clientsFor = (
       }),
     ),
     Layer.mock(Consents, {}),
+    Layer.mock(BodyClient, {}),
     Layer.mock(CheckIns, {}),
   );
 

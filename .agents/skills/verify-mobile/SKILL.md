@@ -65,6 +65,7 @@ If the `wait` times out on "Save Password?", iOS is asking over the app: `press 
 Then open the feature file for what you changed and follow its steps:
 
 - [features/tabs.md](features/tabs.md): sign in, the four tabs, the account sheet, sign out
+- [features/body.md](features/body.md): the Ciało tab, Weigh-ins, Circumferences, the body profile, Apple Health sync and Lab Panels
 - [features/check-in.md](features/check-in.md): the daily check-in sheet on Dziś
 
 Select controls by `id="<testID>"`. Every control in `apps/mobile/src` has one (the `@body-os/frontend/accessible-controls` lint rule, [mobile.md](../../../docs/operations/mobile.md#accessibility-and-test-ids)); read them from the screen's source or from `snapshot -i`. A ref like `@e3` comes from your own latest snapshot and goes stale after every change on the screen. Every relaunch needs the same `--metro-port` and `--launch-url`. After a JavaScript change, `pnpm -s device metro reload --session "$SESSION"` loads it without a rebuild.
@@ -97,6 +98,8 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - A stale bundle from another worktree's Metro looks like your change did nothing. Check that the `--metro-port` matches `node scripts/dev.mjs ports`.
 - **A 401 that looks like an empty list.** The api answers 401 when the cookie did not reach it; the app then drops the session and shows sign-in with a "Sesja wygasła" note. Check `.dev/logs/api.log` for `401` before you believe an empty list.
 - **Data that only lives in the atom.** A mutation that forgets its reactivity key looks right until a relaunch. Relaunch after every write you check.
+- **The HealthKit sheet ignores selectors.** The permission sheet runs outside the app, so `press 'role="switch" label="Weight"'` reports a tap and changes nothing. Screenshot it and press by coordinates: the Weight switch, then "Allow" or "Continue", then "All Recorded Data and Future Data" and "Allow".
+- **The first tap after typing.** Save buttons below a text field must work with the keyboard up. If a tap only hides the keyboard, the screen's `ScrollView` is missing `keyboardShouldPersistTaps="handled"`.
 - **The same data on two screens.** After a write on one screen, go back to the screen that shows the same data and check it moved too.
 
 - **The build opens as `com.bodyos.app`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.

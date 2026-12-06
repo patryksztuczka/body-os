@@ -38,6 +38,9 @@ export const appVariant = (value: string | undefined): AppVariant => {
 
 const WHITE = "#ffffff";
 
+const HEALTH_SHARE_USAGE =
+  "body-os czyta wagę, którą Mi Fitness zapisuje w Apple Health, i liczy z niej trend wagi.";
+
 export const appConfig = (variant: AppVariant, apiUrl: string | undefined): ExpoConfig => {
   const { name, identifier, scheme } = VARIANTS[variant];
 
@@ -55,7 +58,14 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
     ios: {
       bundleIdentifier: identifier,
       supportsTablet: true,
-      infoPlist: { ITSAppUsesNonExemptEncryption: false },
+      infoPlist: {
+        ITSAppUsesNonExemptEncryption: false,
+        NSHealthShareUsageDescription: HEALTH_SHARE_USAGE,
+      },
+      entitlements: {
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.healthkit.access": [],
+      },
     },
     android: {
       package: identifier,

@@ -4,13 +4,14 @@ import { Linking, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { API_ORIGIN } from "../../../shared/app-config.ts";
+import { localNow } from "../../../shared/local-now.ts";
 import { ActionPromptCard } from "../../../shared/ui/action-prompt-card.tsx";
 import { HeroCard } from "../../../shared/ui/card.tsx";
 import { DayStrip } from "../../../shared/ui/day-strip.tsx";
 import { Tile } from "../../../shared/ui/tile.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { CheckInPrompt } from "../../context/index.ts";
-import { lastSevenDays, localNow } from "../calendar.ts";
+import { lastSevenDays } from "../calendar.ts";
 import { greetingAt } from "../greeting.ts";
 
 const Fact = ({ label }: { readonly label: string }) => (

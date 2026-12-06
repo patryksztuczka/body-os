@@ -7,6 +7,7 @@ import { DateTime, Effect, Layer, Option, Ref } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
 import { clientLayer } from "../atom-runtime/index.ts";
+import { BodyClient } from "../body/index.ts";
 import { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { checkIn, logCheckIn, tags } from "./check-ins.atoms.ts";
 import { CheckIns } from "./check-ins.ts";
@@ -57,13 +58,14 @@ const checkInsInMemory = (stored: Ref.Ref<ReadonlyMap<Day, CheckIn>>) =>
         ),
       }),
     ),
+    Layer.mock(BodyClient, {}),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
     Layer.mock(Consents, {}),
   );
 
 const registryWith = (
-  layer: Layer.Layer<CheckIns | SignInMethodsClient | McpClientDirectory | Consents>,
+  layer: Layer.Layer<BodyClient | CheckIns | SignInMethodsClient | McpClientDirectory | Consents>,
 ) =>
   Effect.acquireRelease(
     Effect.sync(() =>
@@ -129,6 +131,7 @@ describe("check-in atoms", () => {
     Effect.gen(function* () {
       const registry = yield* registryWith(
         Layer.mergeAll(
+          Layer.mock(BodyClient, {}),
           Layer.mock(CheckIns, { log: () => Effect.fail(new UnauthorizedError()) }),
           Layer.mock(SignInMethodsClient, {}),
           Layer.mock(McpClientDirectory, {}),
