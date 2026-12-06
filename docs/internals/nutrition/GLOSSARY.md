@@ -108,24 +108,24 @@ _Avoid_: History, recents (in names), last eaten
 _Polski_: Ostatnie
 
 **Food Search**:
-One query over the User's Personal Products and Recipes, the Foods they have eaten before and the Catalog, answered in one section for each.
+One query over the User's Recipes, their Personal Products, the Foods they have eaten before and the Catalog, answered in one section for each, in that order. A Food shows in one section only: one the User has eaten before shows under Jadłeś wcześniej (Nutrition ADR 0008).
 _Avoid_: Lookup, product search (it also finds Recipes), autocomplete
-_Polski_: Szukaj produktu albo marki; Twoje produkty, Jadłeś wcześniej, Baza Open Food Facts
+_Polski_: Szukaj produktu albo marki; Twoje przepisy, Twoje produkty, Jadłeś wcześniej, Baza Open Food Facts
 
 ### Recipes
 
 **Recipe**:
-A dish the User cooks and logs again and again, saved once as Ingredients, a Cooked Weight and a number of Servings. Its Nutrition Values are per 100 g of the finished dish.
+A dish the User cooks and logs again and again, saved once as Ingredients, a Cooked Weight and a number of Servings. Its Nutrition Values are per 100 g of the finished dish: its Ingredients' Nutrition Snapshots added up and divided by its Cooked Weight (Nutrition ADR 0008). Saving a Meal as a Recipe makes the Meal's Food Entries its Ingredients.
 _Avoid_: Meal (a Meal is a part of a Day), dish, composite food, template (Training's word)
 _Polski_: Przepis; Nowy przepis, Zapisz jako przepis
 
 **Ingredient**:
-One Food in a Recipe, with its Amount and Nutrition Snapshot.
+One Food in a Recipe, with its Amount and Nutrition Snapshot. Changing the Recipe keeps the snapshot of an Ingredient whose Food stays in it.
 _Avoid_: Component, item, Food (an Ingredient points to one)
 _Polski_: Składnik
 
 **Cooked Weight**:
-What the whole finished dish of a Recipe weighs, in grams. Cooking adds or loses water, so it is weighed, not computed from the Ingredients.
+What the whole finished dish of a Recipe weighs, in grams. Cooking adds or loses water, so it is weighed, not computed from the Ingredients. It cannot be lighter than the Ingredients' Macronutrients, or than 900 kcal per 100 g allows.
 _Avoid_: Final weight, yield, total weight, Weigh-in (Body's word)
 _Polski_: Waga po ugotowaniu
 
