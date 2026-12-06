@@ -115,6 +115,9 @@ importers:
       '@body-os/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@body-os/garmin':
+        specifier: workspace:*
+        version: link:../../packages/garmin
       '@body-os/mail':
         specifier: workspace:*
         version: link:../../packages/mail
@@ -134,12 +137,18 @@ importers:
 
   apps/cli:
     dependencies:
+      '@body-os/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@body-os/database':
         specifier: workspace:*
         version: link:../../packages/database
       '@body-os/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@body-os/garmin':
+        specifier: workspace:*
+        version: link:../../packages/garmin
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.0.7(effect@4.0.7)(redis@6.3.1)
@@ -149,6 +158,13 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.0.7
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.0.7(effect@4.0.7)(vitest@5.0.5)
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.4.0(@types/node@26.6.6)(@vitest/ui@5.0.5)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@2.4.0))(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
 
   apps/infra:
     dependencies:
