@@ -131,6 +131,7 @@ describe("check-in atoms", () => {
     Effect.gen(function* () {
       const registry = yield* registryWith(
         Layer.mergeAll(
+          Layer.mock(BodyClient, {}),
           Layer.mock(CheckIns, { log: () => Effect.fail(new UnauthorizedError()) }),
           Layer.mock(SignInMethodsClient, {}),
           Layer.mock(McpClientDirectory, {}),
