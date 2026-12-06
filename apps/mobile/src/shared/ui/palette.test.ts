@@ -35,9 +35,17 @@ describe("Gestalt colour tokens", () => {
   it("gives SVG drawings the same colours as the CSS tokens", () => {
     expect(palette).toStrictEqual({
       inkPrimary: tokenValue("ink-primary"),
+      inkSecondary: tokenValue("ink-secondary"),
       inkOnHaze: tokenValue("ink-on-haze"),
+      surfaceCard: tokenValue("surface-card"),
+      surfaceQuiet: tokenValue("surface-quiet"),
       surfaceDivider: tokenValue("surface-divider"),
       tintPrimary: tokenValue("tint-primary"),
+      tintSoft: tokenValue("tint-soft"),
+      statusOk: tokenValue("status-ok"),
+      statusOkBg: tokenValue("status-ok-bg"),
+      statusWatch: tokenValue("status-watch"),
+      statusAlert: tokenValue("status-alert"),
     });
   });
 });
