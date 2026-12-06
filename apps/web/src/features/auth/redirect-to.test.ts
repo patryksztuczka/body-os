@@ -4,13 +4,13 @@ import { safeRedirectTo, signInPath } from "./redirect-to.ts";
 
 describe("safeRedirectTo", () => {
   it("keeps a same-origin path with its query and hash", () => {
-    expect(safeRedirectTo("/todos?filter=open#top")).toBe("/todos?filter=open#top");
+    expect(safeRedirectTo("/mcp?filter=open#top")).toBe("/mcp?filter=open#top");
   });
 
-  it("falls back to the todos page when there is no target", () => {
-    expect(safeRedirectTo(null)).toBe("/todos");
-    expect(safeRedirectTo(undefined)).toBe("/todos");
-    expect(safeRedirectTo("")).toBe("/todos");
+  it("falls back to the MCP page when there is no target", () => {
+    expect(safeRedirectTo(null)).toBe("/mcp");
+    expect(safeRedirectTo(undefined)).toBe("/mcp");
+    expect(safeRedirectTo("")).toBe("/mcp");
   });
 
   it("refuses targets that leave the app", () => {
@@ -19,19 +19,19 @@ describe("safeRedirectTo", () => {
       "//evil.example/steal",
       "/\\evil.example",
       "javascript:alert(1)",
-      "todos",
+      "mcp",
     ]) {
-      expect(safeRedirectTo(target)).toBe("/todos");
+      expect(safeRedirectTo(target)).toBe("/mcp");
     }
   });
 });
 
 describe("signInPath", () => {
   it("carries the page the user wanted", () => {
-    expect(signInPath("/todos?x=1")).toBe("/sign-in?redirectTo=%2Ftodos%3Fx%3D1");
+    expect(signInPath("/mcp?x=1")).toBe("/sign-in?redirectTo=%2Fmcp%3Fx%3D1");
   });
 
   it("marks an expired session", () => {
-    expect(signInPath("/todos", true)).toBe("/sign-in?redirectTo=%2Ftodos&expired=1");
+    expect(signInPath("/mcp", true)).toBe("/sign-in?redirectTo=%2Fmcp&expired=1");
   });
 });

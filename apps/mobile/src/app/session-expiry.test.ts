@@ -1,8 +1,10 @@
 import { ApiOrigin } from "@body-os/client-runtime/api-origin";
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
-import { SignInMethodsHttpClientLayer } from "@body-os/client-runtime/identity";
-import { createTodo, todos, TodosHttpClientLayer } from "@body-os/client-runtime/todos";
-import { TodoTitle } from "@body-os/domain/todos/todo";
+import {
+  consents,
+  ConsentsHttpLayer,
+  SignInMethodsHttpClientLayer,
+} from "@body-os/client-runtime/identity";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -11,7 +13,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { watchSessionExpiry } from "./session-expiry.ts";
 
 const apiAnswering = (status: number, body: string) =>
-  Layer.mergeAll(TodosHttpClientLayer, SignInMethodsHttpClientLayer).pipe(
+  Layer.mergeAll(ConsentsHttpLayer, SignInMethodsHttpClientLayer).pipe(
     Layer.provide(ApiOrigin.layer("http://api.test")),
     Layer.provide(
       Layer.succeed(
@@ -54,26 +56,13 @@ const watching = (status: number, body: string) =>
   });
 
 describe("watchSessionExpiry", () => {
-  it.effect("ends the session when the api refuses the todos list", () =>
+  it.effect("ends the session when the api refuses a read", () =>
     Effect.gen(function* () {
       const { registry, expired } = yield* watching(401, '{"_tag":"UnauthorizedError"}');
 
-      const error = yield* AtomRegistry.getResult(registry, todos).pipe(Effect.flip);
+      const error = yield* AtomRegistry.getResult(registry, consents).pipe(Effect.flip);
 
       assert.strictEqual(error._tag, "UnauthorizedError");
-      assert.deepStrictEqual(expired, [true]);
-    }),
-  );
-
-  it.effect("ends the session when the api refuses a mutation", () =>
-    Effect.gen(function* () {
-      const { registry, expired } = yield* watching(401, '{"_tag":"UnauthorizedError"}');
-
-      registry.mount(createTodo);
-      registry.set(createTodo, { title: TodoTitle.make("Write the starter") });
-
-      yield* AtomRegistry.getResult(registry, createTodo).pipe(Effect.flip);
-
       assert.deepStrictEqual(expired, [true]);
     }),
   );
@@ -82,9 +71,9 @@ describe("watchSessionExpiry", () => {
     Effect.gen(function* () {
       const { registry, expired } = yield* watching(503, "{}");
 
-      const error = yield* AtomRegistry.getResult(registry, todos).pipe(Effect.flip);
+      const error = yield* AtomRegistry.getResult(registry, consents).pipe(Effect.flip);
 
-      assert.strictEqual(error._tag, "TodosUnavailableError");
+      assert.strictEqual(error._tag, "ConsentsUnavailableError");
       assert.deepStrictEqual(expired, []);
     }),
   );

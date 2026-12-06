@@ -1,6 +1,6 @@
 # Mobile app
 
-`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and manages todos. iOS is the platform we run day to day; Android builds from the same code.
+`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and shows a Home screen that the product's screens will replace. iOS is the platform we run day to day; Android builds from the same code.
 
 ## Set up once
 
@@ -64,10 +64,10 @@ Agents drive the app through the accessibility tree, the same one VoiceOver read
 
 The lint rule `@body-os/frontend/accessible-controls` enforces the table. It skips an element with a spread prop, because it cannot see what the spread holds.
 
-- Name a `testID` after what the control does, in kebab case with the screen first: `sign-in-submit`, `new-todo-title`, `todos-retry`. A row in a list adds what makes it unique: `todo-toggle-${todo.title}`. Tests, the `verify-mobile` skill and agent-device scripts select by these ids, so renaming one is a breaking change for them.
+- Name a `testID` after what the control does, in kebab case with the screen first: `sign-in-submit`, `sign-in-email`, `sign-out`. A row in a list adds what makes it unique, such as `measurement-remove-${measurement.id}`. Tests, the `verify-mobile` skill and agent-device scripts select by these ids, so renaming one is a breaking change for them.
 - An `accessibilityLabel` reuses the message from `m` that the screen shows next to the control, so it changes language with the screen. A visible label next to an input is not linked to it, so the input still needs its own.
-- A `Pressable` whose children are only `Text` takes its name from that text. Give it an `accessibilityLabel` when the visible text alone is not enough, such as "Remove" on every row (`todo-row.tsx` says which todo).
-- State a screen reader should hear goes in `accessibilityState`, such as `{ checked: todo.completed }` on a todo's checkbox.
+- A `Pressable` whose children are only `Text` takes its name from that text. Give it an `accessibilityLabel` when the visible text alone is not enough, such as "Remove" on every row of a list, where the label says which row.
+- State a screen reader should hear goes in `accessibilityState`, such as `{ checked }` on a checkbox.
 
 ## Drive it with agent-device
 
@@ -78,7 +78,6 @@ METRO="$(node -p 'require("./.dev/state.json").ports.metro')"
 LAUNCH="exp+body-os://?__expo_url=http%3A%2F%2Flocalhost%3A$METRO&__expo_disable_fab=1&__expo_disable_onboarding=1"
 
 pnpm -s device open com.bodyos.app.dev --platform ios --device "iPhone 18 Pro" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
-pnpm -s device press 'id="welcome-sign-in"' --settle
 pnpm -s device fill 'id="sign-in-email"' "demo@example.com" --settle
 pnpm -s device screenshot "$PWD/.scratch/evidence/sign-in.png"
 pnpm -s device close
@@ -86,17 +85,9 @@ pnpm -s device close
 
 Use the simulator `pnpm dev:mobile` opened the app on. `--launch-url` is the link `expo run:ios` opens the development build with. Without it agent-device builds its own link, and the development client then shows its floating menu button over the header's right corner, where it swallows taps on Sign out. `pnpm -s device help` prints the guide for the installed version, and `pnpm -s device help react-native` covers Metro, red boxes and React DevTools.
 
-## Welcome screen
-
-A signed-out user lands on the welcome screen with the same beaver as the web app. The drawing lives once, as data, in `packages/ui/src/beaver/beaver-art.ts`; the web app renders it as DOM SVG and the mobile app through `react-native-svg`. The web animates it with `beaver.css`, the mobile app with Reanimated, using the keyframes in `apps/mobile/src/features/welcome/motion/keyframes.ts`. Change a keyframe in one and change it in the other.
-
-The eyes follow the phone's tilt through the accelerometer (`expo-sensors`). The simulator has no accelerometer, so there the beaver only glances around. A tap pops the beaver and plays a haptic. With Reduce Motion on, the beaver stands still.
-
-Reading the accelerometer needs no permission on iOS. The `expo-sensors` config plugin still writes `NSMotionUsageDescription` into the Info.plist, because the module links CoreMotion's pedometer and App Store review expects the key with it.
-
 ## How the session works
 
-The better-auth Expo plugin keeps the session cookie in the iOS keychain or the Android keystore through `expo-secure-store`. The screens read their data from the shared atoms in `packages/client-runtime` (root ADR 0010). `apps/mobile/src/runtime.ts` seeds them with the clients over a `fetch` that sends that cookie in a `cookie` header, so the api checks it the same way it checks the browser's cookie. The Todos screen keeps its atoms in its own registry (`apps/mobile/src/app/session-atoms.tsx`): pull to refresh re-runs the list, and leaving the screen interrupts what is still running. When the api answers 401 to any call, the client reports it, the app drops the session and shows the sign-in screen with a note that the session expired. Signing out removes the Todos screen, and its registry and cached todos go with it.
+The better-auth Expo plugin keeps the session cookie in the iOS keychain or the Android keystore through `expo-secure-store`. The screens read their data from the shared atoms in `packages/client-runtime` (root ADR 0010). `apps/mobile/src/runtime.ts` seeds them with the clients over a `fetch` that sends that cookie in a `cookie` header, so the api checks it the same way it checks the browser's cookie. The signed-in screens keep their atoms in their own registry (`apps/mobile/src/app/session-atoms.tsx`), one per User, so leaving them interrupts what is still running. When the api answers 401 to any call, the client reports it, the app drops the session and shows the sign-in screen with a note that the session expired. Signing out replaces that registry, and the cached data goes with it.
 
 ## Builds and updates with EAS
 
@@ -120,4 +111,4 @@ npx eas-cli build --profile preview --platform ios
 
 ## Icons
 
-The icon is the beaver from `apps/desktop/resources/icon.png` on a white background. iOS refuses transparent icons, so `assets/icon.png` is that image flattened onto white. `assets/adaptive-icon.png` is the beaver alone, shrunk to fit Android's safe zone, on the white background colour from `app.config.ts`. `assets/splash-icon.png` is the beaver for the white launch screen.
+The icon is the template's beaver on a white background, kept until the project has its own mark; a new icon replaces the three files below. iOS refuses transparent icons, so `assets/icon.png` is flattened onto white. `assets/adaptive-icon.png` is the beaver alone, shrunk to fit Android's safe zone, on the white background colour from `app.config.ts`. `assets/splash-icon.png` is the beaver for the white launch screen.

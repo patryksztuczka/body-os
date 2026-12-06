@@ -1,0 +1,14 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_title": "body-os",
+  "auth_sign_in_title": "Zaloguj się",
+  "auth_sign_in_description": "Witaj z powrotem. Użyj e-maila i hasła podanych przy zakładaniu konta.",
+  "auth_email": "E-mail",
+  "auth_password": "Hasło",
+  "auth_sign_in_submit": "Zaloguj się",
+  "auth_sign_out": "Wyloguj się",
+  "auth_failed": "Nie udało się: {reason}",
+  "auth_session_expired": "Sesja wygasła. Zaloguj się ponownie, żeby kontynuować.",
+  "home_signed_in_as": "Zalogowano jako {name}.",
+  "home_coming_soon": "Tu pojawi się Twój dzienny przegląd."
+}

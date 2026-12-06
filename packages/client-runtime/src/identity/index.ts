@@ -20,3 +20,11 @@ export {
 } from "./mcp-client-directory.errors.ts";
 
 export { mcpClientProfile } from "./mcp-client-directory.atoms.ts";
+
+export { Consent, Consents, ConsentsHttpLayer } from "./consents.ts";
+
+export type { ConsentsApi, ConsentsError } from "./consents.ts";
+
+export { ConsentsUnavailableError } from "./consents.errors.ts";
+
+export { consents } from "./consents.atoms.ts";

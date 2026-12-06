@@ -2,9 +2,7 @@ import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Context, Effect, Exit, Layer, Option, Schema, Stream } from "effect";
 import { Tool } from "effect/ai";
-import { RpcTest } from "effect/rpc";
 
-import { toRpcGroup, toRpcHandlers } from "../rpc.ts";
 import { BookId } from "../testing/shelf-id.ts";
 import { Library, Reader, ShelfCapabilities } from "../testing/shelf.ts";
 import { invokerFor, toCodeMode, toCodeModeHandlers } from "./code-mode.ts";
@@ -257,16 +255,11 @@ describe("execute", () => {
       ),
   );
 
-  class ExecuteRpcs extends toRpcGroup([execute.contract]) {}
+  const HandlerLayer = Layer.mergeAll(AppLayer, Greeter.layer, SandboxLayer);
 
-  const RpcLayer = Layer.mergeAll(toRpcHandlers(ExecuteRpcs, [execute]), AppLayer).pipe(
-    Layer.provide(Greeter.layer),
-    Layer.provide(SandboxLayer),
-  );
-
-  it.layer(RpcLayer)((it) => {
+  it.layer(HandlerLayer)((it) => {
     it.effect.prop(
-      "a program succeeds or fails the same way through the toolkit and RPC",
+      "a program succeeds or fails the same way through the handler and the toolkit",
       {
         fails: Schema.Boolean,
         value: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })),
@@ -275,15 +268,14 @@ describe("execute", () => {
         Effect.gen(function* () {
           const message = `program failed ${value}`;
           const code = `console.log("before"); ${fails ? `throw new Error(${JSON.stringify(message)})` : `return ${value}`};`;
-          const client = yield* RpcTest.makeClient(ExecuteRpcs);
-          const viaRpc = yield* client.execute({ code }).pipe(Effect.exit);
+          const viaHandler = yield* execute.handler({ code }).pipe(Effect.exit);
           const viaToolkit = yield* call("execute", { code }).pipe(Effect.exit);
 
-          assert.strictEqual(Exit.isFailure(viaRpc), fails);
+          assert.strictEqual(Exit.isFailure(viaHandler), fails);
           assert.strictEqual(Exit.isFailure(viaToolkit), fails);
 
-          if (Exit.isSuccess(viaRpc)) {
-            assert.containSubset(viaRpc.value, { logs: ["log: before"], result: value });
+          if (Exit.isSuccess(viaHandler)) {
+            assert.containSubset(viaHandler.value, { logs: ["log: before"], result: value });
           }
 
           const checkFailure = <E>(failure: Option.Option<E>) => {
@@ -294,7 +286,7 @@ describe("execute", () => {
             );
           };
 
-          checkFailure(Exit.findErrorOption(viaRpc));
+          checkFailure(Exit.findErrorOption(viaHandler));
           checkFailure(Exit.findErrorOption(viaToolkit));
         }),
       { arbitrary: { runs: 4 } },

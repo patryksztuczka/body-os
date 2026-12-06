@@ -1,7 +1,6 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
-import { TodosService } from "@body-os/core/todos";
-import { TodoRepositoryLayer } from "@body-os/database";
+import type { Mailer } from "@body-os/core/mail";
 import { MailpitMailer } from "@body-os/mail";
 import { Config, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
@@ -9,12 +8,8 @@ import type { SqlClient } from "effect/sql";
 
 import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
-import { RpcLayer } from "./rpc/rpc.layer.ts";
 
-export const AppLayer = Layer.mergeAll(HttpLayer, RpcLayer, McpLayer).pipe(
-  Layer.provide(TodosService.layer),
-  Layer.provide(TodoRepositoryLayer),
-);
+export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer);
 
 export const isApiPath = (pathname: string) =>
   pathname === "/api" || pathname.startsWith("/api/") || pathname.startsWith("/.well-known/");
@@ -25,7 +20,7 @@ const isAuthPath = (pathname: string) =>
   pathname.startsWith("/.well-known/oauth-") ||
   pathname.startsWith("/.well-known/openid-configuration");
 
-const MailerLayer = Layer.unwrap(
+const MailerLayer: Layer.Layer<Mailer, Config.ConfigError> = Layer.unwrap(
   Effect.map(
     Config.Literals(["mailpit"], "MAIL_TRANSPORT"),
     (transport) => ({ mailpit: MailpitMailer.layerConfig })[transport],

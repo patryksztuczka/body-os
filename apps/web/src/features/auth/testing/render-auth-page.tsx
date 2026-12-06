@@ -1,11 +1,11 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import {
+  Consents,
   McpClientDirectory,
   McpClientProfile,
   SignInMethodsClient,
 } from "@body-os/client-runtime/identity";
 import type { McpClientDirectoryApi } from "@body-os/client-runtime/identity";
-import { TodosClient } from "@body-os/client-runtime/todos";
 import { SignInMethods } from "@body-os/domain/identity/sign-in-methods";
 import type { SocialProvider } from "@body-os/domain/identity/sign-in-methods";
 import { RegistryProvider } from "@effect/atom-react";
@@ -52,7 +52,7 @@ const clientsFor = (
         ),
       }),
     ),
-    Layer.mock(TodosClient, {}),
+    Layer.mock(Consents, {}),
   );
 
 export const renderAuthPage = (

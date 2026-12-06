@@ -19,7 +19,7 @@
   1. **iPhone (`apps/mobile`)** — Expo 58, React 19, React Native 0.88, Uniwind (Tailwind 4), `@effect/atom-react`, `@better-auth/expo`, `expo-dev-client`.
   2. **Remote MCP Server** — główny kanał pracy z AI (Claude, T3 Code, Cursor itd.) na tym samym Workerze.
   3. **CLI (`apps/cli`)** — backfill, diagnostyka synchronizacji, ręczne testy.
-- **Zakres `keep-or-cut`:**
+- **Zakres przy zakładaniu projektu z szablonu:**
   - **Wycinamy:** `apps/desktop`, przykładowy kontekst `todos`.
   - **`apps/web`:** zostawiamy **wyłącznie minimalne ekrany do autoryzacji i łączenia z MCP** (logowanie `better-auth`, ekran zgody OAuth 2.1 dla klientów MCP, generowanie/unieważnianie tokenu MCP). Zero dublowania dashboardu mobilnego.
 

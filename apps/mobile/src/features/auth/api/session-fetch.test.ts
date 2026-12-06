@@ -34,14 +34,14 @@ describe("withSessionCookie", () => {
       async () => "better-auth.session_token=abc",
     );
 
-    await fetch("http://api.test/api/todos", {
+    await fetch("http://api.test/api/current-user", {
       headers: { accept: "application/json" },
       credentials: "include",
     });
 
     expect(sent).toStrictEqual([
       {
-        input: "http://api.test/api/todos",
+        input: "http://api.test/api/current-user",
         cookie: "better-auth.session_token=abc",
         accept: "application/json",
         credentials: "omit",
@@ -54,8 +54,8 @@ describe("withSessionCookie", () => {
     const cookies = ["better-auth.session_token=first", "better-auth.session_token=second"];
     const fetch = withSessionCookie(recordingFetch(sent), async () => cookies.shift() ?? "");
 
-    await fetch("http://api.test/api/todos");
-    await fetch("http://api.test/api/todos");
+    await fetch("http://api.test/api/current-user");
+    await fetch("http://api.test/api/current-user");
 
     expect(sent.map((request) => request.cookie)).toStrictEqual([
       "better-auth.session_token=first",
@@ -67,7 +67,7 @@ describe("withSessionCookie", () => {
     const sent: Array<SentRequest> = [];
     const fetch = withSessionCookie(recordingFetch(sent), async () => "");
 
-    await fetch("http://api.test/api/todos", { headers: { cookie: "stale=1" } });
+    await fetch("http://api.test/api/current-user", { headers: { cookie: "stale=1" } });
 
     expect(sent.map((request) => request.cookie)).toStrictEqual([null]);
   });

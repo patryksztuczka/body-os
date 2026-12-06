@@ -11,8 +11,8 @@ const Crash = (): ReactNode => {
 };
 
 const expectRecovery = () => {
-  expect(screen.getByRole("button", { name: "Reload page" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+  expect(screen.getByRole("button", { name: "Odśwież stronę" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Wróć na start" })).toHaveAttribute("href", "/");
   expect(screen.queryByText(/private database credentials/)).not.toBeInTheDocument();
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 };
@@ -27,7 +27,7 @@ describe("error recovery", () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByRole("heading", { name: "We sprang a leak." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Coś poszło nie tak." })).toBeInTheDocument();
     expectRecovery();
     report.mockRestore();
   });
@@ -55,15 +55,15 @@ describe("error recovery", () => {
 
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole("heading", { name: "We sprang a leak." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Coś poszło nie tak." })).toBeInTheDocument();
     expectRecovery();
   });
 
   it("shows the not-found screen for a missing URL", () => {
     render(<NotFoundPage />);
 
-    expect(screen.getByRole("heading", { name: "Nothing built here yet." })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("button", { name: "Reload page" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nie ma takiej strony." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wróć na start" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: "Odśwież stronę" })).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,4 @@
 import { Auth, SocialSignIn } from "@body-os/auth";
-import { TodosService } from "@body-os/core/todos";
 import { assert, describe, it } from "@effect/vitest";
 import { Cause, Effect, Layer, Logger, Option } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
@@ -24,7 +23,6 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
 
     const { handler, dispose } = HttpRouter.toWebHandler(
       HttpLayer.pipe(
-        Layer.provide(Layer.mock(TodosService)({ list: () => Effect.succeed([]) })),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
         Layer.provide(Layer.mock(Auth)({ sessionOf, mcpResourceServer: Option.none() })),
         Layer.provide(HttpServer.layerServices),
@@ -50,7 +48,7 @@ describe("HttpLayer authentication", () => {
 
       const response = yield* send(
         handler,
-        new Request("http://localhost/api/todos", { headers: { cookie: "session=1" } }),
+        new Request("http://localhost/api/current-user", { headers: { cookie: "session=1" } }),
       );
 
       assert.strictEqual(response.status, 503);
@@ -64,7 +62,7 @@ describe("HttpLayer authentication", () => {
       const logged: Array<LoggedError> = [];
       const handler = yield* serve(() => Effect.succeed(null), logged);
 
-      const response = yield* send(handler, new Request("http://localhost/api/todos"));
+      const response = yield* send(handler, new Request("http://localhost/api/current-user"));
 
       assert.strictEqual(response.status, 401);
       assert.deepStrictEqual(logged, []);

@@ -250,16 +250,18 @@ async function main() {
     return `${DEMO_USER.email} / ${DEMO_USER.password}${session.verified ? " verified through the mail in Mailpit," : ""} sign-in 200`;
   });
 
-  await check(results, "todos api", async () => {
+  await check(results, "current user api", async () => {
     if (session === undefined) fail("skipped: no session");
 
-    const todos = await request(`${state.urls.web}/api/todos`, {
+    const currentUser = await request(`${state.urls.web}/api/current-user`, {
       headers: { cookie: session.cookie },
     });
 
-    if (todos.status !== 200) fail(`GET /api/todos answered ${String(todos.status)} ${todos.body}`);
+    if (currentUser.status !== 200) {
+      fail(`GET /api/current-user answered ${String(currentUser.status)} ${currentUser.body}`);
+    }
 
-    return `GET /api/todos as demo → 200, ${String(JSON.parse(todos.body).todos.length)} todo(s)`;
+    return `GET /api/current-user as demo → 200, ${String(JSON.parse(currentUser.body).email)}`;
   });
 
   for (const result of results) {

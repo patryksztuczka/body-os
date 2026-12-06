@@ -8,6 +8,8 @@ export const useIsSignedOut = () => authClient.useSession().data === null;
 
 export const useSessionUserId = () => authClient.useSession().data?.user.id;
 
+export const useSessionUser = () => authClient.useSession().data?.user;
+
 export const useSessionLoading = () => {
   const session = authClient.useSession();
 
@@ -35,13 +37,6 @@ const subscribe = (listener: () => void) => {
 export const useSessionExpired = () => useSyncExternalStore(subscribe, () => expired);
 
 export const clearSessionExpired = () => setExpired(false);
-
-export const useShowsWelcome = () => {
-  const signedOut = useIsSignedOut();
-  const expired = useSessionExpired();
-
-  return signedOut && !expired;
-};
 
 export const expireSession = async () => {
   setExpired(true);

@@ -9,20 +9,20 @@ describe("SignUpPage", () => {
   it("explains every invalid field before calling the API", async () => {
     renderAuthPage(<SignUpPage />, { path: "/sign-up" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await userEvent.click(screen.getByRole("button", { name: "Załóż konto" }));
 
-    expect(await screen.findByText("Enter your name.")).toBeInTheDocument();
-    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
-    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
+    expect(await screen.findByText("Podaj imię.")).toBeInTheDocument();
+    expect(screen.getByText("Podaj poprawny adres e-mail.")).toBeInTheDocument();
+    expect(screen.getByText("Użyj co najmniej 8 znaków.")).toBeInTheDocument();
   });
 
   it("sends a new account to check its inbox", async () => {
     const router = renderAuthPage(<SignUpPage />, { path: "/sign-up" });
 
-    await userEvent.type(screen.getByLabelText("Name"), "Ana");
-    await userEvent.type(screen.getByLabelText("Email"), "ana@example.com");
-    await userEvent.type(screen.getByLabelText("Password"), "correct-horse");
-    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await userEvent.type(screen.getByLabelText("Imię"), "Ana");
+    await userEvent.type(screen.getByLabelText("E-mail"), "ana@example.com");
+    await userEvent.type(screen.getByLabelText("Hasło"), "correct-horse");
+    await userEvent.click(screen.getByRole("button", { name: "Załóż konto" }));
 
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/check-email");

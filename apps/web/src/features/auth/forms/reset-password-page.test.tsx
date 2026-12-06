@@ -19,11 +19,11 @@ describe("ResetPasswordPage", () => {
 
     renderAuthPage(<ResetPasswordPage />, { path: "/reset-password?token=abc", gateway });
 
-    await userEvent.type(screen.getByLabelText("Password"), "correct-horse");
-    await userEvent.type(screen.getByLabelText("Repeat the password"), "correct-horsf");
-    await userEvent.click(screen.getByRole("button", { name: "Save the new password" }));
+    await userEvent.type(screen.getByLabelText("Hasło"), "correct-horse");
+    await userEvent.type(screen.getByLabelText("Powtórz hasło"), "correct-horsf");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz nowe hasło" }));
 
-    expect(await screen.findByText("The passwords do not match.")).toBeInTheDocument();
+    expect(await screen.findByText("Hasła się różnią.")).toBeInTheDocument();
     expect(tokens).toEqual([]);
   });
 
@@ -40,18 +40,18 @@ describe("ResetPasswordPage", () => {
 
     renderAuthPage(<ResetPasswordPage />, { path: "/reset-password?token=abc", gateway });
 
-    await userEvent.type(screen.getByLabelText("Password"), "correct-horse");
-    await userEvent.type(screen.getByLabelText("Repeat the password"), "correct-horse");
-    await userEvent.click(screen.getByRole("button", { name: "Save the new password" }));
+    await userEvent.type(screen.getByLabelText("Hasło"), "correct-horse");
+    await userEvent.type(screen.getByLabelText("Powtórz hasło"), "correct-horse");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz nowe hasło" }));
 
-    expect(await screen.findByRole("heading", { name: "Password changed." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Hasło zmienione." })).toBeInTheDocument();
     expect(tokens).toEqual(["abc"]);
   });
 
   it("explains an expired link instead of showing the form", () => {
     renderAuthPage(<ResetPasswordPage />, { path: "/reset-password?error=INVALID_TOKEN" });
 
-    expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Poproś o nowy link" })).toHaveAttribute(
       "href",
       "/forgot-password",
     );

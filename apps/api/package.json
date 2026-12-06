@@ -15,7 +15,6 @@
     "@body-os/auth": "workspace:*",
     "@body-os/capability": "workspace:*",
     "@body-os/core": "workspace:*",
-    "@body-os/database": "workspace:*",
     "@body-os/domain": "workspace:*",
     "@body-os/mail": "workspace:*",
     "@effect/platform-node": "catalog:",

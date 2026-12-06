@@ -49,7 +49,7 @@ Open the feature file for what you changed and follow its "Drive" steps:
 
 - [features/auth.md](features/auth.md): sign up, sign in, sign out, redirects
 - [features/errors.md](features/errors.md): missing URLs, render crashes and recovery
-- [features/todos.md](features/todos.md): list, add, toggle, remove, HTTP and RPC transports
+- [features/mcp.md](features/mcp.md): the MCP server address and the allowed MCP clients
 
 Use the browser you have, in this order:
 
@@ -67,8 +67,8 @@ pnpm -s browser snapshot -i
 pnpm -s browser fill @e1 "demo@example.com"
 pnpm -s browser fill @e2 "demo12345"
 pnpm -s browser click @e3
-pnpm -s browser wait --url "**/todos"
-pnpm -s browser screenshot "$EVIDENCE/todos.png"
+pnpm -s browser wait --url "**/mcp"
+pnpm -s browser screenshot "$EVIDENCE/mcp.png"
 pnpm -s browser record stop
 pnpm -s browser errors
 pnpm -s browser console
@@ -96,7 +96,6 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - Stop a `pnpm dev` you started: `pnpm dev:stop`. Leave one you reused running.
 - The Postgres container stays up between runs. Stop it with `node scripts/dev.mjs db:down`; its volume and the demo user survive.
 - Close browser tabs you opened, and the `agent-browser` session with `pnpm -s browser close`.
-- Remove your test todos only when the feature file asks for a clean list.
 
 ## When the app lies
 

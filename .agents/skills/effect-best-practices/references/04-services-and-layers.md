@@ -46,7 +46,7 @@ Consumers write `const todos = yield* TodosService`. v4 has no accessors (`Todos
 
 ### services.placement: features are service methods, transports stay thin
 
-A feature is a method on the service of its context in `packages/core/src/<context>/`. Extend the service that already owns the domain; add a new one only when none does. A capability, `implement(contract, handler)` in `apps/api/src/capabilities/`, does three things: read what the transport provides (`CurrentUser`), call one service method, and map the service's typed errors to the contract's `failure`; an error the contract already declares passes through. The transport decodes the input before the handler runs. Storage, network calls, multi-step work, retries and rollback belong in the service, so HttpApi, RPC, MCP and every other composition root reach the same behaviour and a test reaches it without a transport. `apps/api/src/capabilities/todos.capabilities.ts` is the reference.
+A feature is a method on the service of its context in `packages/core/src/<context>/`. Extend the service that already owns the domain; add a new one only when none does. A capability, `implement(contract, handler)` in `apps/api/src/capabilities/`, does three things: read what the transport provides (`CurrentUser`), call one service method, and map the service's typed errors to the contract's `failure`; an error the contract already declares passes through. The transport decodes the input before the handler runs. Storage, network calls, multi-step work, retries and rollback belong in the service, so HttpApi, MCP and every other composition root reach the same behaviour and a test reaches it without a transport. `apps/api/src/capabilities/todos.capabilities.ts` is the reference.
 
 Clock and Random are default services ([01](01-default-services.md)), so code that reads them is Effect code but needs no layer. A module-level function is pure: same input, same output, no `yield*`. Pure functions live in a plainly named file (`todo-title.ts`) and get unit or property tests without layers.
 
@@ -71,7 +71,7 @@ static readonly layerNoDeps = Layer.effect(this, this.make);
 static readonly layer = this.layerNoDeps.pipe(Layer.provide(TodoTitlePolicy.layer));
 
 // apps/api/src/app.layer.ts: the composition root
-export const AppLayer = Layer.mergeAll(HttpLayer, RpcLayer).pipe(
+export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(TodosService.layer),
   Layer.provide(TodoRepository.layer),
   Layer.provide(DatabaseLayer),

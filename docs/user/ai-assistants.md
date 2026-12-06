@@ -1,23 +1,22 @@
-# Connecting an AI assistant
+# Łączenie asystenta AI
 
-You can let an AI assistant that supports MCP, such as Claude or Cursor, read and change your todos for you.
+Możesz pozwolić asystentowi AI, który obsługuje MCP, takiemu jak Claude czy Cursor, działać w Twoim imieniu. Na razie potrafi sprawdzić, na jakim koncie działa; narzędzia body-os dojdą tutaj, gdy powstaną.
 
-## Connect
+## Połącz
 
-1. In your assistant, add a remote MCP server with the address of the app followed by `/api/mcp`, for example `https://app.example.com/api/mcp`.
-2. The assistant opens the app in your browser. Sign in if you are not signed in yet.
-3. The app shows which assistant is asking and what it will be able to do. Choose **Allow**.
+1. Po zalogowaniu aplikacja pokazuje adres serwera MCP. Wybierz **Kopiuj** i dodaj go w asystencie jako zdalny serwer MCP.
+2. Asystent otworzy aplikację w przeglądarce. Zaloguj się, jeśli jeszcze nie jesteś zalogowany.
+3. Aplikacja pokaże, który asystent prosi o dostęp i co będzie mógł zrobić. Wybierz **Zezwól**.
 
-Your browser then goes back to the assistant, and it can list, add, change and remove your todos. It acts as you and sees only your todos.
+Przeglądarka wróci wtedy do asystenta. Działa on jako Ty i widzi tylko Twoje dane. Asystenci, którym dałeś zgodę, są wymienieni po zalogowaniu, z datą zgody.
 
-For a task that takes several steps, such as "mark every todo about the trip as done", the assistant can write a short program and run it with the `execute` tool instead of calling each tool in turn. The program runs in a sandbox with no access to anything but your todos, and stops after 10 seconds.
+Przy zadaniu z kilkoma krokami asystent może napisać krótki program i uruchomić go narzędziem `execute`, zamiast wywoływać każde narzędzie po kolei. Program działa w piaskownicy bez dostępu do niczego poza Twoimi danymi i zatrzymuje się po 10 sekundach.
 
-## Say no
+## Odmów
 
-Choose **Deny** on the same screen. The assistant gets nothing and goes back to where it started.
+Wybierz **Odmów** na tym samym ekranie. Asystent nic nie dostaje i wraca tam, skąd zaczął.
 
-## Good to know
+## Warto wiedzieć
 
-- The request to connect works for 10 minutes. If the app says it expired, start again from your assistant.
-- Removing a todo through the assistant is as permanent as removing it in the app.
-- Start from **Sign in**, not from **Create an account**. If you sign up during the connection, confirm your email and then connect again from the assistant.
+- Prośba o połączenie jest ważna przez 10 minut. Jeśli aplikacja mówi, że wygasła, zacznij od nowa w asystencie.
+- Zacznij od **Zaloguj się**, nie od **Załóż konto**. Jeśli założysz konto w trakcie łączenia, potwierdź e-mail, a potem połącz się jeszcze raz z poziomu asystenta.

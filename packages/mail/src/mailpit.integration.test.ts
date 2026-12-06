@@ -18,14 +18,13 @@ describe("Mailer on Mailpit", () => {
           name: "Ana",
           email: "ana@example.com",
           url: link,
-          appUrl: "https://app.example.com",
         });
 
         yield* mailer.send({ to: { email: "ana@example.com", name: "Ana" }, ...mail });
 
         const delivered = yield* inbox.latestTo("ana@example.com");
 
-        assert.strictEqual(delivered.Subject, "Confirm your email");
+        assert.strictEqual(delivered.Subject, "Potwierdź swój e-mail");
         assert.deepStrictEqual(delivered.To, [{ Name: "Ana", Address: "ana@example.com" }]);
         assert.strictEqual(delivered.From.Address, "noreply@body-os.test");
         assert.include(delivered.Text, link);

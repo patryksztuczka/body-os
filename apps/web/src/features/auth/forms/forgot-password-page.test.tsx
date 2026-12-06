@@ -14,12 +14,12 @@ describe("ForgotPasswordPage", () => {
 
     renderAuthPage(<ForgotPasswordPage />, { path: "/forgot-password", gateway });
 
-    await userEvent.type(screen.getByLabelText("Email"), "nobody@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Send the link" }));
+    await userEvent.type(screen.getByLabelText("E-mail"), "nobody@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Wyślij link" }));
 
     expect(
       await screen.findByText(
-        "If an account exists for nobody@example.com, a link to reset the password is on its way.",
+        "Jeśli istnieje konto dla nobody@example.com, link do zresetowania hasła jest już w drodze.",
       ),
     ).toBeInTheDocument();
   });

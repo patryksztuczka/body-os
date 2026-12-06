@@ -1,12 +1,9 @@
 import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
-import { TodosService } from "@body-os/core/todos";
 import { User, UserId } from "@body-os/domain/identity/user";
-import { Todo, TodoId, TodoTitle } from "@body-os/domain/todos/todo";
-import { TodoNotFoundError } from "@body-os/domain/todos/todo.errors";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { HttpRouter } from "effect/http";
 
 import { McpLayer } from "./mcp.layer.ts";
@@ -19,21 +16,6 @@ const alice = new User({
   id: UserId.make("user-alice"),
   name: "Alice",
   email: "alice@example.com",
-});
-
-const missingId = TodoId.make("3f0c5c1e-8a4b-4c3e-9a51-6f1f2d1b7c10");
-
-const ownedBy = (ownerId: UserId) =>
-  new Todo({
-    id: TodoId.make("7a1d1f0e-2b8c-4f5e-9d3a-0c6b5e4f3a21"),
-    title: TodoTitle.make(`owned by ${ownerId}`),
-    completed: false,
-    createdAt: DateTime.makeUnsafe(0),
-  });
-
-const TodosServiceFake = Layer.mock(TodosService)({
-  list: (ownerId) => Effect.succeed([ownedBy(ownerId)]),
-  update: (_ownerId, id) => Effect.fail(new TodoNotFoundError({ id })),
 });
 
 const AuthWithAccessTokens = Layer.mock(Auth)({
@@ -52,7 +34,6 @@ const serve = (auth: Layer.Layer<Auth>) =>
   Effect.gen(function* () {
     const { handler, dispose } = HttpRouter.toWebHandler(
       McpLayer.pipe(
-        Layer.provide(TodosServiceFake),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -134,8 +115,6 @@ const ToolError = Schema.Struct({
   }),
 });
 
-const TodoList = Schema.Struct({ todos: Schema.Array(Todo) });
-
 const ProgramResult = Schema.Struct({
   result: Schema.Array(Schema.String),
   toolCalls: Schema.Array(Schema.String),
@@ -197,7 +176,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Todos tools", () =>
+  it.effect("lists the Identity tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -208,7 +187,7 @@ describe("McpLayer with access tokens", () => {
 
       assert.deepStrictEqual(
         result.tools.map((tool) => tool.name),
-        ["listTodos", "createTodo", "updateTodo", "removeTodo", "search", "execute"],
+        ["getCurrentUser", "search", "execute"],
       );
     }),
   );
@@ -218,19 +197,17 @@ describe("McpLayer with access tokens", () => {
       const handler = yield* serve(AuthWithAccessTokens);
 
       const { result } = yield* read(
-        ToolResult(TodoList),
-        yield* send(handler, callTool("listTodos", {})),
+        ToolResult(User),
+        yield* send(handler, callTool("getCurrentUser", {})),
       );
 
       assert.isFalse(result.isError ?? false);
-      assert.deepStrictEqual(
-        result.structuredContent.todos.map((todo) => todo.title),
-        ["owned by user-alice"],
-      );
+      assert.strictEqual(result.structuredContent.id, alice.id);
+      assert.strictEqual(result.structuredContent.email, alice.email);
     }),
   );
 
-  it.effect("runs a program over the todos as the Current User the access token names", () =>
+  it.effect("runs a program as the Current User the access token names", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -239,31 +216,27 @@ describe("McpLayer with access tokens", () => {
         yield* send(
           handler,
           callTool("execute", {
-            code: "const { todos } = await tools.listTodos({}); return todos.map((todo) => todo.title);",
+            code: "const user = await tools.getCurrentUser({}); return [user.name, user.email];",
           }),
         ),
       );
 
       assert.isFalse(result.isError ?? false);
-      assert.deepStrictEqual(result.structuredContent.result, ["owned by user-alice"]);
-      assert.deepStrictEqual(result.structuredContent.toolCalls, ["listTodos"]);
+      assert.deepStrictEqual(result.structuredContent.result, ["Alice", "alice@example.com"]);
+      assert.deepStrictEqual(result.structuredContent.toolCalls, ["getCurrentUser"]);
     }),
   );
 
-  it.effect("returns TodoNotFoundError as a tool error result", () =>
+  it.effect("returns a failing program as a tool error result", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
       const { result } = yield* read(
         ToolError,
-        yield* send(handler, callTool("updateTodo", { id: missingId, completed: true })),
+        yield* send(handler, callTool("execute", { code: 'throw new Error("no such tool");' })),
       );
 
-      const error = yield* Schema.decodeEffect(Schema.fromJsonString(TodoNotFoundError))(
-        result.content.map((part) => part.text).join(""),
-      );
-
-      assert.strictEqual(error.id, missingId);
+      assert.include(result.content.map((part) => part.text).join(""), "no such tool");
     }),
   );
 });

@@ -2,7 +2,7 @@
 
 The api is a Node server in a container image that also serves the built web app (root ADR 0013). Alchemy builds the image and runs it on a Docker host: this machine, or a server you reach over SSH. The database is any Postgres the container can reach. The stack does not create it.
 
-The template also ships a Cloudflare host. A project keeps one of the two; the `keep-or-cut` skill deletes the other.
+The repository also ships a Cloudflare host. The project will keep one of the two and delete the other.
 
 ## Container
 
@@ -59,7 +59,7 @@ In CI, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead. Set `DATA
 pnpm --filter @body-os/infra run deploy:cloudflare
 ```
 
-`pnpm --filter @body-os/infra run dev:cloudflare` runs the Worker locally with `alchemy dev`, in place of the Node server `pnpm dev` starts. When a project keeps only the Cloudflare host, `keep-or-cut` makes these the plain `dev`, `deploy` and `destroy` scripts, so `pnpm dev` and `pnpm run deploy` use them.
+`pnpm --filter @body-os/infra run dev:cloudflare` runs the Worker locally with `alchemy dev`, in place of the Node server `pnpm dev` starts. When the project keeps only the Cloudflare host, these become the plain `dev`, `deploy` and `destroy` scripts, so `pnpm dev` and `pnpm run deploy` use them.
 
 ## Before a deploy
 
