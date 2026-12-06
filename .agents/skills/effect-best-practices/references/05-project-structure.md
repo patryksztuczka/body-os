@@ -174,15 +174,13 @@ export const TodoRepository = {
 
 ### structure.ids: the service id mirrors the path
 
-The id is the package's import path without the `@`, then the path below `src`, then the class: `@body-os/core/todos` holds `body-os/core/todos/TodosService` (`@body-os/effect/service-id-matches-path`, which can autofix it):
+The id is the package's import path without the `@`, then the path below `src`, then the class: `@body-os/core/todos` holds `body-os/core/mail/Mailer` (`@body-os/effect/service-id-matches-path`, which can autofix it):
 
 | Source root              | Id prefix            | Example                               |
 | ------------------------ | -------------------- | ------------------------------------- |
-| `packages/core/src`      | `body-os/core/`      | `body-os/core/todos/TodosService`     |
+| `packages/core/src`      | `body-os/core/`      | `body-os/core/mail/Mailer`            |
 | `packages/<adapter>/src` | `body-os/<adapter>/` | `body-os/auth/Auth`                   |
 | `packages/domain/src`    | `body-os/domain/`    | `body-os/domain/identity/CurrentUser` |
-
-`scripts/init.mjs` renames the `body-os` prefix with the project.
 
 ### structure.web: the browser app
 

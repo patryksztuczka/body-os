@@ -18,7 +18,6 @@
     "verify": "vp check && pnpm env:check && pnpm check:deps && pnpm check:suppressions && pnpm check:doc-pins && pnpm check:knip && pnpm typecheck && pnpm test && pnpm build",
     "deploy": "pnpm build && APP_ENV=production varlock run -- pnpm --silent --filter @body-os/cli start db migrate && APP_ENV=production pnpm --filter @body-os/infra run deploy",
     "env:check": "varlock load",
-    "init:project": "node scripts/init.mjs",
     "db:down": "node scripts/dev.mjs db:down",
     "dev:doctor": "node scripts/dev-doctor.mjs",
     "dev:stop": "node scripts/dev.mjs stop",
@@ -30,7 +29,6 @@
     "sources:fetch": "node scripts/fetch-sources.mjs",
     "dev:status": "node scripts/dev.mjs status",
     "cli": "node scripts/dev.mjs cli",
-    "github:apply": "node scripts/github-apply.mjs",
     "browser": "agent-browser",
     "pr-evidence": "node .agents/skills/file-pr/scripts/pr-evidence.mjs",
     "device": "agent-device"
