@@ -1,6 +1,6 @@
 # Mobile app
 
-`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening, which show empty states until the data contexts exist. iOS is the platform we run day to day; Android builds from the same code.
+`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health; the other tabs show empty states until their contexts have data. iOS is the platform we run day to day; Android builds from the same code.
 
 ## Set up once
 
@@ -63,6 +63,14 @@ The signed-in screens follow the Gestalt design system ([design-system.md](../pr
 - **Components.** `Card`, `HeroCard`, `Tile`, `PrimaryButton`, `QuietButton`, `GlassSegmentedControl`, `DayStrip`, `ActionPromptCard` and `FloatingIslandTabBar` live in `src/shared/ui/`, where every feature may import them.
 
 `expo-blur`, `expo-font` and `react-native-svg` are native modules. A checkout that built the app before they arrived needs `pnpm --filter @body-os/mobile exec expo prebuild --clean` and a new `pnpm dev:mobile`.
+
+## Apple Health
+
+The Ciało tab reads the scale's Weigh-ins from Apple Health and sends them to Body through `logBodyMeasurement`, which keys a Weigh-in by its time (Body ADR 0002), so a second sync stores nothing twice. Body itself never reads Apple Health (CONTEXT-MAP.md).
+
+HealthKit is reached through a local Expo module, `apps/mobile/modules/apple-health`, which Expo autolinks from `modules/`. It has two functions: `isAvailable()` and `readBodyMass(since)`, which asks once for read access to `HKQuantityTypeIdentifierBodyMass` and returns the samples since an ISO timestamp in kilograms. `app.config.ts` adds the HealthKit entitlement and `NSHealthShareUsageDescription`. A change under `modules/` is native: run `expo prebuild --clean` and a new `pnpm dev:mobile`.
+
+The screens never import the module. `src/runtime.ts` builds `AppleHealthNativeLayer` from `requireOptionalNativeModule` and seeds the `appleHealthLayer` atom with it; `SessionAtoms` passes it on. A build without the module, or a device where `HKHealthStore.isHealthDataAvailable()` is false, gets a layer that answers `AppleHealthUnavailableError`, and the card says so in Polish instead of crashing. The iOS simulator does have HealthKit: the first sync shows the permission sheet, and with no samples in the simulator's Health app the card says there is nothing to sync. Tests seed `appleHealthLayer` with a stub layer.
 
 ## Tests
 

@@ -13,6 +13,8 @@ import { Atom } from "effect/reactivity";
 
 import { sessionCookie } from "./features/auth/api/auth-client.ts";
 import { withSessionCookie } from "./features/auth/api/session-fetch.ts";
+import { AppleHealthNativeLayer } from "./features/body/api/apple-health-native.ts";
+import { appleHealthLayer } from "./features/body/index.ts";
 import { API_ORIGIN } from "./shared/app-config.ts";
 
 const SessionFetchLayer = Layer.effect(
@@ -30,4 +32,7 @@ const MobileClientLayer: ClientLayer = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer.pipe(Layer.provide(SessionFetchLayer))),
 );
 
-export const clientAtoms = [Atom.initialValue(clientLayer, MobileClientLayer)];
+export const clientAtoms = [
+  Atom.initialValue(clientLayer, MobileClientLayer),
+  Atom.initialValue(appleHealthLayer, AppleHealthNativeLayer),
+];

@@ -5,6 +5,7 @@ import { useContext, useEffect } from "react";
 import type { ReactNode } from "react";
 
 import { expireSession, useSessionUserId } from "../features/auth/index.ts";
+import { appleHealthLayer } from "../features/body/index.ts";
 import { watchSessionExpiry } from "./session-expiry.ts";
 
 const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) => {
@@ -17,12 +18,16 @@ const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) =>
 
 export const SessionAtoms = ({ children }: { readonly children: ReactNode }) => {
   const layer = useAtomValue(clientLayer);
+  const appleHealth = useAtomValue(appleHealthLayer);
   const userId = useSessionUserId();
 
   return (
     <RegistryProvider
       key={userId ?? "signed-out"}
-      initialValues={[Atom.initialValue(clientLayer, layer)]}
+      initialValues={[
+        Atom.initialValue(clientLayer, layer),
+        Atom.initialValue(appleHealthLayer, appleHealth),
+      ]}
     >
       <SessionExpiryWatcher>{children}</SessionExpiryWatcher>
     </RegistryProvider>

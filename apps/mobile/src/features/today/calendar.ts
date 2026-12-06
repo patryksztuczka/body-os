@@ -9,9 +9,6 @@ export type CalendarDay = {
 
 const LOCALE = "pl-PL";
 
-export const localNow = () =>
-  DateTime.makeZonedUnsafe(DateTime.nowUnsafe(), { timeZone: DateTime.zoneMakeLocal() });
-
 export const lastSevenDays = (today: DateTime.Zoned): ReadonlyArray<CalendarDay> =>
   Array.from({ length: 7 }, (_, index) => {
     const day = DateTime.subtract(today, { days: 6 - index });
