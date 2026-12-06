@@ -12,6 +12,7 @@ import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
   customTagFrom,
@@ -143,17 +144,17 @@ const CheckInForm = ({
         keyboardDismissMode="interactive"
         testID="check-in-sheet"
       >
-        <View className="flex-row items-start gap-4">
-          <View className="flex-1 gap-1">
+        <SheetHeader
+          title={m.check_in_title()}
+          closeLabel={m.check_in_close()}
+          onClose={onClose}
+          closeTestID="check-in-close"
+          eyebrow={
             <Typography variant="caption" testID="check-in-day">
               {dayLabel}
             </Typography>
-            <Typography variant="title" accessibilityRole="header">
-              {m.check_in_title()}
-            </Typography>
-          </View>
-          <QuietButton label={m.check_in_close()} onPress={onClose} testID="check-in-close" />
-        </View>
+          }
+        />
         <Card>
           <View className="gap-0.5">
             <Typography variant="label">{m.check_in_tags()}</Typography>

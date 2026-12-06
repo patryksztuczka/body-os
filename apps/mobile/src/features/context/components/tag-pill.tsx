@@ -11,7 +11,7 @@ type TagPillProps = {
 export const TagPill = ({ tag, picked, onToggle }: TagPillProps) => (
   <Pressable
     className={cn(
-      "min-h-9 items-center justify-center rounded-full px-4 py-2 active:opacity-80",
+      "min-h-11 items-center justify-center rounded-full px-4 py-2 active:opacity-80",
       picked ? "bg-tint-primary" : "bg-surface-quiet",
     )}
     onPress={() => onToggle(tag)}
