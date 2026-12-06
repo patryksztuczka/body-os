@@ -8,6 +8,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { ApiOrigin } from "../api-origin/index.ts";
 import { clientLayer } from "../atom-runtime/index.ts";
 import { CheckIns } from "../context/index.ts";
+import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
 import { BodyClient, BodyHttpClientLayer } from "./body-client.ts";
@@ -231,6 +232,7 @@ describe("body atoms", () => {
                 Layer.mergeAll(
                   api,
                   Layer.mock(CheckIns, {}),
+                  Layer.mock(DiagnosticsClient, {}),
                   Layer.mock(SignInMethodsClient, {}),
                   Layer.mock(McpClientDirectory, {}),
                   Layer.mock(Consents, {}),

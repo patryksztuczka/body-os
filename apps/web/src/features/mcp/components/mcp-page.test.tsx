@@ -1,6 +1,7 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyClient } from "@body-os/client-runtime/body";
 import { CheckIns } from "@body-os/client-runtime/context";
+import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import {
   Consent,
   Consents,
@@ -46,6 +47,7 @@ const renderMcpPage = (list: ConsentsApi["list"]) =>
             Layer.mock(SignInMethodsClient, {}),
             Layer.mock(BodyClient, {}),
             Layer.mock(CheckIns, {}),
+            Layer.mock(DiagnosticsClient, {}),
           ),
         ),
       ]}
