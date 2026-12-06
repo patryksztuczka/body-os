@@ -4,6 +4,7 @@ import type { BodyClientApi, BodyMeasurementsInput } from "@body-os/client-runti
 import { CheckIns } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
+import { NutritionClient } from "@body-os/client-runtime/nutrition";
 import { TrainingClient } from "@body-os/client-runtime/training";
 import {
   BodyAndLabs,
@@ -165,6 +166,7 @@ const renderBody = (
             Layer.mock(CheckIns, {}),
             Layer.mock(DiagnosticsClient, {}),
             Layer.mock(TrainingClient, {}),
+            Layer.mock(NutritionClient, {}),
             Layer.mock(SignInMethodsClient, {}),
             Layer.mock(McpClientDirectory, {}),
           ),

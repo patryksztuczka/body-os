@@ -12,6 +12,7 @@ import { clientLayer } from "../atom-runtime/index.ts";
 import { BodyClient } from "../body/index.ts";
 import { CheckIns, logCheckIn } from "../context/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
+import { NutritionClient } from "../nutrition/index.ts";
 import { SessionExpiry } from "../session/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { DiagnosticsClient, DiagnosticsHttpClientLayer } from "./diagnostics-client.ts";
@@ -395,6 +396,7 @@ describe("diagnostics atoms", () => {
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
                 Layer.mock(TrainingClient, {}),
+                Layer.mock(NutritionClient, {}),
               ),
             ),
           ],

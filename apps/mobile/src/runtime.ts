@@ -8,6 +8,7 @@ import {
   McpClientDirectoryHttpLayer,
   SignInMethodsHttpClientLayer,
 } from "@body-os/client-runtime/identity";
+import { NutritionHttpClientLayer } from "@body-os/client-runtime/nutrition";
 import { TrainingHttpClientLayer } from "@body-os/client-runtime/training";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -31,6 +32,7 @@ const MobileClientLayer: ClientLayer = Layer.mergeAll(
   CheckInsHttpLayer,
   DiagnosticsHttpClientLayer,
   TrainingHttpClientLayer,
+  NutritionHttpClientLayer,
 ).pipe(
   Layer.provide(ApiOrigin.layer(API_ORIGIN)),
   Layer.provide(FetchHttpClient.layer.pipe(Layer.provide(SessionFetchLayer))),

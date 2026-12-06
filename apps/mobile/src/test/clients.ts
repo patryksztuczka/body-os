@@ -5,6 +5,8 @@ import type { CheckInsApi } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
 import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
+import { NutritionClient } from "@body-os/client-runtime/nutrition";
+import type { NutritionClientApi } from "@body-os/client-runtime/nutrition";
 import { TrainingClient, TrainingUnavailableError } from "@body-os/client-runtime/training";
 import type { TrainingClientApi } from "@body-os/client-runtime/training";
 import {
@@ -14,6 +16,7 @@ import {
 } from "@body-os/domain/body/body-and-labs";
 import { BUILT_IN_TAGS } from "@body-os/domain/context/check-in";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
+import { foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { Day } from "@body-os/domain/telemetry/day";
 import { TrainingLoad } from "@body-os/domain/training/training-load";
 import { Effect, Layer, Option } from "effect";
@@ -58,10 +61,16 @@ const nothingTrained: Partial<TrainingClientApi> = {
   getDailyCockpit: Effect.fail(new TrainingUnavailableError({ reason: "no cockpit in tests" })),
 };
 
+const nothingEaten: Partial<NutritionClientApi> = {
+  getFoodDay: (day) => Effect.succeed(foodDayOf({ day, entries: [], goal: null, closedAt: null })),
+  listFavourites: Effect.succeed([]),
+};
+
 export const clientsWith = (
   checkIns: Partial<CheckInsApi>,
   diagnostics: Partial<DiagnosticsClientApi> = noDiagnostics,
   training: Partial<TrainingClientApi> = nothingTrained,
+  nutrition: Partial<NutritionClientApi> = nothingEaten,
 ): ClientLayer =>
   Layer.mergeAll(
     Layer.mock(BodyClient, { getBodyAndLabs: Effect.succeed(emptyBodyAndLabs) }),
@@ -70,6 +79,7 @@ export const clientsWith = (
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
     Layer.mock(TrainingClient, training),
+    Layer.mock(NutritionClient, nutrition),
   );
 
 export const noCheckIns: Partial<CheckInsApi> = {
