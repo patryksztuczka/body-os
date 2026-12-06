@@ -1,0 +1,66 @@
+# Training
+
+The gym. Training keeps the Exercise Catalog, the Templates the User trains from and every Set they log, and derives e1RM and Weekly Volume from those Sets.
+
+## Language
+
+### Plans
+
+**Exercise**:
+A movement the User can log Sets of, such as a back squat, with the Muscle Groups it trains.
+_Avoid_: Lift, movement, drill, Activity (Telemetry's word)
+_Polski_: Ćwiczenie
+
+**Exercise Catalog**:
+Every Exercise the User can pick from.
+_Avoid_: Library, exercise database, list
+_Polski_: Katalog ćwiczeń
+
+**Muscle Group**:
+A part of the body Training counts volume for, such as the chest or the quadriceps.
+_Avoid_: Muscle, body part, Body Site (Body's word)
+_Polski_: Partia
+
+**Template**:
+A saved plan for a Strength Session: its Exercises in order, each with target Sets, reps and RIR.
+_Avoid_: Routine, program, workout plan, plan
+_Polski_: Szablon
+
+### Logging
+
+**Strength Session**:
+One visit to the gym the User logged, made of Sets, usually started from a Template. It may point to the [Activity](../telemetry/GLOSSARY.md#days-and-activities) the watch recorded at the same time.
+_Avoid_: Session (alone; Identity owns Session), workout, training (as a noun)
+_Polski_: Trening
+
+**Set**:
+One continuous bout of one Exercise within a Strength Session, logged as Load × reps @ RIR.
+_Avoid_: Series, round, bout
+_Polski_: Seria
+
+**Load**:
+The weight lifted in a Set, in kilograms.
+_Avoid_: Weight (Body's word), resistance, kg
+_Polski_: Ciężar
+
+**RIR**:
+Reps in reserve: how many more reps the User could have done when they ended the Set. Half steps are allowed.
+_Avoid_: RPE (a different scale), effort, intensity
+_Polski_: RIR
+
+**Working Set**:
+A Set done for the training effect. A **Warm-up Set** prepares for the Working Sets and counts toward nothing.
+_Avoid_: Hard set, effective set, top set
+_Polski_: Seria robocza, seria rozgrzewkowa
+
+### Progress
+
+**e1RM**:
+Estimated one-rep max: the heaviest single rep a Set implies, from its Load, reps and RIR. An Exercise's e1RM over Strength Sessions is how Training measures strength progress.
+_Avoid_: 1RM (unless tested), max, PR, strength score
+_Polski_: e1RM
+
+**Weekly Volume**:
+The number of Working Sets per Muscle Group in one week.
+_Avoid_: Volume (alone), tonnage, sets per week
+_Polski_: Serie robocze w tygodniu

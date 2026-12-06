@@ -23,7 +23,12 @@ Start with [AGENTS.md](../AGENTS.md) for the commands, where code goes and the s
 
 Then the [Context Map](../CONTEXT-MAP.md): it names the bounded contexts, how they relate, and links each one's folder under `internals/`. Each folder holds the context's glossary (`GLOSSARY.md`), its decisions (`adr/`) and, once written, one file per module recording the decisions and traps the code does not show.
 
-- [Identity](internals/identity/GLOSSARY.md) and its [ADRs](internals/identity/adr)
+- [Identity](internals/identity/GLOSSARY.md) and its [ADRs](internals/identity/adr): Users, sign-in, Sessions and MCP clients
+- [Telemetry](internals/telemetry/GLOSSARY.md): what the watch measured, synced from Garmin Connect
+- [Body](internals/body/GLOSSARY.md): weight and its trend, circumferences, blood test results
+- [Context](internals/context/GLOSSARY.md): the daily Check-in
+- [Diagnostics](internals/diagnostics/GLOSSARY.md): Baselines, Diagnostic Rules, Tag Correlations, Experiments
+- [Training](internals/training/GLOSSARY.md): Exercises, Templates, Strength Sessions, e1RM and Weekly Volume
 - [System-wide ADRs](internals/system/adr): the monorepo, Effect, the container host and Postgres, SQL and tests, comments, migrations, the shared contract, mail, packages, the mobile app, client state in Effect atoms, MCP
 - [ADR template](internals/adr-template.md)
 

@@ -16,6 +16,7 @@ _Avoid_: Purchase, transaction
 **Invoice**:
 A request for payment sent to a customer after delivery. See [Invoicing](./invoicing.md).
 _Avoid_: Bill, payment request
+_Polski_: Faktura
 
 **Customer**:
 A person or organization that places orders.
@@ -25,6 +26,7 @@ _Avoid_: Client, buyer, account
 ## Rules
 
 - **Be opinionated.** When several words exist for one concept, pick the best one and list the others under `_Avoid_`. Code uses the chosen word in names, types and error tags.
+- **Name the Polish word.** The UI speaks Polish. When a term appears on screen, end its entry with a `_Polski_:` line giving the word the UI uses, so the code's English term and the screen's Polish one stay paired. A term the User never sees gets no such line.
 - **Keep definitions tight.** One or two sentences. Define what it is, not what it does. An entry may end with one link to the module file that uses the term; how the module treats it belongs there.
 - **Only terms specific to this context.** General programming concepts (timeouts, error types, utility patterns) don't belong even if the project uses them a lot. Before adding a term, ask whether it is unique to this context or a general concept. Only the first kind belongs.
 - **Group terms under subheadings** when natural clusters appear. A flat list is fine when they don't.
