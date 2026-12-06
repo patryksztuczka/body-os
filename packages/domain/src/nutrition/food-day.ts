@@ -44,6 +44,7 @@ export class FoodDaySummary extends Schema.Class<FoodDaySummary, { readonly bran
   intake: Intake,
   full: Schema.Boolean,
   goal: Schema.NullOr(NutritionGoal),
+  lastEatenAt: Schema.NullOr(EatenAt),
 }) {}
 
 export class DayClosure extends Schema.Class<DayClosure, { readonly brand: unique symbol }>(
@@ -111,10 +112,20 @@ export const foodDayOf = ({ day, entries, goal, closedAt }: FoodDayParts): FoodD
   });
 };
 
+export const lastEatenAtOf = (foodDay: FoodDay): DateTime.Zoned | null =>
+  foodDay.meals
+    .flatMap((meal) => meal.entries)
+    .reduce<DateTime.Zoned | null>(
+      (latest, { eatenAt }) =>
+        latest === null || DateTime.isGreaterThan(eatenAt, latest) ? eatenAt : latest,
+      null,
+    );
+
 export const summaryOf = (foodDay: FoodDay): FoodDaySummary =>
   new FoodDaySummary({
     day: foodDay.day,
     intake: foodDay.intake,
     full: foodDay.closedAt !== null,
     goal: foodDay.goal,
+    lastEatenAt: lastEatenAtOf(foodDay),
   });

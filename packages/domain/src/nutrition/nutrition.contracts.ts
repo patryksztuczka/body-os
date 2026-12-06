@@ -236,7 +236,7 @@ export const GetFoodDay = defineContract("body_os.get_food_day", {
 export const ListFoodDays = defineContract("body_os.list_food_days", {
   title: "List food days",
   description:
-    "Return one summary per Day from `from` to `to` (YYYY-MM-DD, both included), oldest first, Days without entries included: the Day's intake (calories in kcal; protein, carbohydrates, fat and fibre in grams, added up as body_os.get_food_day does), full (true when the User closed it as a Full Day, saying it holds everything they ate) and the Nutrition Goal in force that Day with its Derived Targets, or null. Only Full Days tell what the User really ate. The range may span at most 366 Days; a range that ends before it starts or is longer fails with FoodDayRangeInvalidError.",
+    "Return one summary per Day from `from` to `to` (YYYY-MM-DD, both included), oldest first, Days without entries included: the Day's intake (calories in kcal; protein, carbohydrates, fat and fibre in grams, added up as body_os.get_food_day does), full (true when the User closed it as a Full Day, saying it holds everything they ate) the Nutrition Goal in force that Day with its Derived Targets, or null, and lastEatenAt, the eatenAt of the Day's last entry with the offset it was logged with, or null without entries. Only Full Days tell what the User really ate. The range may span at most 366 Days; a range that ends before it starts or is longer fails with FoodDayRangeInvalidError.",
   input: Schema.Struct({ from: Day, to: Day }),
   output: Schema.Struct({ days: Schema.Array(FoodDaySummary) }),
   failure: FoodDayRangeInvalidError,

@@ -212,6 +212,20 @@ describe("foodDayOf", () => {
     assert.strictEqual(summaryOf(closed).intake.calories, 1230);
   });
 
+  it("keeps the Eaten At of the Day's last Food Entry in the summary", () => {
+    const summary = summaryOf(
+      foodDayOf({ day: today, entries: a1Entries, goal: null, closedAt: null }),
+    );
+
+    const empty = summaryOf(foodDayOf({ day: today, entries: [], goal: null, closedAt: null }));
+
+    assert.strictEqual(
+      summary.lastEatenAt === null ? null : DateTime.formatIsoZoned(summary.lastEatenAt),
+      DateTime.formatIsoZoned(at("12:40")),
+    );
+    assert.isNull(empty.lastEatenAt);
+  });
+
   it("leaves out entries of other Days and answers an empty Day with zero Intake", () => {
     const day = foodDayOf({
       day: Day.make("2026-12-05"),

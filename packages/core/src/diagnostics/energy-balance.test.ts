@@ -27,6 +27,7 @@ const foodDay = (day: Day, calories: number, full: boolean, goal: NutritionGoal 
     intake: new Intake({ calories, protein: 150, carbohydrates: 250, fat: 70, fibre: 25 }),
     full,
     goal,
+    lastEatenAt: null,
   });
 
 const point = (day: string, trendKg: number) =>
