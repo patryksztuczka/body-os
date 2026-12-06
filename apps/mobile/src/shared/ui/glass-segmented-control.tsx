@@ -21,7 +21,7 @@ export const GlassSegmentedControl = <Key extends string>({
   onSelect,
   testID,
 }: GlassSegmentedControlProps<Key>) => (
-  <Glass radius={22}>
+  <Glass radius={999}>
     <View className="h-11 flex-row p-1" accessibilityRole="tablist" testID={testID}>
       {segments.map((segment) => {
         const active = segment.key === selected;
@@ -30,7 +30,7 @@ export const GlassSegmentedControl = <Key extends string>({
           <Pressable
             key={segment.key}
             className={cn(
-              "flex-1 items-center justify-center rounded-[18px]",
+              "flex-1 items-center justify-center rounded-full",
               active ? "bg-surface-card" : undefined,
             )}
             onPress={() => onSelect(segment.key)}

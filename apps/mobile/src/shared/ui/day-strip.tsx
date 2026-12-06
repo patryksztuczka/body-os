@@ -65,7 +65,7 @@ export const DayStrip = ({ days, selected, onSelect, testID }: DayStripProps) =>
               <DayFace day={day} active />
             </View>
           ) : (
-            <Glass radius={18} className="h-16 w-11">
+            <Glass radius={20} className="h-16 w-11">
               <DayFace day={day} active={false} />
             </Glass>
           )}
