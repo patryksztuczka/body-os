@@ -3,7 +3,8 @@ import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import type { Mailer } from "@body-os/core/mail";
-import { BodyRepository, CheckInRepository } from "@body-os/database";
+import { TrainingService } from "@body-os/core/training";
+import { BodyRepository, CheckInRepository, TrainingRepository } from "@body-os/database";
 import { CloudflareEmailMailer, MailpitMailer } from "@body-os/mail";
 import type { CloudflareEmailBinding } from "@body-os/mail";
 import { Config, Effect, Layer } from "effect";
@@ -18,6 +19,8 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(BodyRepository.layer),
   Layer.provide(CheckInsService.layer),
   Layer.provide(CheckInRepository.layer),
+  Layer.provide(TrainingService.layer),
+  Layer.provide(TrainingRepository.layer),
 );
 
 const isAuthPath = (pathname: string) =>

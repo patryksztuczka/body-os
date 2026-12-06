@@ -56,11 +56,16 @@ _Polski_: Seria robocza, seria rozgrzewkowa
 ### Progress
 
 **e1RM**:
-Estimated one-rep max: the heaviest single rep a Set implies, from its Load, reps and RIR. An Exercise's e1RM over Strength Sessions is how Training measures strength progress.
+Estimated one-rep max: the heaviest single rep a Set implies, from its Load, reps and RIR (Training ADR 0001). An Exercise's e1RM over Strength Sessions is how Training measures strength progress.
 _Avoid_: 1RM (unless tested), max, PR, strength score
 _Polski_: e1RM
 
 **Weekly Volume**:
-The number of Working Sets per Muscle Group in one week.
+The number of Working Sets per Muscle Group in one week (Training ADR 0002).
 _Avoid_: Volume (alone), tonnage, sets per week
 _Polski_: Serie robocze w tygodniu
+
+**Previous Performance**:
+The Sets of an Exercise from the latest Strength Session that has it, with their best e1RM, shown while the User logs the same Exercise again.
+_Avoid_: Last workout, history, PR
+_Polski_: Poprzedni wynik

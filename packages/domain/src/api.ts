@@ -5,6 +5,7 @@ import { ContextHttpApi } from "./context/context.contracts.ts";
 import { IdentityHttpApi } from "./identity/identity.contracts.ts";
 import { SignInMethodsHttpApi } from "./identity/sign-in-methods.http-api.ts";
 import { HealthHttpApi } from "./system/health.http-api.ts";
+import { TrainingHttpApi } from "./training/training.contracts.ts";
 
 export class Api extends HttpApi.make("body-os")
   .add(HealthHttpApi)
@@ -12,4 +13,5 @@ export class Api extends HttpApi.make("body-os")
   .add(IdentityHttpApi)
   .add(BodyHttpApi)
   .add(ContextHttpApi)
+  .add(TrainingHttpApi)
   .annotateMerge(OpenApi.annotations({ title: "body-os API" })) {}
