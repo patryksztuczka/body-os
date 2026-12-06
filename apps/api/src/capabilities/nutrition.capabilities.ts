@@ -1,14 +1,30 @@
 import { implement } from "@body-os/capability";
-import { FavouritesService, ProductsService } from "@body-os/core/nutrition";
+import {
+  FavouritesService,
+  FoodDaysService,
+  FoodEntriesService,
+  NutritionGoalsService,
+  ProductsService,
+} from "@body-os/core/nutrition";
 import { CurrentUser } from "@body-os/domain/identity/current-user";
 import {
   AddServing,
+  CloseFoodDay,
   CreatePersonalProduct,
+  DeleteFoodEntry,
   DeletePersonalProduct,
   FindProductByBarcode,
+  GetFoodDay,
   ListFavourites,
+  ListFoodDays,
+  ListRecentFoods,
+  LogFood,
+  ReopenFoodDay,
   SearchProducts,
   SetFavourite,
+  SetMealTime,
+  SetNutritionGoal,
+  UpdateFoodEntry,
   UpdatePersonalProduct,
 } from "@body-os/domain/nutrition/nutrition.contracts";
 import { Serving } from "@body-os/domain/nutrition/serving";
@@ -100,5 +116,93 @@ export const NutritionCapabilities = [
         Effect.die(error),
       ),
     ),
+  ),
+  implement(LogFood, ({ entries }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodEntries = yield* FoodEntriesService;
+
+      return { entries: yield* foodEntries.log(user.id, entries) };
+    }).pipe(
+      Effect.catchTag(["CatalogStorageError", "NutritionStorageError"], (error) =>
+        Effect.die(error),
+      ),
+    ),
+  ),
+  implement(UpdateFoodEntry, ({ id, ...changes }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodEntries = yield* FoodEntriesService;
+
+      return yield* foodEntries.update(user.id, id, changes);
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(DeleteFoodEntry, ({ id }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodEntries = yield* FoodEntriesService;
+
+      return yield* foodEntries.remove(user.id, id);
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(SetMealTime, ({ day, meal, eatenAt }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodEntries = yield* FoodEntriesService;
+
+      return { entries: yield* foodEntries.setMealTime(user.id, day, meal, eatenAt) };
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(GetFoodDay, ({ day }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodDays = yield* FoodDaysService;
+
+      return yield* foodDays.get(user.id, day);
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(ListFoodDays, ({ from, to }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodDays = yield* FoodDaysService;
+
+      return { days: yield* foodDays.list(user.id, from, to) };
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(ListRecentFoods, ({ limit }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const products = yield* ProductsService;
+
+      return { foods: yield* products.listRecent(user.id, limit) };
+    }).pipe(
+      Effect.catchTag(["CatalogStorageError", "NutritionStorageError"], (error) =>
+        Effect.die(error),
+      ),
+    ),
+  ),
+  implement(CloseFoodDay, ({ day }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodDays = yield* FoodDaysService;
+
+      return yield* foodDays.close(user.id, day);
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(ReopenFoodDay, ({ day }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const foodDays = yield* FoodDaysService;
+
+      return yield* foodDays.reopen(user.id, day);
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
+  ),
+  implement(SetNutritionGoal, ({ day, ...goal }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const goals = yield* NutritionGoalsService;
+
+      return yield* goals.set(user.id, goal, day);
+    }).pipe(Effect.catchTag("NutritionStorageError", (error) => Effect.die(error))),
   ),
 ] as const;

@@ -3,7 +3,13 @@ import { layerSubprocess } from "@body-os/capability/code-mode";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
-import { FavouritesService, ProductsService } from "@body-os/core/nutrition";
+import {
+  FavouritesService,
+  FoodDaysService,
+  FoodEntriesService,
+  NutritionGoalsService,
+  ProductsService,
+} from "@body-os/core/nutrition";
 import { TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
@@ -62,6 +68,9 @@ const serve = (auth: Layer.Layer<Auth>) =>
         Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(Layer.mock(ProductsService)({})),
         Layer.provide(Layer.mock(FavouritesService)({})),
+        Layer.provide(Layer.mock(FoodEntriesService)({})),
+        Layer.provide(Layer.mock(FoodDaysService)({})),
+        Layer.provide(Layer.mock(NutritionGoalsService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(auth),
@@ -156,6 +165,16 @@ describe("McpLayer with access tokens", () => {
             "body_os.add_serving",
             "body_os.set_favourite",
             "body_os.list_favourites",
+            "body_os.log_food",
+            "body_os.update_food_entry",
+            "body_os.delete_food_entry",
+            "body_os.set_meal_time",
+            "body_os.get_food_day",
+            "body_os.list_food_days",
+            "body_os.list_recent_foods",
+            "body_os.close_food_day",
+            "body_os.reopen_food_day",
+            "body_os.set_nutrition_goal",
             "body_os.get_daily_cockpit",
             "body_os.diagnose_period",
             "body_os.get_tag_correlations",
