@@ -1,10 +1,14 @@
 # Dziś i analiza okresu
 
-body-os odpowiada na dwa pytania: jak Twój organizm stoi dziś i co działo się w ostatnich tygodniach. Obie odpowiedzi liczy na bieżąco z danych z zegarka i [check-inów](check-in.md), więc świeża synchronizacja albo nowy check-in od razu je zmienia. Na razie pyta o nie [asystent AI](ai-assistants.md).
+body-os odpowiada na dwa pytania: jak Twój organizm stoi dziś i co działo się w ostatnich tygodniach. Obie odpowiedzi liczy na bieżąco z danych z zegarka i [check-inów](check-in.md), więc świeża synchronizacja albo nowy check-in od razu je zmienia. Dzień widzisz na ekranie **Dziś** w aplikacji na iPhone'a, a o analizę okresu pytasz [asystenta AI](ai-assistants.md).
 
 ## Dziś
 
-Zapytaj asystenta na przykład: „Jak dziś stoję?” albo „Jak wyglądał wtorek?”. Bez daty dostaniesz dzisiejszy dzień.
+Na ekranie **Dziś** pasek u góry pokazuje 7 ostatnich dni. Pierścień pod datą wypełnia się tym bardziej, im więcej danych z nocy i check-inu ma ten dzień. Dotknij dnia, żeby zobaczyć jego ocenę. Gdy regeneracja wyraźnie spada (ocena Uwaga albo Odchylenie), tło ekranu łagodnie chłodnieje.
+
+Karta dnia pokazuje ocenę, krótki tytuł, jedno zdanie wyjaśnienia, wnioski z sugestiami i trzy fakty: sen, stres nocny i tętno spoczynkowe. Dotknij **Pokaż liczby**, żeby zobaczyć każdy sygnał z dzisiejszą wartością, Twoją normą, odchyleniem i liczbą dni, z których norma powstała. Pod kartą jest [check-in](check-in.md) wybranego dnia i, jeśli trwa eksperyment, pytanie, czy udało się trzymać planu. Odpowiedz **Tak** albo **Nie** jednym dotknięciem.
+
+Możesz też zapytać asystenta, na przykład: „Jak dziś stoję?” albo „Jak wyglądał wtorek?”. Bez daty dostaniesz dzisiejszy dzień.
 
 Odpowiedź zawiera:
 

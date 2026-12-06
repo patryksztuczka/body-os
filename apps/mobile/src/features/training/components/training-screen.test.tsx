@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { HapticsProvider } from "../../../shared/haptics.tsx";
 import type { HapticFeedback } from "../../../shared/haptics.tsx";
-import { clientsWith } from "../../../test/clients.ts";
+import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { renderSignedIn } from "../../../test/render.tsx";
 import {
   bench,
@@ -58,7 +58,7 @@ const renderTraining = (
     <HapticsProvider value={haptics}>
       <TrainingScreen />
     </HapticsProvider>,
-    clientsWith({}, memory.training),
+    clientsWith({}, noDiagnostics, memory.training),
   );
 
 const tap = async (testID: string) => {

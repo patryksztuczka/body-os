@@ -1,5 +1,6 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StatusBar, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +15,7 @@ import type { IslandTab } from "../shared/ui/floating-island-tab-bar.tsx";
 import { Glass } from "../shared/ui/glass.tsx";
 import { HazeBackground } from "../shared/ui/haze-background.tsx";
 import type { HazeVariant } from "../shared/ui/haze-background.tsx";
+import { HazeShiftProvider } from "../shared/ui/haze-shift.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { palette } from "../shared/ui/palette.ts";
 
@@ -69,9 +71,10 @@ const TabFrame = ({
   readonly children: ReactNode;
 }) => {
   const insets = useSafeAreaInsets();
+  const [toward, setToward] = useState<HazeVariant | undefined>(undefined);
 
   return (
-    <HazeBackground variant={hazeOf(routeName)}>
+    <HazeBackground variant={hazeOf(routeName)} toward={toward}>
       <StatusBar barStyle="light-content" />
       <ScrollView
         className="flex-1"
@@ -84,7 +87,7 @@ const TabFrame = ({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        {children}
+        <HazeShiftProvider value={setToward}>{children}</HazeShiftProvider>
       </ScrollView>
       <AccountOrb top={insets.top + 16} />
     </HazeBackground>

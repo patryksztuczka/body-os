@@ -1,6 +1,6 @@
 # Mobile app
 
-`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health. Trening shows the recovery signal from the Daily Cockpit, the Templates, a logger for Strength Sessions and the Weekly Volume. The other tabs show empty states until their contexts have data. iOS is the platform we run day to day; Android builds from the same code.
+`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Dziś shows Diagnostics' Daily Cockpit for the Day picked in the strip, the check-in and the Adherence of running Experiments. Analiza shows the Tag Correlations and runs Experiments. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health. Trening shows the recovery signal from the Daily Cockpit, the Templates, a logger for Strength Sessions and the Weekly Volume. iOS is the platform we run day to day; Android builds from the same code.
 
 ## Set up once
 
@@ -58,7 +58,7 @@ The signed-in screens follow the Gestalt design system ([design-system.md](../pr
 
 - **Fonts.** `Newsreader` and `Geist` come from `@expo-google-fonts`, one file per weight, loaded by `expo-font` in `src/app/fonts.ts` before the splash screen hides. Use `font-serif`, `font-serif-medium`, `font-sans`, `font-sans-medium` or `font-sans-semibold`, never `font-medium` with a custom family: Android picks a custom font by file, not by weight. A new weight is a new import in `fonts.ts` and a new `--font-*` line in `global.css`.
 - **Text.** `Typography` in `src/shared/ui/typography.tsx` gives the type scale (`display`, `title`, `reflective`, `body`, `label`, `caption`). Pass `numeric` for every measured value (`54 ms`, `82,4 kg`) so its digits are tabular.
-- **Haze.** `HazeBackground` draws the `dawn`, `mist` and `dusk` skies with React Native's own `backgroundImage` gradients, a top vignette and the grain in `assets/haze-grain.png`. Dziś sits on `dawn`, Analiza and Ciało on `mist`, Trening on `dusk` (`src/app/signed-in-tabs.tsx`).
+- **Haze.** `HazeBackground` draws the `dawn`, `mist` and `dusk` skies with React Native's own `backgroundImage` gradients, a top vignette and the grain in `assets/haze-grain.png`. Dziś sits on `dawn`, Analiza and Ciało on `mist`, Trening on `dusk` (`src/app/signed-in-tabs.tsx`). A screen can ask its frame to fade toward another sky with `useHazeShift` (`src/shared/ui/haze-shift.tsx`): Dziś fades toward `mist` while the selected Day's severity is `watch` or `alert`.
 - **Glass.** Floating controls on the haze (the tab island, the segmented control, the day strip, the account orb) blur what is behind them with `expo-blur`.
 - **Components.** `Card`, `HeroCard`, `Tile`, `PrimaryButton`, `QuietButton`, `GlassSegmentedControl`, `DayStrip`, `ActionPromptCard` and `FloatingIslandTabBar` live in `src/shared/ui/`, where every feature may import them.
 

@@ -3,6 +3,7 @@ import { Atom } from "effect/reactivity";
 
 import type { BodyClient } from "../body/index.ts";
 import type { CheckIns } from "../context/index.ts";
+import type { DiagnosticsClient } from "../diagnostics/index.ts";
 import type { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
 import type { TrainingClient } from "../training/index.ts";
@@ -14,6 +15,7 @@ export type ClientServices =
   | Consents
   | BodyClient
   | CheckIns
+  | DiagnosticsClient
   | TrainingClient;
 
 export type ClientLayer = Layer.Layer<ClientServices, never, SessionExpiry>;

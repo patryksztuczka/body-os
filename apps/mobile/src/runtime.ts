@@ -3,6 +3,7 @@ import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import type { ClientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyHttpClientLayer } from "@body-os/client-runtime/body";
 import { CheckInsHttpLayer } from "@body-os/client-runtime/context";
+import { DiagnosticsHttpClientLayer } from "@body-os/client-runtime/diagnostics";
 import {
   ConsentsHttpLayer,
   McpClientDirectoryHttpLayer,
@@ -30,6 +31,7 @@ const MobileClientLayer: ClientLayer = Layer.mergeAll(
   ConsentsHttpLayer,
   BodyHttpClientLayer,
   CheckInsHttpLayer,
+  DiagnosticsHttpClientLayer,
   TrainingHttpClientLayer,
 ).pipe(
   Layer.provide(ApiOrigin.layer(API_ORIGIN)),

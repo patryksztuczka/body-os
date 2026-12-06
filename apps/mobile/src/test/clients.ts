@@ -2,6 +2,8 @@ import type { ClientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyClient } from "@body-os/client-runtime/body";
 import { CheckIns } from "@body-os/client-runtime/context";
 import type { CheckInsApi } from "@body-os/client-runtime/context";
+import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
+import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
 import {
   Consents,
   McpClientDirectory,
@@ -20,6 +22,8 @@ import { Day } from "@body-os/domain/telemetry/day";
 import { TrainingLoad } from "@body-os/domain/training/training-load";
 import { Effect, Layer, Option } from "effect";
 
+import { cockpitFor, correlationReportOf } from "./diagnostics.ts";
+
 const emptyBodyAndLabs = new BodyAndLabs({
   bodyProfile: Option.none(),
   weight: new WeightSummary({
@@ -35,6 +39,12 @@ const emptyBodyAndLabs = new BodyAndLabs({
   }),
   labPanels: [],
 });
+
+export const noDiagnostics: Partial<DiagnosticsClientApi> = {
+  getDailyCockpit: (day) => Effect.succeed(cockpitFor(day)),
+  getTagCorrelations: Effect.succeed(correlationReportOf([])),
+  listExperiments: Effect.succeed([]),
+};
 
 const nothingTrained: Partial<TrainingClientApi> = {
   listExercises: Effect.succeed([]),
@@ -54,18 +64,22 @@ const nothingTrained: Partial<TrainingClientApi> = {
 
 export const clientsWith = (
   checkIns: Partial<CheckInsApi>,
+  diagnostics: Partial<DiagnosticsClientApi> = noDiagnostics,
   training: Partial<TrainingClientApi> = nothingTrained,
 ): ClientLayer =>
   Layer.mergeAll(
     Layer.mock(BodyClient, { getBodyAndLabs: Effect.succeed(emptyBodyAndLabs) }),
     Layer.mock(CheckIns, checkIns),
+    Layer.mock(DiagnosticsClient, diagnostics),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
     Layer.mock(Consents, {}),
     Layer.mock(TrainingClient, training),
   );
 
-export const nothingLogged: ClientLayer = clientsWith({
+export const noCheckIns: Partial<CheckInsApi> = {
   get: (day) => Effect.fail(new CheckInNotFoundError({ day })),
   listTags: Effect.succeed(BUILT_IN_TAGS),
-});
+};
+
+export const nothingLogged: ClientLayer = clientsWith(noCheckIns);

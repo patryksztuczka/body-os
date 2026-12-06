@@ -6,7 +6,7 @@ import { Atom } from "effect/reactivity";
 import { clientRuntime } from "../atom-runtime/index.ts";
 import { CheckIns } from "./check-ins.ts";
 
-const checkInKeys = ["check-ins"];
+export const checkInReactivity = ["check-ins"] as const;
 
 const tagKeys = ["tags"];
 
@@ -18,7 +18,7 @@ export const checkIn = Atom.family((day: Day) =>
         Effect.catchTag("CheckInNotFoundError", () => Effect.succeedNone),
       ),
     )
-    .pipe(Atom.withReactivity(checkInKeys)),
+    .pipe(Atom.withReactivity(checkInReactivity)),
 );
 
 export const tags = clientRuntime
@@ -28,5 +28,5 @@ export const tags = clientRuntime
 export const logCheckIn = clientRuntime.fn(
   ({ day, checkIn }: { readonly day: Day; readonly checkIn: NewCheckIn }) =>
     CheckIns.use((client) => client.log(day, checkIn)),
-  { reactivityKeys: [...checkInKeys, ...tagKeys] },
+  { reactivityKeys: [...checkInReactivity, ...tagKeys] },
 );

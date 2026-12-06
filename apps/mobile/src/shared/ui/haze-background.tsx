@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Animated, Image, StyleSheet, View } from "react-native";
 
 import grain from "../../../assets/haze-grain.png";
 
@@ -59,14 +60,49 @@ const hazes = {
 
 export type HazeVariant = keyof typeof hazes;
 
+const SHIFT_DURATION_MS = 1600;
+
+const HazeShiftLayer = ({ toward }: { readonly toward: HazeVariant | undefined }) => {
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [shown, setShown] = useState(toward);
+
+  if (toward !== undefined && toward !== shown) {
+    setShown(toward);
+  }
+
+  useEffect(() => {
+    const transition = Animated.timing(opacity, {
+      toValue: toward === undefined ? 0 : 1,
+      duration: SHIFT_DURATION_MS,
+      useNativeDriver: true,
+    });
+
+    transition.start();
+
+    return () => transition.stop();
+  }, [opacity, toward]);
+
+  return shown === undefined ? undefined : (
+    <Animated.View
+      style={[styles.layer, { opacity }]}
+      testID={toward === undefined ? undefined : `haze-shift-${toward}`}
+    >
+      <View style={[styles.layer, hazes[shown].base]} />
+      <View style={[styles.layer, hazes[shown].blush]} />
+    </Animated.View>
+  );
+};
+
 type HazeBackgroundProps = {
   readonly variant: HazeVariant;
+  readonly toward?: HazeVariant | undefined;
   readonly children: ReactNode;
 };
 
-export const HazeBackground = ({ variant, children }: HazeBackgroundProps) => (
+export const HazeBackground = ({ variant, toward, children }: HazeBackgroundProps) => (
   <View className="flex-1" style={hazes[variant].base} testID={`haze-${variant}`}>
     <View style={[styles.layer, hazes[variant].blush]} />
+    <HazeShiftLayer toward={toward === variant ? undefined : toward} />
     <View style={[styles.layer, styles.vignette]} />
     <Image source={grain} resizeMode="repeat" style={[styles.grain, styles.layer]} />
     {children}
