@@ -5,12 +5,37 @@ import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SkeletonLine, SkeletonTile } from "../../../shared/ui/skeleton-line.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { resultFailureOf } from "../../diagnostics/index.ts";
 import { patternsOf } from "../patterns.ts";
 import type { Patterns } from "../patterns.ts";
 import { CorrelationRow } from "./correlation-row.tsx";
 import { Loading, Unavailable } from "./load-state.tsx";
+
+const SKELETON_ROWS = ["first", "second"] as const;
+
+const PatternsSkeleton = () => (
+  <Card>
+    <SkeletonLine variant="title" width="55%" />
+    <View>
+      <SkeletonLine variant="caption" width="100%" />
+      <SkeletonLine variant="caption" width="70%" />
+    </View>
+    {SKELETON_ROWS.map((row) => (
+      <View key={row} className="flex-row items-start gap-3 border-t border-surface-divider pt-3">
+        <View className="w-16">
+          <SkeletonTile />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <SkeletonLine variant="body" width="45%" />
+          <SkeletonLine variant="caption" width="60%" />
+          <SkeletonLine variant="caption" width="90%" />
+        </View>
+      </View>
+    ))}
+  </Card>
+);
 
 const PatternsCards = ({ patterns }: { readonly patterns: Patterns }) => {
   if (patterns.confirmed.length === 0 && patterns.collecting.length === 0) {
@@ -74,7 +99,9 @@ export const PatternsView = () => {
       {AsyncResult.isSuccess(result) ? (
         <PatternsCards patterns={patternsOf(result.value)} />
       ) : failure === undefined ? (
-        <Loading testID="patterns-loading" />
+        <Loading testID="patterns-loading">
+          <PatternsSkeleton />
+        </Loading>
       ) : (
         <Unavailable reason={failure} onRetry={retry} testID="patterns-unavailable" />
       )}

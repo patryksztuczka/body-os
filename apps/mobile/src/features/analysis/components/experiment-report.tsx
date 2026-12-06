@@ -7,6 +7,7 @@ import { AsyncResult } from "effect/reactivity";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { SkeletonLine } from "../../../shared/ui/skeleton-line.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
   formatPercentChange,
@@ -88,6 +89,33 @@ const OutcomeRow = ({
   </View>
 );
 
+const SKELETON_COLUMNS = ["before", "during", "change"] as const;
+
+const ReportSkeleton = () => (
+  <View className="gap-3">
+    <View className="flex-row items-center justify-between gap-2">
+      <SkeletonLine variant="body" width="40%" />
+      <SkeletonLine variant="caption" width="25%" />
+    </View>
+    <View>
+      <SkeletonLine variant="body" width="100%" />
+      <SkeletonLine variant="body" width="55%" />
+    </View>
+    <View className="gap-2 border-t border-surface-divider pt-3">
+      <SkeletonLine variant="body" width="45%" />
+      <View className="flex-row gap-3">
+        {SKELETON_COLUMNS.map((column) => (
+          <View key={column} className="flex-1 gap-0.5">
+            <SkeletonLine variant="small" width="60%" />
+            <SkeletonLine variant="body" width="75%" />
+          </View>
+        ))}
+      </View>
+      <SkeletonLine variant="caption" width="85%" />
+    </View>
+  </View>
+);
+
 export const ExperimentReportDetails = ({
   report,
   testID,
@@ -134,7 +162,9 @@ export const ExperimentReportPanel = ({
   }
 
   return failure === undefined ? (
-    <Loading testID={`${testID}-loading`} />
+    <Loading testID={`${testID}-loading`}>
+      <ReportSkeleton />
+    </Loading>
   ) : (
     <Unavailable reason={failure} onRetry={retry} testID={`${testID}-unavailable`} />
   );

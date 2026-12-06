@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { m } from "../../../paraglide/messages.js";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SkeletonButton, SkeletonLine, SkeletonTile } from "../../../shared/ui/skeleton-line.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { resultFailureOf } from "../../diagnostics/index.ts";
 import { periodLabel } from "../period.ts";
@@ -22,6 +23,30 @@ const endedLabel = {
   completed: m.experiment_status_completed,
   cancelled: m.experiment_status_cancelled,
 } as const;
+
+const ExperimentsSkeleton = () => (
+  <Card>
+    <View className="gap-1">
+      <SkeletonLine variant="caption" width="50%" />
+      <SkeletonLine variant="title" width="70%" />
+      <View>
+        <SkeletonLine variant="body" width="100%" />
+        <SkeletonLine variant="body" width="60%" />
+      </View>
+    </View>
+    <View className="flex-row items-center gap-4 border-t border-surface-divider pt-4">
+      <SkeletonTile />
+      <View className="flex-1 gap-0.5">
+        <SkeletonLine variant="body" width="40%" />
+        <SkeletonLine variant="caption" width="75%" />
+      </View>
+    </View>
+    <View className="flex-row gap-2">
+      <SkeletonButton width={130} />
+      <SkeletonButton width={110} />
+    </View>
+  </Card>
+);
 
 const HistoryRow = ({ experiment }: { readonly experiment: Experiment }) => {
   const [showReport, setShowReport] = useState(false);
@@ -105,7 +130,9 @@ export const ExperimentView = ({ today }: { readonly today: Day }) => {
       {AsyncResult.isSuccess(result) ? (
         <ExperimentCards all={result.value} today={today} onStart={() => setStarting(true)} />
       ) : failure === undefined ? (
-        <Loading testID="experiment-loading" />
+        <Loading testID="experiment-loading">
+          <ExperimentsSkeleton />
+        </Loading>
       ) : (
         <Unavailable reason={failure} onRetry={retry} testID="experiment-unavailable" />
       )}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
@@ -5,10 +6,21 @@ import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 
-export const Loading = ({ testID }: { readonly testID: string }) => (
-  <Card testID={testID}>
-    <Typography variant="caption">{m.analysis_loading()}</Typography>
-  </Card>
+export const Loading = ({
+  testID,
+  children,
+}: {
+  readonly testID: string;
+  readonly children: ReactNode;
+}) => (
+  <View
+    accessible
+    accessibilityRole="progressbar"
+    accessibilityLabel={m.analysis_loading()}
+    testID={testID}
+  >
+    {children}
+  </View>
 );
 
 export const Unavailable = ({

@@ -73,6 +73,23 @@ describe("AnalysisScreen", () => {
     expect(screen.queryByTestId("analysis-tag-correlations")).toBeNull();
   });
 
+  it("holds the place of the patterns and the Experiments with skeletons while they load", () => {
+    renderAnalysis({
+      ...noDiagnostics,
+      getTagCorrelations: Effect.never,
+      listExperiments: Effect.never,
+    });
+
+    expect(screen.getByRole("progressbar", { name: "Wczytuję…" }).dataset["testid"]).toBe(
+      "patterns-loading",
+    );
+
+    tap("analysis-view-experiment");
+
+    expect(screen.getByTestId("experiment-loading")).toBeTruthy();
+    expect(screen.queryByText("Wczytuję…")).toBeNull();
+  });
+
   it("says there are no patterns yet when no Tag was logged", async () => {
     renderAnalysis(noDiagnostics);
 
