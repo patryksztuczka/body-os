@@ -35,6 +35,14 @@ const styles = StyleSheet.create({
     backgroundImage: [linear(["#4b54a5", "#7f78cf", "#b7a8e6", "#6671bf"])],
   },
   duskBlush: { backgroundImage: radial("246, 190, 221") },
+  glow: {
+    backgroundColor: "#5262ae",
+    backgroundImage: [linear(["#5262ae", "#9a8fd4", "#e9c6d8", "#5d69b8"])],
+  },
+  glowBlush: {
+    backgroundImage:
+      "radial-gradient(80% 30% at 85% 58%, rgba(255, 214, 186, 0.82) 0%, rgba(255, 214, 186, 0) 100%)",
+  },
   vignette: {
     pointerEvents: "none",
     backgroundImage: [
@@ -56,6 +64,7 @@ const hazes = {
   dawn: { base: styles.dawn, blush: styles.dawnBlush },
   mist: { base: styles.mist, blush: styles.mistBlush },
   dusk: { base: styles.dusk, blush: styles.duskBlush },
+  glow: { base: styles.glow, blush: styles.glowBlush },
 } as const;
 
 export type HazeVariant = keyof typeof hazes;

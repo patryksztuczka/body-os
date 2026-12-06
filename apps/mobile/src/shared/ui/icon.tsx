@@ -6,9 +6,16 @@ const paths = {
   analysis: "M4 19h16M5 15l4-4 3 3 6-7M15 7h3v3",
   body: "M9 21l1-7-3-1 1-5h8l1 5-3 1 1 7M12 6.5V8",
   training: "M6.5 7v10M17.5 7v10M3.5 10v4M20.5 10v4M6.5 12h11",
+  food: "M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 3.6-3.5 7v3H17",
   account: "M5 20c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5",
   check: "M5.5 12.5l4 4 9-9.5",
   plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  back: "M15 5l-7 7 7 7",
+  forward: "M9 5l7 7-7 7",
+  trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5",
+  star: "M12 3.8l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.5l-5.1 2.7 1.1-5.6-4.2-3.9 5.7-.7L12 3.8Z",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13v-9Z",
   close: "M6.5 6.5l11 11M17.5 6.5l-11 11",
   watch: "M12 7.5v5.5M12 16.5v.01M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z",
   alert: "M12 4 21 19.5H3L12 4ZM12 10v4.5M12 17.2v.01",
@@ -24,12 +31,14 @@ type IconProps = {
   readonly name: IconName;
   readonly color: string;
   readonly size?: number;
+  readonly filled?: boolean;
 };
 
-export const Icon = ({ name, color, size = 22 }: IconProps) => (
+export const Icon = ({ name, color, size = 22, filled = false }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d={paths[name]}
+      fill={filled ? color : "none"}
       stroke={color}
       strokeWidth={1.7}
       strokeLinecap="round"
