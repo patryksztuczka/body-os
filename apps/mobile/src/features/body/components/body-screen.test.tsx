@@ -7,6 +7,7 @@ import {
   McpClientDirectory,
   SignInMethodsClient,
 } from "@body-os/client-runtime/identity";
+import { TrainingClient } from "@body-os/client-runtime/training";
 import {
   BodyAndLabs,
   CircumferenceSummary,
@@ -165,6 +166,7 @@ const renderBody = (
           Layer.mergeAll(
             Layer.succeed(BodyClient, client),
             Layer.mock(CheckIns, {}),
+            Layer.mock(TrainingClient, {}),
             Layer.mock(SignInMethodsClient, {}),
             Layer.mock(McpClientDirectory, {}),
             Layer.mock(Consents, {}),

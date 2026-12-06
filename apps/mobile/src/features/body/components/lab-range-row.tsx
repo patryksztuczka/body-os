@@ -5,9 +5,9 @@ import { View } from "react-native";
 import Svg, { Circle, Rect } from "react-native-svg";
 
 import { m } from "../../../paraglide/messages.js";
+import { decimalText } from "../../../shared/decimal.ts";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { decimalText } from "../decimal.ts";
 import { labRangeScale, labStanding } from "../lab-range.ts";
 import type { LabStanding } from "../lab-range.ts";
 import { biomarkerLabel, labStandingLabel } from "../labels.ts";

@@ -1,6 +1,6 @@
 # Mobile app
 
-`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health; the other tabs show empty states until their contexts have data. iOS is the platform we run day to day; Android builds from the same code.
+`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health. Trening shows the recovery signal from the Daily Cockpit, the Templates, a logger for Strength Sessions and the Weekly Volume. The other tabs show empty states until their contexts have data. iOS is the platform we run day to day; Android builds from the same code.
 
 ## Set up once
 

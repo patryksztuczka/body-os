@@ -67,6 +67,7 @@ Then open the feature file for what you changed and follow its steps:
 - [features/tabs.md](features/tabs.md): sign in, the four tabs, the account sheet, sign out
 - [features/body.md](features/body.md): the Ciało tab, Weigh-ins, Circumferences, the body profile, Apple Health sync and Lab Panels
 - [features/check-in.md](features/check-in.md): the daily check-in sheet on Dziś
+- [features/training.md](features/training.md): the Trening tab, the recovery signal, Templates, logging Sets and the Weekly Volume
 
 Select controls by `id="<testID>"`. Every control in `apps/mobile/src` has one (the `@body-os/frontend/accessible-controls` lint rule, [mobile.md](../../../docs/operations/mobile.md#accessibility-and-test-ids)); read them from the screen's source or from `snapshot -i`. A ref like `@e3` comes from your own latest snapshot and goes stale after every change on the screen. Every relaunch needs the same `--metro-port` and `--launch-url`. After a JavaScript change, `pnpm -s device metro reload --session "$SESSION"` loads it without a rebuild.
 
@@ -103,6 +104,7 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **The same data on two screens.** After a write on one screen, go back to the screen that shows the same data and check it moved too.
 
 - **The build opens as `com.bodyos.app`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.
+- **`undefined is not a function` in the simulator while the jsdom test passes.** The app runs Hermes, which lacks some newer built-ins such as `Array.prototype.toSorted`; `@body-os/frontend/hermes-array-methods` catches the ones we hit.
 - **A sheet that ignores every tap after a reload.** `metro reload` while a page sheet is open leaves the native sheet on screen without its JavaScript. Relaunch with `open --relaunch` instead.
 - **A reload right after `git checkout` of app files** can serve a bundle that mixes old and new modules, such as "Service not found" for a client the new code added. Wait a few seconds after the checkout, then relaunch.
 

@@ -1,14 +1,23 @@
 # Trening siłowy
 
-body-os zapisuje Twoje treningi na siłowni: ćwiczenia, serie (`kg × powt @ RIR`) i szablony, z których trenujesz. Z tych serii liczy e1RM każdego ćwiczenia i tygodniowe serie robocze na partię. Na razie robisz to przez asystenta AI ([Łączenie asystenta AI](ai-assistants.md)); ekran treningu w aplikacji na iPhone'a dojdzie później.
+body-os zapisuje Twoje treningi na siłowni: ćwiczenia, serie (`kg × powt @ RIR`) i szablony, z których trenujesz. Z tych serii liczy e1RM każdego ćwiczenia i tygodniowe serie robocze na partię. Trening zapiszesz w zakładce **Trening** w aplikacji na iPhone'a albo przez asystenta AI ([Łączenie asystenta AI](ai-assistants.md)).
 
-## Zapisz trening
+## Zapisz trening w aplikacji
+
+1. W zakładce **Trening** stuknij **Start** przy szablonie albo **Trening bez szablonu** i dodaj ćwiczenia przez **Dodaj ćwiczenie**.
+2. Przy każdej serii wpisz ciężar i powtórzenia, a pod **RIR** wybierz, ile powtórzeń zostało Ci w zapasie. Tam też oznaczysz serię jako **Rozgrzewka** albo ją usuniesz.
+3. Stuknij kafelek z numerem serii, żeby ją potwierdzić. Puste pole bierze wartość z poprzedniego wyniku tej serii, widoczną jako podpowiedź.
+4. Stuknij **Zakończ i zapisz**. Zapisują się tylko potwierdzone serie, a serie robocze w tygodniu od razu się przeliczają.
+
+Na górze zakładki widzisz sygnał regeneracji z dzisiejszych danych z zegarka. Gdy regeneracja jest obniżona, podpowiada, żeby utrzymać ciężar i zrobić o 25–30% mniej serii roboczych.
+
+## Zapisz trening przez asystenta
 
 Powiedz asystentowi, co zrobiłeś, na przykład: „Dziś przysiad: rozgrzewka 60 × 8, potem 3 serie 100 × 5 @ RIR 2”. Asystent dobierze ćwiczenia z katalogu i zapisze trening z datą dnia. Seria bez podanego RIR liczy się tak, jakby była do upadku.
 
 ## Szablony
 
-Szablon to zapisany plan treningu: ćwiczenia po kolei, a przy każdym liczba serii, zakres powtórzeń i docelowy RIR. Poproś asystenta, żeby go założył, zmienił albo usunął. Treningi zapisane wcześniej z usuniętego szablonu zostają.
+Szablon to zapisany plan treningu: ćwiczenia po kolei, a przy każdym liczba serii, zakres powtórzeń i docelowy RIR. Nowy szablon założysz w zakładce **Trening** przyciskiem **Nowy szablon**: nadaj nazwę, wybierz ćwiczenia z katalogu i ustaw liczbę serii (zakres powtórzeń to 8–12, docelowy RIR 2). Usuniesz go przyciskiem **Usuń**. Zmienić szablon albo ustawić inny zakres powtórzeń możesz przez asystenta. Treningi zapisane wcześniej z usuniętego szablonu zostają.
 
 ## Katalog ćwiczeń
 

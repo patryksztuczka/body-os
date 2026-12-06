@@ -1,0 +1,72 @@
+import { dailyCockpit } from "@body-os/client-runtime/training";
+import { cn } from "@body-os/ui/lib/utils";
+import { useAtomValue } from "@effect/atom-react";
+import { Option } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { View } from "react-native";
+
+import { m } from "../../../paraglide/messages.js";
+import { Glass } from "../../../shared/ui/glass.tsx";
+import { Typography } from "../../../shared/ui/typography.tsx";
+import { RecoverySignal, recoverySignalOf } from "../recovery.ts";
+
+type Tone = "quiet" | "ok" | "watch" | "alert";
+
+const dotClassName: Record<Tone, string> = {
+  quiet: "bg-ink-on-haze opacity-60",
+  ok: "bg-status-ok",
+  watch: "bg-status-watch",
+  alert: "bg-status-alert",
+};
+
+const Banner = ({
+  tone,
+  title,
+  lines,
+}: {
+  readonly tone: Tone;
+  readonly title: string;
+  readonly lines: ReadonlyArray<string>;
+}) => (
+  <Glass radius={20} className="px-4 py-3">
+    <View className="flex-row items-start gap-3" testID={`training-recovery-${tone}`}>
+      <View className={cn("mt-1.5 size-2.5 rounded-full", dotClassName[tone])} />
+      <View className="flex-1 gap-0.5">
+        <Typography variant="label" className="text-ink-on-haze" testID="training-recovery-title">
+          {title}
+        </Typography>
+        {lines.map((line) => (
+          <Typography key={line} variant="caption" className="text-ink-on-haze opacity-90">
+            {line}
+          </Typography>
+        ))}
+      </View>
+    </View>
+  </Glass>
+);
+
+export const RecoveryBanner = () => {
+  const result = useAtomValue(dailyCockpit);
+
+  return Option.match(AsyncResult.value(result), {
+    onNone: () => undefined,
+    onSome: (cockpit) =>
+      RecoverySignal.$match(recoverySignalOf(cockpit), {
+        NoTelemetry: () => (
+          <Banner
+            tone="quiet"
+            title={m.training_recovery_label()}
+            lines={[m.training_recovery_no_telemetry()]}
+          />
+        ),
+        Normal: ({ headline, verdict }) => <Banner tone="ok" title={headline} lines={[verdict]} />,
+        Depressed: ({ severity, headline, recommendation }) => (
+          <Banner
+            tone={severity}
+            title={headline}
+            lines={[m.training_recovery_depressed_advice(), ...Option.toArray(recommendation)]}
+          />
+        ),
+      }),
+  });
+};

@@ -1,6 +1,6 @@
 # frontend
 
-Oxlint JS plugin with two rules for the client apps.
+Oxlint JS plugin with three rules for the client apps.
 
 ## feature-boundaries
 
@@ -37,3 +37,13 @@ This is the frontend counterpart of `@body-os/effect/module-boundaries`, which f
 | a `TextInput` or `Switch` without `accessibilityLabel`, `aria-label` or a labelledby | `label`    |
 
 Only elements imported from `react-native` are checked, by name, alias or namespace (`RN.Pressable`). An element with a spread prop is skipped, because the spread may carry the props.
+
+## hermes-array-methods
+
+`@body-os/frontend/hermes-array-methods`, on for `apps/mobile` and the packages it bundles (`client-runtime`, `domain`, `ui`), refuses `.toSorted()`, `.toReversed()` and `.toSpliced()`. Hermes, the engine the iPhone app runs on, does not have them, so a screen that calls one fails with `undefined is not a function` in the simulator while its jsdom test passes.
+
+| Flags                                                        | Message id |
+| ------------------------------------------------------------ | ---------- |
+| a call of `.toSorted`, `.toReversed` or `.toSpliced` by name | `missing`  |
+
+The rule matches the method name, not the receiver's type, so it also flags a method of that name on something that is not an array; rename that method.
