@@ -22,6 +22,12 @@ const unitMessage: Readonly<Record<SignalUnit, (inputs: { readonly value: string
   brpm: m.unit_brpm,
   steps: m.unit_steps,
   load: m.unit_load,
+  days: m.unit_days,
+  kg: m.unit_kg,
+  "kg/week": m.unit_kg_per_week,
+  cm: m.unit_cm,
+  rir: m.unit_rir,
+  "%": m.unit_percent,
 };
 
 const fractionDigits: Readonly<Record<SignalUnit, number>> = {
@@ -33,6 +39,12 @@ const fractionDigits: Readonly<Record<SignalUnit, number>> = {
   brpm: 1,
   steps: 0,
   load: 0,
+  days: 0,
+  kg: 1,
+  "kg/week": 2,
+  cm: 1,
+  rir: 1,
+  "%": 1,
 };
 
 export const signalLabel: Readonly<Record<BaselineSignal, () => string>> = {

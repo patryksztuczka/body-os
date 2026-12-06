@@ -24,6 +24,15 @@ describe("formatSignalValue", () => {
     expect(formatSignalValue("respiration_rate", 14.25, "brpm")).toBe("14,3 odd./min");
     expect(formatSignalValue("skin_temperature_deviation", -0.3, "°C")).toBe("−0,3 °C");
   });
+
+  it("writes the training and body composition units", () => {
+    expect(formatSignalValue("recovery_drop_streak", 3, "days")).toBe("3 d");
+    expect(formatSignalValue("e1rm", 102.46, "kg")).toBe("102,5 kg");
+    expect(formatSignalValue("weight_weekly_change", -0.456, "kg/week")).toBe("−0,46 kg/tydz.");
+    expect(formatSignalValue("waist_circumference", 84, "cm")).toBe("84,0 cm");
+    expect(formatSignalValue("rir", 2, "rir")).toBe("RIR 2,0");
+    expect(formatSignalValue("neat_drop_percent", 12.34, "%")).toBe("12,3%");
+  });
 });
 
 describe("formatSignalChange", () => {
