@@ -177,6 +177,15 @@ const lint = {
       },
     },
     {
+      files: [
+        "apps/mobile/**",
+        "packages/client-runtime/**",
+        "packages/domain/**",
+        "packages/ui/**",
+      ],
+      rules: { "@body-os/frontend/hermes-array-methods": "error" },
+    },
+    {
       files: ["apps/**", "packages/**"],
       rules: {
         "no-restricted-imports": [
