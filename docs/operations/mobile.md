@@ -120,4 +120,4 @@ npx eas-cli build --profile preview --platform ios
 
 ## Icons
 
-The icon is the beaver from `apps/desktop/resources/icon.png` on a white background. iOS refuses transparent icons, so `assets/icon.png` is that image flattened onto white. `assets/adaptive-icon.png` is the beaver alone, shrunk to fit Android's safe zone, on the white background colour from `app.config.ts`. `assets/splash-icon.png` is the beaver for the white launch screen.
+The icon is the template's beaver on a white background, kept until the project has its own mark; a new icon replaces the three files below. iOS refuses transparent icons, so `assets/icon.png` is flattened onto white. `assets/adaptive-icon.png` is the beaver alone, shrunk to fit Android's safe zone, on the white background colour from `app.config.ts`. `assets/splash-icon.png` is the beaver for the white launch screen.
