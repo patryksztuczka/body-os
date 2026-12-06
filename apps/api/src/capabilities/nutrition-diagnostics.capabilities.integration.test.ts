@@ -9,7 +9,7 @@ import {
 } from "@body-os/domain/diagnostics/food-day-guidance";
 import { PeriodDiagnosis } from "@body-os/domain/diagnostics/period-diagnosis";
 import { Barcode } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";

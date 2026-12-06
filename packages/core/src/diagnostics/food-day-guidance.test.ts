@@ -6,9 +6,9 @@ import {
 } from "@body-os/domain/diagnostics/food-day-guidance";
 import { UserId } from "@body-os/domain/identity/user";
 import { ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
 import { foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import { derivedTargets, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";

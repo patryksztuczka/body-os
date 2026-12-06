@@ -6,9 +6,11 @@ import {
   MealCutoff,
   OVER_GOAL_HINT,
 } from "@body-os/domain/diagnostics/food-day-guidance";
+import { foodReferenceOf } from "@body-os/domain/nutrition/food";
+import type { Food } from "@body-os/domain/nutrition/food";
 import { lastEatenAtOf } from "@body-os/domain/nutrition/food-day";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
-import { Product } from "@body-os/domain/nutrition/product";
+import { isSameFood as isSameReference } from "@body-os/domain/nutrition/food-reference";
 import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import type { DailyTelemetry } from "@body-os/domain/telemetry/telemetry";
 import { Array as Arr, DateTime, Order } from "effect";
@@ -25,21 +27,15 @@ export interface FoodDayGuidanceInput {
   readonly telemetryHistory: ReadonlyArray<DailyTelemetry>;
 }
 
-const proteinPerKcalOf = (food: Product): number =>
+const proteinPerKcalOf = (food: Food): number =>
   food.nutritionValues.calories === 0
     ? 0
     : food.nutritionValues.protein / food.nutritionValues.calories;
 
 const byProteinPerKcal = Order.flip(Order.mapInput(Order.Number, proteinPerKcalOf));
 
-const productKey = (food: Product): string =>
-  Product.match(food, {
-    CatalogProduct: ({ barcode }) => `catalog:${barcode}`,
-    PersonalProduct: ({ id }) => `personal:${id}`,
-  });
-
 const isSameFood = (left: RecentFood, right: RecentFood): boolean =>
-  productKey(left.food) === productKey(right.food);
+  isSameReference(foodReferenceOf(left.food), foodReferenceOf(right.food));
 
 export const proteinRichFoods = (
   recentFoods: ReadonlyArray<RecentFood>,
