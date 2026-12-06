@@ -8,7 +8,7 @@
 - [Context](./docs/internals/context/GLOSSARY.md): owns the daily Check-in: Tags, Energy, Soreness and a Note, the things a watch cannot see.
 - [Diagnostics](./docs/internals/diagnostics/GLOSSARY.md): owns what the data means. It computes each Signal's Baseline, runs the Diagnostic Rules of the four Pillars, finds Tag Correlations, runs Experiments, and answers with the Daily Cockpit and the Period Diagnosis.
 - [Training](./docs/internals/training/GLOSSARY.md): owns the gym. It keeps the Exercise Catalog, Templates, Strength Sessions and their Sets, and derives e1RM and Weekly Volume.
-- [Nutrition](./docs/internals/nutrition/GLOSSARY.md): owns what the User eats, shown as "Jedzenie". It keeps the Catalog (a copy of Open Food Facts), Personal Products, Servings, Favourites, Recipes, Food Entries in Meals, the Nutrition Goal and the Full Days, and dates each Food Entry by Telemetry's Day.
+- [Nutrition](./docs/internals/nutrition/GLOSSARY.md): owns what the User eats, shown as "Jedzenie". It keeps the Catalog (a copy of the products Open Food Facts lists as sold in Poland), Personal Products, Servings, Favourites, Recipes, Food Entries in Meals, the Nutrition Goal and the Full Days, and dates each Food Entry by Telemetry's Day.
 
 ## Relationships
 
@@ -26,7 +26,7 @@ Two boundaries hold whatever the code looks like:
 
 - **Telemetry is the only context that talks to a Telemetry Provider.** The Garmin adapter lives in its own package behind the Telemetry Provider port (root ADR 0007).
 - **Body never reads Apple Health.** The iPhone app reads the scale's Weigh-ins from Apple Health and sends them to Body through Body's contract, like any other client.
-- **Nothing calls Open Food Facts at request time.** Nutrition searches and scans against its own Catalog, which a Catalog Import refreshes from a dump (Nutrition ADR 0001).
+- **Nothing calls Open Food Facts at request time.** Nutrition searches and scans against its own Catalog, which a Catalog Import refreshes from a dump (Nutrition ADR 0001, Nutrition ADR 0005).
 - **The api reads no camera frames and runs no language model for food.** The iPhone reads Barcodes and labels on the device and sends Nutrition numbers (Nutrition ADR 0003).
 
 ## Where each context's documents live

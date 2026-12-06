@@ -16,7 +16,7 @@ _Avoid_: Item, ingredient (an Ingredient is a Food inside a Recipe), food (Food 
 _Polski_: Produkt
 
 **Catalog**:
-Nutrition's own copy of the whole Open Food Facts database, refreshed by a Catalog Import (Nutrition ADR 0001). The User searches it and scans Barcodes against it, never the Open Food Facts API.
+Nutrition's own copy of the products Open Food Facts lists as sold in Poland, refreshed by a Catalog Import (Nutrition ADR 0001, Nutrition ADR 0005). The User searches it and scans Barcodes against it, never the Open Food Facts API.
 _Avoid_: OFF API, external database, food database, Exercise Catalog (Training's)
 _Polski_: Baza Open Food Facts, baza
 
@@ -26,7 +26,7 @@ _Avoid_: OFF product, database product, global product
 _Polski_: Produkt z bazy
 
 **Catalog Import**:
-One run that loads an Open Food Facts dump into the Catalog, adding new products, updating changed ones and skipping those without Calories.
+One run that loads an Open Food Facts dump into the Catalog, adding new products, updating changed ones, dropping those not sold in Poland and skipping those without Calories.
 _Avoid_: Sync (Telemetry's word), refresh, seed, scrape
 
 **Attribution**:

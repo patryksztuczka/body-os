@@ -1,6 +1,6 @@
 # Keep a full copy of Open Food Facts in Postgres
 
-**Status:** accepted, 2026-12-06.
+**Status:** accepted, 2026-12-06. Its scope, the whole database, is superseded by Nutrition ADR 0005, 2026-12-06: the Catalog holds only products sold in Poland.
 
 Food Search and the Barcode Scan need Open Food Facts, and its public API answers one request and times out on the next. A User standing at a shop shelf cannot wait for it, and a scan that fails half the time teaches them to stop scanning. Its search also ranks by its own rules, without folding Polish diacritics or forgiving a typo, so "twarog" does not find "Twaróg".
 
