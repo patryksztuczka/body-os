@@ -1,11 +1,14 @@
 import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
+import { BodyService } from "@body-os/core/body";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
 import { HttpRouter } from "effect/http";
 
+import { mcpRequest, read, send, ToolResult } from "../testing/mcp-client.ts";
+import type { Json } from "../testing/mcp-client.ts";
 import { McpLayer } from "./mcp.layer.ts";
 
 const ORIGIN = "http://localhost:23500";
@@ -34,6 +37,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
   Effect.gen(function* () {
     const { handler, dispose } = HttpRouter.toWebHandler(
       McpLayer.pipe(
+        Layer.provide(Layer.mock(BodyService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -45,50 +49,10 @@ const serve = (auth: Layer.Layer<Auth>) =>
     return handler;
   });
 
-const PROTOCOL_VERSION = "2026-07-28";
-
-const mcpRequest = (
-  method: "tools/list" | "tools/call",
-  params: { readonly name?: string; readonly arguments?: { readonly [key: string]: Json } },
-  authorization?: string,
-) =>
-  new Request(RESOURCE, {
-    method: "POST",
-    headers: {
-      accept: "application/json, text/event-stream",
-      "content-type": "application/json",
-      "mcp-protocol-version": PROTOCOL_VERSION,
-      "mcp-method": method,
-      ...(params.name === undefined ? undefined : { "mcp-name": params.name }),
-      ...(authorization === undefined ? undefined : { authorization }),
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method,
-      params: {
-        ...params,
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
-          "io.modelcontextprotocol/clientCapabilities": {},
-          "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
-        },
-      },
-    }),
-  });
-
-type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | ReadonlyArray<Json>
-  | { readonly [key: string]: Json };
-
-const listTools = (authorization?: string) => mcpRequest("tools/list", {}, authorization);
+const listTools = (authorization?: string) => mcpRequest(RESOURCE, "tools/list", {}, authorization);
 
 const callTool = (name: string, args: { readonly [key: string]: Json }) =>
-  mcpRequest("tools/call", { name, arguments: args }, "Bearer alice-token");
+  mcpRequest(RESOURCE, "tools/call", { name, arguments: args }, "Bearer alice-token");
 
 const JsonRpcError = Schema.Struct({
   error: Schema.Struct({ code: Schema.Finite, message: Schema.String }),
@@ -98,15 +62,6 @@ const JsonRpcError = Schema.Struct({
 const ToolList = Schema.Struct({
   result: Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) }),
 });
-
-const ToolResult = <S extends Schema.Top>(structuredContent: S) =>
-  Schema.Struct({
-    result: Schema.Struct({
-      isError: Schema.optional(Schema.Boolean),
-      structuredContent,
-      content: Schema.Array(Schema.Struct({ type: Schema.Literal("text"), text: Schema.String })),
-    }),
-  });
 
 const ToolError = Schema.Struct({
   result: Schema.Struct({
@@ -119,24 +74,6 @@ const ProgramResult = Schema.Struct({
   result: Schema.Array(Schema.String),
   toolCalls: Schema.Array(Schema.String),
 });
-
-const lastMessage = (body: string, contentType: string | null) =>
-  contentType?.startsWith("text/event-stream") === true
-    ? (body
-        .split("\n")
-        .filter((line) => line.startsWith("data: "))
-        .at(-1)
-        ?.slice("data: ".length) ?? "")
-    : body;
-
-const read = <S extends Schema.Top>(schema: S, response: Response) =>
-  Effect.promise(() => response.text()).pipe(
-    Effect.map((body) => lastMessage(body, response.headers.get("content-type"))),
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
-  );
-
-const send = (handler: (request: Request) => Promise<Response>, request: Request) =>
-  Effect.promise(() => handler(request));
 
 describe("McpLayer with access tokens", () => {
   it.effect("refuses a request without an access token with an RFC 9728 challenge", () =>
@@ -176,7 +113,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity tools and code mode", () =>
+  it.effect("lists the Identity and Body tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -187,7 +124,15 @@ describe("McpLayer with access tokens", () => {
 
       assert.deepStrictEqual(
         result.tools.map((tool) => tool.name),
-        ["getCurrentUser", "search", "execute"],
+        [
+          "getCurrentUser",
+          "setBodyProfile",
+          "logBodyMeasurement",
+          "logLabResults",
+          "getBodyAndLabs",
+          "search",
+          "execute",
+        ],
       );
     }),
   );

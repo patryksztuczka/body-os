@@ -1,5 +1,6 @@
 import { HttpApi, OpenApi } from "effect/http-api";
 
+import { BodyHttpApi } from "./body/body.contracts.ts";
 import { IdentityHttpApi } from "./identity/identity.contracts.ts";
 import { SignInMethodsHttpApi } from "./identity/sign-in-methods.http-api.ts";
 import { HealthHttpApi } from "./system/health.http-api.ts";
@@ -8,4 +9,5 @@ export class Api extends HttpApi.make("body-os")
   .add(HealthHttpApi)
   .add(SignInMethodsHttpApi)
   .add(IdentityHttpApi)
+  .add(BodyHttpApi)
   .annotateMerge(OpenApi.annotations({ title: "body-os API" })) {}
