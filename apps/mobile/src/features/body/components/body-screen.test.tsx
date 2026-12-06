@@ -1,6 +1,7 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyClient, BodyUnavailableError } from "@body-os/client-runtime/body";
 import type { BodyClientApi, BodyMeasurementsInput } from "@body-os/client-runtime/body";
+import { CheckIns } from "@body-os/client-runtime/context";
 import {
   Consents,
   McpClientDirectory,
@@ -163,6 +164,7 @@ const renderBody = (
           clientLayer,
           Layer.mergeAll(
             Layer.succeed(BodyClient, client),
+            Layer.mock(CheckIns, {}),
             Layer.mock(SignInMethodsClient, {}),
             Layer.mock(McpClientDirectory, {}),
             Layer.mock(Consents, {}),

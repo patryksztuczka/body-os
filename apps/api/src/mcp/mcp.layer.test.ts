@@ -2,6 +2,8 @@ import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
+import { TelemetryService } from "@body-os/core/telemetry";
+import { TrainingService } from "@body-os/core/training";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
@@ -54,6 +56,8 @@ const serve = (auth: Layer.Layer<Auth>) =>
       McpLayer.pipe(
         Layer.provide(Layer.mock(BodyService)({})),
         Layer.provide(CheckInsServiceFake),
+        Layer.provide(Layer.mock(TelemetryService)({})),
+        Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -103,7 +107,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity, Body and Context tools and code mode", () =>
+  it.effect("lists the Identity, Body, Context, Telemetry and Training tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -124,6 +128,18 @@ describe("McpLayer with access tokens", () => {
           "body_os.get_check_in",
           "body_os.list_check_ins",
           "body_os.list_tags",
+          "body_os.sync_telemetry_now",
+          "body_os.get_biomarker_series",
+          "listExercises",
+          "createExercise",
+          "listTemplates",
+          "createTemplate",
+          "updateTemplate",
+          "removeTemplate",
+          "getPreviousPerformance",
+          "getTemplatePreviousPerformance",
+          "logStrengthSession",
+          "getTrainingLoad",
           "search",
           "execute",
         ],

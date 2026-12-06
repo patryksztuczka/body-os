@@ -9,3 +9,5 @@ export {
   TelemetryDatabaseLayer,
   TelemetryRepository,
 } from "./telemetry.repository.ts";
+
+export { TrainingRepository } from "./training.repository.ts";

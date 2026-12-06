@@ -10,7 +10,7 @@ import type {
   TelemetryProviderError,
 } from "@body-os/core/telemetry";
 import type { UserId } from "@body-os/domain/identity/user";
-import type { Day, DayRange } from "@body-os/domain/telemetry/telemetry";
+import type { Day, DayRange, ExternalActivityId } from "@body-os/domain/telemetry/telemetry";
 import {
   TelemetryProviderAuthError,
   TelemetryProviderConnectionNotFoundError,
@@ -205,11 +205,12 @@ const layer = (options: GarminProviderOptions) =>
         url: URL,
         accessToken: string,
         operation: string,
+        accept: string,
       ): Effect.Effect<HttpClientResponse.HttpClientResponse, TelemetryProviderError> => {
         const request = HttpClientRequest.get(url).pipe(
           HttpClientRequest.setHeaders({
             Authorization: `Bearer ${accessToken}`,
-            Accept: "application/json",
+            Accept: accept,
             "DI-Backend": GARMIN_DI_BACKEND_HEADER,
             "User-Agent": GARMIN_USER_AGENT,
           }),
@@ -228,12 +229,15 @@ const layer = (options: GarminProviderOptions) =>
         );
       };
 
-      const fetchOptionalJson = <A, E>(
+      const fetchOptional = <A>(
         userId: UserId,
         credentialsRef: { current: GarminCredentials },
         url: URL,
-        schema: Schema.Codec<A, E>,
         operation: string,
+        accept: string,
+        read: (
+          response: HttpClientResponse.HttpClientResponse,
+        ) => Effect.Effect<A | null, TelemetryProviderError>,
       ): Effect.Effect<A | null, TelemetryProviderError> => {
         const attempt = (
           allowAuthRetry: boolean,
@@ -243,6 +247,7 @@ const layer = (options: GarminProviderOptions) =>
               url,
               credentialsRef.current.oauth2.accessToken,
               operation,
+              accept,
             );
 
             if (response.status === 204 || response.status === 404) {
@@ -280,6 +285,27 @@ const layer = (options: GarminProviderOptions) =>
               });
             }
 
+            return yield* read(response);
+          });
+
+        return attempt(true).pipe(
+          Effect.retry({
+            times: 2,
+            schedule: Schedule.exponential("250 millis"),
+            while: isTransientError,
+          }),
+        );
+      };
+
+      const fetchOptionalJson = <A, E>(
+        userId: UserId,
+        credentialsRef: { current: GarminCredentials },
+        url: URL,
+        schema: Schema.Codec<A, E>,
+        operation: string,
+      ): Effect.Effect<A | null, TelemetryProviderError> =>
+        fetchOptional(userId, credentialsRef, url, operation, "application/json", (response) =>
+          Effect.gen(function* () {
             const bodyText = yield* response.text.pipe(
               Effect.mapError(
                 (error) =>
@@ -303,16 +329,8 @@ const layer = (options: GarminProviderOptions) =>
                   }),
               ),
             );
-          });
-
-        return attempt(true).pipe(
-          Effect.retry({
-            times: 2,
-            schedule: Schedule.exponential("250 millis"),
-            while: isTransientError,
           }),
         );
-      };
 
       const readActivitiesForRange = (
         userId: UserId,
@@ -428,23 +446,99 @@ const layer = (options: GarminProviderOptions) =>
         return { days, activities };
       });
 
+      const readActivityFile = Effect.fn("GarminTelemetryProvider.readActivityFile")(function* (
+        userId: UserId,
+        externalActivityId: ExternalActivityId,
+      ) {
+        const credentials = yield* loadActiveCredentials(userId);
+
+        const url = new URL(
+          `/download-service/files/activity/${encodeURIComponent(externalActivityId)}`,
+          connectApiBaseUrl,
+        );
+
+        const file = yield* fetchOptional(
+          userId,
+          { current: credentials },
+          url,
+          "readActivityFile",
+          "application/zip, application/octet-stream",
+          (response) =>
+            response.arrayBuffer.pipe(
+              Effect.map((buffer) => new Uint8Array(buffer)),
+              Effect.mapError(
+                (error) =>
+                  new TelemetryProviderUnavailableError({
+                    provider: "garmin",
+                    operation: "readActivityFile",
+                    reason: error.message,
+                  }),
+              ),
+            ),
+        );
+
+        return Option.fromNullishOr(file);
+      });
+
       return TelemetryProvider.of({
         kind: "garmin",
         readRange,
+        readActivityFile,
       });
     }),
   );
 
-const layerConfig = Layer.unwrap(
-  Effect.gen(function* () {
-    const encryptionKey = yield* Config.Redacted("TELEMETRY_TOKEN_ENCRYPTION_KEY");
-    const consumerKey = yield* Config.String("GARMIN_OAUTH_CONSUMER_KEY");
-    const consumerSecret = yield* Config.Redacted("GARMIN_OAUTH_CONSUMER_SECRET");
+const notConfigured = (operation: string) =>
+  new TelemetryProviderUnavailableError({
+    provider: "garmin",
+    operation,
+    reason:
+      "Garmin Connect is not configured: set TELEMETRY_TOKEN_ENCRYPTION_KEY, GARMIN_OAUTH_CONSUMER_KEY and GARMIN_OAUTH_CONSUMER_SECRET",
+  });
 
-    return layer({ encryptionKey, consumerKey, consumerSecret }).pipe(
-      Layer.provide(FetchHttpClient.layer),
-    );
+const layerNotConfigured = Layer.succeed(
+  TelemetryProvider,
+  TelemetryProvider.of({
+    kind: "garmin",
+    readRange: () => Effect.fail(notConfigured("readRange")),
+    readActivityFile: () => Effect.fail(notConfigured("readActivityFile")),
   }),
 );
 
-export const GarminTelemetryProvider = { layer, layerConfig };
+const nonEmptyString = (value: Option.Option<string>) =>
+  Option.filter(value, (present) => present.length > 0);
+
+const nonEmptySecret = (value: Option.Option<Redacted.Redacted<string>>) =>
+  Option.filter(value, (present) => Redacted.value(present).length > 0);
+
+const layerConfig = Layer.unwrap(
+  Effect.gen(function* () {
+    const encryptionKey = nonEmptySecret(
+      yield* Config.option(Config.Redacted("TELEMETRY_TOKEN_ENCRYPTION_KEY")),
+    );
+
+    const consumerKey = nonEmptyString(
+      yield* Config.option(Config.String("GARMIN_OAUTH_CONSUMER_KEY")),
+    );
+
+    const consumerSecret = nonEmptySecret(
+      yield* Config.option(Config.Redacted("GARMIN_OAUTH_CONSUMER_SECRET")),
+    );
+
+    if (
+      Option.isNone(encryptionKey) ||
+      Option.isNone(consumerKey) ||
+      Option.isNone(consumerSecret)
+    ) {
+      return layerNotConfigured;
+    }
+
+    return layer({
+      encryptionKey: encryptionKey.value,
+      consumerKey: consumerKey.value,
+      consumerSecret: consumerSecret.value,
+    }).pipe(Layer.provide(FetchHttpClient.layer));
+  }),
+);
+
+export const GarminTelemetryProvider = { layer, layerConfig, layerNotConfigured };

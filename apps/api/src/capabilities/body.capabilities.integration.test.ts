@@ -12,6 +12,7 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { AppLayer } from "../app.layer.ts";
+import { TelemetryProviderUnused } from "../testing/app.ts";
 import { mcpRequest, read, send, ToolResult } from "../testing/mcp-client.ts";
 import type { Json } from "../testing/mcp-client.ts";
 
@@ -63,6 +64,7 @@ const serveFor = (user: User) =>
 
     const { handler, dispose } = HttpRouter.toWebHandler(
       AppLayer.pipe(
+        Layer.provide(TelemetryProviderUnused),
         Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
         Layer.provide(auth),

@@ -8,7 +8,7 @@ import type {
   TelemetryProviderKind,
 } from "@body-os/domain/telemetry/telemetry";
 import { Context } from "effect";
-import type { DateTime, Effect } from "effect";
+import type { DateTime, Effect, Option } from "effect";
 
 import type { TelemetryProviderError } from "./telemetry.errors.ts";
 
@@ -47,6 +47,10 @@ export interface TelemetryProviderApi {
     userId: UserId,
     range: DayRange,
   ) => Effect.Effect<TelemetrySyncBatch, TelemetryProviderError>;
+  readonly readActivityFile: (
+    userId: UserId,
+    externalActivityId: ExternalActivityId,
+  ) => Effect.Effect<Option.Option<Uint8Array>, TelemetryProviderError>;
 }
 
 export class TelemetryProvider extends Context.Service<TelemetryProvider, TelemetryProviderApi>()(

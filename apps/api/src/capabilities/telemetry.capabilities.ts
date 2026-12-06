@@ -1,0 +1,32 @@
+import { implement } from "@body-os/capability";
+import { TelemetryService } from "@body-os/core/telemetry";
+import { CurrentUser } from "@body-os/domain/identity/current-user";
+import {
+  GetBiomarkerSeries,
+  SyncTelemetryNow,
+} from "@body-os/domain/telemetry/telemetry.contracts";
+import { Effect } from "effect";
+
+export const TelemetryCapabilities = [
+  implement(SyncTelemetryNow, (request) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const telemetry = yield* TelemetryService;
+
+      return yield* telemetry.syncNow(user.id, request);
+    }).pipe(
+      Effect.catchTags({
+        TelemetryStorageError: (error) => Effect.die(error),
+        TelemetryCredentialError: (error) => Effect.die(error),
+      }),
+    ),
+  ),
+  implement(GetBiomarkerSeries, (range) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const telemetry = yield* TelemetryService;
+
+      return yield* telemetry.getMetricSeries(user.id, range);
+    }).pipe(Effect.catchTag("TelemetryStorageError", (error) => Effect.die(error))),
+  ),
+] as const;

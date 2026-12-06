@@ -1,7 +1,7 @@
 import { CloudflareHyperdrive } from "@alchemy.run/better-auth/CloudflareHyperdrive";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/sql/Postgres";
-import { ApiHandler, AuthLayer } from "@body-os/api/app";
+import { ApiHandler, AuthLayer, ScheduledTelemetrySync } from "@body-os/api/app";
 import { layerWorkerLoader } from "@body-os/capability/code-mode";
 import type { WorkerLoaderBinding } from "@body-os/capability/code-mode";
 import { CloudflareEmailBinding } from "@body-os/mail";
@@ -13,6 +13,8 @@ import { Config, Effect, Layer, Redacted } from "effect";
 const CODE_SANDBOX = "CODE_SANDBOX";
 
 const MAIL = "MAIL";
+
+const TELEMETRY_SYNC_CRON = "0 */2 * * *";
 
 const LOCAL_DATABASE_URL = "postgres://postgres:postgres@localhost:5432/app";
 
@@ -95,7 +97,11 @@ export default class Api extends Cloudflare.Worker<Api>()(
       Record<typeof CODE_SANDBOX, WorkerLoaderBinding>
     >;
 
-    return yield* ApiHandler(SQL.PostgresLayer({ url: hyperdrive.connectionString })).pipe(
+    const sql = SQL.PostgresLayer({ url: hyperdrive.connectionString });
+
+    yield* Cloudflare.Workers.cron(TELEMETRY_SYNC_CRON, () => ScheduledTelemetrySync(sql));
+
+    return yield* ApiHandler(sql).pipe(
       Effect.provide(Layer.mergeAll(layerWorkerLoader(loader), Http.Platform)),
     );
   }).pipe(

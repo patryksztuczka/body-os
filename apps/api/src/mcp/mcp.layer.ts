@@ -5,12 +5,16 @@ import { BodyToolkit } from "@body-os/domain/body/body.contracts";
 import { ContextToolkit } from "@body-os/domain/context/context.contracts";
 import { CurrentUser } from "@body-os/domain/identity/current-user";
 import { IdentityToolkit } from "@body-os/domain/identity/identity.contracts";
+import { TelemetryToolkit } from "@body-os/domain/telemetry/telemetry.contracts";
+import { TrainingToolkit } from "@body-os/domain/training/training.contracts";
 import { Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 
 import { BodyCapabilities } from "../capabilities/body.capabilities.ts";
 import { ContextCapabilities } from "../capabilities/context.capabilities.ts";
 import { IdentityCapabilities } from "../capabilities/identity.capabilities.ts";
+import { TelemetryCapabilities } from "../capabilities/telemetry.capabilities.ts";
+import { TrainingCapabilities } from "../capabilities/training.capabilities.ts";
 
 const McpTransportLayer = McpServer.layerHttpRequestScoped({
   name: "body-os",
@@ -19,7 +23,13 @@ const McpTransportLayer = McpServer.layerHttpRequestScoped({
   protocols: [McpProtocol.v2026_07_28],
 }).pipe(Layer.orDie, Layer.provide(McpAuthenticationLayer));
 
-const CodeMode = toCodeMode([...IdentityCapabilities, ...BodyCapabilities, ...ContextCapabilities]);
+const CodeMode = toCodeMode([
+  ...IdentityCapabilities,
+  ...BodyCapabilities,
+  ...ContextCapabilities,
+  ...TelemetryCapabilities,
+  ...TrainingCapabilities,
+]);
 
 export const McpLayer = Layer.mergeAll(
   McpServer.toolkit(IdentityToolkit).pipe(
@@ -30,6 +40,12 @@ export const McpLayer = Layer.mergeAll(
   ),
   McpServer.toolkit(ContextToolkit).pipe(
     Layer.provide(toToolkitHandlers(ContextToolkit, ContextCapabilities, [CurrentUser])),
+  ),
+  McpServer.toolkit(TelemetryToolkit).pipe(
+    Layer.provide(toToolkitHandlers(TelemetryToolkit, TelemetryCapabilities, [CurrentUser])),
+  ),
+  McpServer.toolkit(TrainingToolkit).pipe(
+    Layer.provide(toToolkitHandlers(TrainingToolkit, TrainingCapabilities, [CurrentUser])),
   ),
   McpServer.toolkit(CodeMode.toolkit).pipe(
     Layer.provide(toCodeModeHandlers(CodeMode, [CurrentUser])),
