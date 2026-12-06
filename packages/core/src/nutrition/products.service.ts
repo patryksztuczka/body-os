@@ -1,12 +1,16 @@
 import type { UserId } from "@body-os/domain/identity/user";
 import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
 import { checkConsistency } from "@body-os/domain/nutrition/consistency-check";
-import { FoodReference } from "@body-os/domain/nutrition/food";
+import { foodReferenceOf, isFoodOf } from "@body-os/domain/nutrition/food";
+import type { Food } from "@body-os/domain/nutrition/food";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
+import type { RecipeId } from "@body-os/domain/nutrition/food-reference";
 import {
   CatalogSection,
   EatenBeforeSection,
   FoodSearch,
   PersonalProductsSection,
+  RecipesSection,
   SEARCH_LIMIT_DEFAULT,
 } from "@body-os/domain/nutrition/food-search";
 import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
@@ -14,6 +18,7 @@ import {
   BarcodeTakenError,
   PersonalProductNotFoundError,
   ProductNotFoundError,
+  RecipeNotFoundError,
 } from "@body-os/domain/nutrition/nutrition.errors";
 import type { NutritionValuesInconsistentError } from "@body-os/domain/nutrition/nutrition.errors";
 import type {
@@ -41,12 +46,16 @@ import type { EatenFood, EatenFoodMatches } from "./food-entry.store.ts";
 import type { NutritionStorageError } from "./nutrition.errors.ts";
 import { PersonalProductStore } from "./personal-product.store.ts";
 import type { PersonalProductMatches, PersonalProductRecord } from "./personal-product.store.ts";
+import { RecipeStore } from "./recipe.store.ts";
+import type { RecipeMatches } from "./recipe.store.ts";
 import { searchWords } from "./search-words.ts";
 import { ServingStore } from "./serving.store.ts";
 
 export type ProductsStorageError = CatalogStorageError | NutritionStorageError;
 
 export type ProductLookupError = ProductNotFoundError | PersonalProductNotFoundError;
+
+export type FoodLookupError = ProductLookupError | RecipeNotFoundError;
 
 export interface ProductsServiceApi {
   readonly search: (
@@ -62,10 +71,14 @@ export interface ProductsServiceApi {
     userId: UserId,
     product: ProductReference,
   ) => Effect.Effect<Product, ProductLookupError | ProductsStorageError>;
+  readonly findFood: (
+    userId: UserId,
+    food: FoodReference,
+  ) => Effect.Effect<Food, FoodLookupError | ProductsStorageError>;
   readonly findAll: (
     userId: UserId,
-    products: ReadonlyArray<ProductReference>,
-  ) => Effect.Effect<ReadonlyArray<Product>, ProductsStorageError>;
+    foods: ReadonlyArray<FoodReference>,
+  ) => Effect.Effect<ReadonlyArray<Food>, ProductsStorageError>;
   readonly createPersonalProduct: (
     userId: UserId,
     input: NewPersonalProduct,
@@ -105,25 +118,27 @@ const NO_PERSONAL_MATCHES: PersonalProductMatches = { count: 0, products: [] };
 
 const NO_EATEN_MATCHES: EatenFoodMatches = { count: 0, foods: [] };
 
-const isProductOf = (product: Product, food: FoodReference) =>
-  FoodReference.match(food, {
-    CatalogProduct: ({ barcode }) =>
-      Product.guards.CatalogProduct(product) && product.barcode === barcode,
-    PersonalProduct: ({ id }) => Product.guards.PersonalProduct(product) && product.id === id,
-  });
+const NO_RECIPE_MATCHES: RecipeMatches = { count: 0, recipes: [] };
+
+const notEaten = <A extends Food>(foods: ReadonlyArray<A>, eaten: ReadonlyArray<RecentFood>) =>
+  foods.filter((food) => !eaten.some((recent) => isFoodOf(recent.food, foodReferenceOf(food))));
+
+const countLeft = (count: number, found: number, left: number) =>
+  Math.max(0, count - (found - left));
 
 const leaveOut = <A extends Product>(
   matches: { readonly count: number; readonly products: ReadonlyArray<A> },
   eaten: ReadonlyArray<RecentFood>,
 ) => {
-  const products = matches.products.filter(
-    (product) => !eaten.some(({ food }) => isProductOf(product, referenceOf(food))),
-  );
+  const products = notEaten(matches.products, eaten);
 
-  return {
-    count: Math.max(0, matches.count - (matches.products.length - products.length)),
-    products,
-  };
+  return { count: countLeft(matches.count, matches.products.length, products.length), products };
+};
+
+const leaveOutRecipes = (matches: RecipeMatches, eaten: ReadonlyArray<RecentFood>) => {
+  const recipes = notEaten(matches.recipes, eaten);
+
+  return { count: countLeft(matches.count, matches.recipes.length, recipes.length), recipes };
 };
 
 export class ProductsService extends Context.Service<ProductsService, ProductsServiceApi>()(
@@ -134,6 +149,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
       const personal = yield* PersonalProductStore;
       const servings = yield* ServingStore;
       const entries = yield* FoodEntryStore;
+      const recipes = yield* RecipeStore;
 
       const withUserServings = (userId: UserId, records: ReadonlyArray<CatalogProductRecord>) =>
         servings
@@ -161,6 +177,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         limit: number,
       ) =>
         Effect.all({
+          recipes: recipes.search(userId, words, matching, limit),
           personal: personal.search(userId, words, matching, limit),
           eaten: entries.searchEaten(userId, words, matching, limit),
           catalog: catalog.search(userId, words, matching, limit),
@@ -170,6 +187,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         Option.match(searchWords(query), {
           onNone: () =>
             Effect.succeed({
+              recipes: NO_RECIPE_MATCHES,
               personal: NO_PERSONAL_MATCHES,
               eaten: NO_EATEN_MATCHES,
               catalog: NO_CATALOG_MATCHES,
@@ -178,7 +196,11 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
             matchesOf(userId, words, "prefix", limit).pipe(
               Effect.filterOrElse(
                 (matches) =>
-                  matches.personal.count + matches.eaten.count + matches.catalog.count > 0,
+                  matches.recipes.count +
+                    matches.personal.count +
+                    matches.eaten.count +
+                    matches.catalog.count >
+                  0,
                 () => matchesOf(userId, words, "similar", limit),
               ),
             ),
@@ -196,9 +218,10 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         return new FoodSearch({
           query,
           sections: [
+            new RecipesSection(leaveOutRecipes(matches.recipes, eaten)),
             new PersonalProductsSection(leaveOut(matches.personal, eaten)),
             new EatenBeforeSection({
-              count: Math.max(0, matches.eaten.count - (matches.eaten.foods.length - eaten.length)),
+              count: countLeft(matches.eaten.count, matches.eaten.foods.length, eaten.length),
               foods: eaten,
             }),
             new CatalogSection(
@@ -252,6 +275,19 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         return personalProduct.value;
       });
 
+      const findRecipe = Effect.fn("ProductsService.findRecipe")(function* (
+        userId: UserId,
+        id: RecipeId,
+      ) {
+        const recipe = Arr.head(yield* recipes.findByIds(userId, [id]));
+
+        if (Option.isNone(recipe)) {
+          return yield* new RecipeNotFoundError({ id });
+        }
+
+        return recipe.value;
+      });
+
       const findByBarcode = Effect.fn("ProductsService.findByBarcode")(function* (
         userId: UserId,
         barcode: Barcode,
@@ -271,30 +307,49 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         });
       });
 
+      const findFood = Effect.fn("ProductsService.findFood")(function* (
+        userId: UserId,
+        food: FoodReference,
+      ): Effect.fn.Return<Food, FoodLookupError | ProductsStorageError> {
+        return yield* FoodReference.match<
+          Effect.Effect<Food, FoodLookupError | ProductsStorageError>
+        >(food, {
+          CatalogProduct: ({ barcode }) => findProduct(userId, [barcode]),
+          PersonalProduct: ({ id }) => findPersonalProduct(userId, id),
+          Recipe: ({ id }) => findRecipe(userId, id),
+        });
+      });
+
       const findAll = Effect.fn("ProductsService.findAll")(function* (
         userId: UserId,
-        products: ReadonlyArray<ProductReference>,
+        foods: ReadonlyArray<FoodReference>,
       ) {
         const personalProducts = yield* personal.findByIds(
           userId,
-          products.flatMap((product) =>
-            ProductReference.guards.PersonalProduct(product) ? [product.id] : [],
-          ),
+          foods.flatMap((food) => (FoodReference.guards.PersonalProduct(food) ? [food.id] : [])),
         );
 
         const catalogRecords = yield* catalog.findByBarcodes(
-          products.flatMap((product) =>
-            ProductReference.guards.CatalogProduct(product) ? [product.barcode] : [],
+          foods.flatMap((food) =>
+            FoodReference.guards.CatalogProduct(food) ? [food.barcode] : [],
           ),
         );
 
+        const recipeIds = foods.flatMap((food) =>
+          FoodReference.guards.Recipe(food) ? [food.id] : [],
+        );
+
+        const foundRecipes =
+          recipeIds.length === 0 ? [] : yield* recipes.findByIds(userId, recipeIds);
+
         const catalogProducts = yield* withUserServings(userId, catalogRecords);
 
-        return products.flatMap((product) =>
-          ProductReference.match<ReadonlyArray<Product>>(product, {
+        return foods.flatMap((food) =>
+          FoodReference.match<ReadonlyArray<Food>>(food, {
             CatalogProduct: ({ barcode }) =>
               catalogProducts.filter((found) => found.barcode === barcode),
             PersonalProduct: ({ id }) => personalProducts.filter((found) => found.id === id),
+            Recipe: ({ id }) => foundRecipes.filter((found) => found.id === id),
           }),
         );
       });
@@ -307,17 +362,15 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
           return [];
         }
 
-        const products = yield* findAll(
+        const foods = yield* findAll(
           userId,
           eaten.map(({ food }) => food),
         );
 
         return eaten.flatMap(({ food, amount, serving, eatenAt }) =>
-          products
-            .filter((product) => isProductOf(product, food))
-            .map(
-              (product) => new RecentFood({ food: product, amount, serving, lastEatenAt: eatenAt }),
-            ),
+          foods
+            .filter((found) => isFoodOf(found, food))
+            .map((found) => new RecentFood({ food: found, amount, serving, lastEatenAt: eatenAt })),
         );
       });
 
@@ -427,6 +480,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
         search,
         findByBarcode,
         find,
+        findFood,
         findAll,
         createPersonalProduct,
         updatePersonalProduct,

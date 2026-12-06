@@ -1,10 +1,12 @@
 import { UserId } from "@body-os/domain/identity/user";
 import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import { LoggedServing } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { FoodSearchSection, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
 import { ProductReference } from "@body-os/domain/nutrition/product";
+import { Ingredient, recipeOf } from "@body-os/domain/nutrition/recipe";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option } from "effect";
@@ -17,6 +19,8 @@ import type { FoodEntryStoreApi } from "./food-entry.store.ts";
 import { PersonalProductStore } from "./personal-product.store.ts";
 import type { PersonalProductStoreApi } from "./personal-product.store.ts";
 import { ProductsService } from "./products.service.ts";
+import { RecipeStore } from "./recipe.store.ts";
+import type { RecipeStoreApi } from "./recipe.store.ts";
 import { ServingStore } from "./serving.store.ts";
 import type { ServingStoreApi } from "./serving.store.ts";
 
@@ -57,6 +61,24 @@ const correctedSkyr = new PersonalProduct({
   servings: [],
 });
 
+const skyrBowl = recipeOf({
+  id: RecipeId.make("6f1c0c1e-2d3b-4f5a-9b6c-7d8e9f0a1b2c"),
+  name: ProductName.make("Skyr z owocami"),
+  ingredients: [
+    new Ingredient({
+      food: FoodReference.cases.CatalogProduct.make({ barcode: skyr.barcode }),
+      name: skyr.name,
+      brand: skyr.brand,
+      amount: 300,
+      serving: null,
+      nutritionBasis: "g",
+      nutritionValues: skyrValues,
+    }),
+  ],
+  cookedWeight: 300,
+  servingCount: 2,
+});
+
 const spoon = new Serving({ name: ServingName.make("Łyżka"), amount: 15 });
 
 const searches: Array<{ readonly words: ReadonlyArray<string>; readonly matching: WordMatching }> =
@@ -75,17 +97,24 @@ const noEatenFoods: Partial<FoodEntryStoreApi> = {
   searchEaten: () => Effect.succeed({ count: 0, foods: [] }),
 };
 
+const noRecipes: Partial<RecipeStoreApi> = {
+  search: () => Effect.succeed({ count: 0, recipes: [] }),
+  findByIds: () => Effect.succeed([]),
+};
+
 const withStores = (stores: {
   readonly catalog?: Partial<CatalogStoreApi>;
   readonly personal?: Partial<PersonalProductStoreApi>;
   readonly servings?: Partial<ServingStoreApi>;
   readonly entries?: Partial<FoodEntryStoreApi>;
+  readonly recipes?: Partial<RecipeStoreApi>;
 }) =>
   ProductsService.layer.pipe(
     Layer.provide(Layer.mock(CatalogStore)(stores.catalog ?? {})),
     Layer.provide(Layer.mock(PersonalProductStore)({ ...noPersonalProducts, ...stores.personal })),
     Layer.provide(Layer.mock(ServingStore)({ ...noServings, ...stores.servings })),
     Layer.provide(Layer.mock(FoodEntryStore)({ ...noEatenFoods, ...stores.entries })),
+    Layer.provide(Layer.mock(RecipeStore)({ ...noRecipes, ...stores.recipes })),
   );
 
 const lastEatenAt = DateTime.makeZonedUnsafe("2026-12-05T19:30:00+01:00", {
@@ -110,6 +139,7 @@ describe("ProductsService.search", () => {
       assert.deepStrictEqual(
         found.sections.map((section) => [section._tag, section.count]),
         [
+          ["RecipesSection", 0],
           ["PersonalProductsSection", 1],
           ["EatenBeforeSection", 0],
           ["CatalogSection", 3],
@@ -148,7 +178,7 @@ describe("ProductsService.search", () => {
         { words: ["skry", "piatnica"], matching: "prefix" },
         { words: ["skry", "piatnica"], matching: "similar" },
       ]);
-      assert.strictEqual(found.sections[2]?.count, 1);
+      assert.strictEqual(found.sections[3]?.count, 1);
     }).pipe(
       Effect.provide(
         withStores({
@@ -203,7 +233,7 @@ describe("ProductsService.search", () => {
 
       assert.deepStrictEqual(
         found.sections.map(({ count }) => count),
-        [0, 0, 0],
+        [0, 0, 0, 0],
       );
     }).pipe(Effect.provide(withStores({}))),
   );
@@ -217,6 +247,7 @@ describe("ProductsService.search", () => {
       assert.deepStrictEqual(
         found.sections.map((section) =>
           FoodSearchSection.match(section, {
+            RecipesSection: ({ count, recipes }) => [count, recipes.map(({ name }) => name)],
             PersonalProductsSection: ({ count, products: personal }) => [
               count,
               personal.map(({ name }) => name),
@@ -233,6 +264,7 @@ describe("ProductsService.search", () => {
         ),
         [
           [0, []],
+          [0, []],
           [1, ["Skyr naturalny Kubek 150"]],
           [1, []],
         ],
@@ -247,6 +279,68 @@ describe("ProductsService.search", () => {
           personal: { findByIds: () => Effect.succeed([]) },
           entries: {
             searchEaten: () => Effect.succeed({ count: 1, foods: [eatenSkyr] }),
+          },
+        }),
+      ),
+    ),
+  );
+});
+
+describe("ProductsService.search over Recipes", () => {
+  it.effect("answers the User's Recipes in their own section, first", () =>
+    Effect.gen(function* () {
+      const products = yield* ProductsService;
+
+      const found = yield* products.search(alice, SearchQuery.make("skyr"));
+
+      assert.deepStrictEqual(
+        found.sections
+          .filter(FoodSearchSection.guards.RecipesSection)
+          .map(({ count, recipes }) => [
+            count,
+            recipes.map(({ name, servings }) => `${name} ${servings[0]?.amount}`),
+          ]),
+        [[1, ["Skyr z owocami 150"]]],
+      );
+      assert.strictEqual(found.sections[0]?._tag, "RecipesSection");
+    }).pipe(
+      Effect.provide(
+        withStores({
+          catalog: { search: () => Effect.succeed({ count: 0, products: [] }) },
+          recipes: { search: () => Effect.succeed({ count: 1, recipes: [skyrBowl] }) },
+        }),
+      ),
+    ),
+  );
+});
+
+describe("ProductsService.findFood", () => {
+  it.effect("finds a Recipe by its id and names one that is gone", () =>
+    Effect.gen(function* () {
+      const products = yield* ProductsService;
+
+      const found = yield* products.findFood(
+        alice,
+        FoodReference.cases.Recipe.make({ id: skyrBowl.id }),
+      );
+
+      const gone = yield* Effect.flip(
+        products.findFood(
+          alice,
+          FoodReference.cases.Recipe.make({
+            id: RecipeId.make("00000000-0000-4000-8000-000000000000"),
+          }),
+        ),
+      );
+
+      assert.strictEqual(found.name, "Skyr z owocami");
+      assert.strictEqual(gone._tag, "RecipeNotFoundError");
+    }).pipe(
+      Effect.provide(
+        withStores({
+          recipes: {
+            findByIds: (_userId, ids) =>
+              Effect.succeed(ids.includes(skyrBowl.id) ? [skyrBowl] : []),
           },
         }),
       ),

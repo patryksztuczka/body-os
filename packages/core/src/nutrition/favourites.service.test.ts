@@ -1,7 +1,7 @@
 import { UserId } from "@body-os/domain/identity/user";
 import { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { ProductNotFoundError } from "@body-os/domain/nutrition/nutrition.errors";
-import { ProductReference } from "@body-os/domain/nutrition/product";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
@@ -11,19 +11,20 @@ import { ProductsService } from "./products.service.ts";
 
 const alice = UserId.make("user-alice");
 
-const gone = ProductReference.cases.CatalogProduct.make({ barcode: Barcode.make("5900000000000") });
+const gone = FoodReference.cases.CatalogProduct.make({ barcode: Barcode.make("5900000000000") });
 
-const removed: Array<ProductReference> = [];
+const removed: Array<FoodReference> = [];
 
 const ProductGone = FavouritesService.layer.pipe(
   Layer.provide(
     Layer.mock(ProductsService)({
-      find: (_userId, product) =>
+      findFood: (_userId, product) =>
         Effect.fail(
           new ProductNotFoundError({
-            barcode: ProductReference.match(product, {
+            barcode: FoodReference.match(product, {
               CatalogProduct: ({ barcode }) => barcode,
               PersonalProduct: () => Barcode.make("5900000000000"),
+              Recipe: () => Barcode.make("5900000000000"),
             }),
           }),
         ),

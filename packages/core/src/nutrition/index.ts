@@ -68,10 +68,19 @@ export type {
 export { ProductsService } from "./products.service.ts";
 
 export type {
+  FoodLookupError,
   ProductLookupError,
   ProductsServiceApi,
   ProductsStorageError,
 } from "./products.service.ts";
+
+export { RecipeStore } from "./recipe.store.ts";
+
+export type { RecipeMatches, RecipeRecord, RecipeStoreApi } from "./recipe.store.ts";
+
+export { RecipesService } from "./recipes.service.ts";
+
+export type { RecipeFromMeal, RecipesServiceApi } from "./recipes.service.ts";
 
 export { searchWords } from "./search-words.ts";
 

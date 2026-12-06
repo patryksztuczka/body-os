@@ -1,21 +1,22 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import { referenceOf } from "@body-os/domain/nutrition/product";
-import type { Product, ProductReference } from "@body-os/domain/nutrition/product";
+import { foodReferenceOf } from "@body-os/domain/nutrition/food";
+import type { Food } from "@body-os/domain/nutrition/food";
+import type { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { FavouriteStore } from "./favourite.store.ts";
 import { ProductsService } from "./products.service.ts";
-import type { ProductLookupError, ProductsStorageError } from "./products.service.ts";
+import type { FoodLookupError, ProductsStorageError } from "./products.service.ts";
 
 export interface FavouritesServiceApi {
   readonly setFavourite: (
     userId: UserId,
-    food: ProductReference,
+    food: FoodReference,
     favourite: boolean,
-  ) => Effect.Effect<void, ProductLookupError | ProductsStorageError>;
+  ) => Effect.Effect<void, FoodLookupError | ProductsStorageError>;
   readonly listFavourites: (
     userId: UserId,
-  ) => Effect.Effect<ReadonlyArray<Product>, ProductsStorageError>;
+  ) => Effect.Effect<ReadonlyArray<Food>, ProductsStorageError>;
 }
 
 export class FavouritesService extends Context.Service<FavouritesService, FavouritesServiceApi>()(
@@ -27,34 +28,35 @@ export class FavouritesService extends Context.Service<FavouritesService, Favour
 
       const star = Effect.fn("FavouritesService.star")(function* (
         userId: UserId,
-        food: ProductReference,
+        food: FoodReference,
       ) {
-        const product = yield* products.find(userId, food);
+        const found = yield* products.findFood(userId, food);
 
-        yield* favourites.add(userId, referenceOf(product), yield* DateTime.now);
+        yield* favourites.add(userId, foodReferenceOf(found), yield* DateTime.now);
       });
 
       const unstar = Effect.fn("FavouritesService.unstar")(function* (
         userId: UserId,
-        food: ProductReference,
+        food: FoodReference,
       ) {
-        const product = yield* products.find(userId, food).pipe(
+        const found = yield* products.findFood(userId, food).pipe(
           Effect.map(Option.some),
           Effect.catchTags({
             ProductNotFoundError: () => Effect.succeedNone,
             PersonalProductNotFoundError: () => Effect.succeedNone,
+            RecipeNotFoundError: () => Effect.succeedNone,
           }),
         );
 
         yield* favourites.remove(
           userId,
-          Option.match(product, { onNone: () => food, onSome: referenceOf }),
+          Option.match(found, { onNone: () => food, onSome: foodReferenceOf }),
         );
       });
 
       const setFavourite = Effect.fn("FavouritesService.setFavourite")(function* (
         userId: UserId,
-        food: ProductReference,
+        food: FoodReference,
         favourite: boolean,
       ) {
         return yield* favourite ? star(userId, food) : unstar(userId, food);

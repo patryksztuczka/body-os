@@ -1,6 +1,6 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import type { FoodReference } from "@body-os/domain/nutrition/food";
 import type { FoodEntry, FoodEntryId, LoggedServing } from "@body-os/domain/nutrition/food-entry";
+import type { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Context } from "effect";
 import type { Array as Arr, DateTime, Effect } from "effect";

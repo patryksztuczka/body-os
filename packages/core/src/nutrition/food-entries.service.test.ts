@@ -1,6 +1,6 @@
 import { UserId } from "@body-os/domain/identity/user";
 import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
+import type { Food } from "@body-os/domain/nutrition/food";
 import { DayClosure } from "@body-os/domain/nutrition/food-day";
 import {
   FoodEntry,
@@ -9,9 +9,11 @@ import {
   LoggedServing,
 } from "@body-os/domain/nutrition/food-entry";
 import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { FoodDayClosedError } from "@body-os/domain/nutrition/nutrition.errors";
 import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
+import { Ingredient, recipeOf } from "@body-os/domain/nutrition/recipe";
 import { ServingName } from "@body-os/domain/nutrition/serving";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
@@ -77,6 +79,7 @@ const logged = (n: number, eatenAt: DateTime.Zoned, amount = 200) =>
 const scenario = (options: {
   readonly stored?: ReadonlyArray<FoodEntry>;
   readonly closed?: ReadonlyArray<Day>;
+  readonly food?: Food;
 }) => {
   const calls: Array<string> = [];
   const inserted: Array<FoodEntry> = [];
@@ -123,11 +126,11 @@ const scenario = (options: {
       ),
       Layer.provide(
         Layer.mock(ProductsService)({
-          find: (_userId, product) =>
+          findFood: (_userId, product) =>
             Effect.sync(() => {
               calls.push(`find ${product._tag}`);
 
-              return correctedTwarog;
+              return options.food ?? correctedTwarog;
             }),
         }),
       ),
@@ -168,6 +171,46 @@ describe("FoodEntriesService.log", () => {
           "Twaróg półtłusty",
           133,
         ],
+      );
+    }),
+  );
+
+  it.effect("snapshots a Recipe's values per 100 g of the cooked dish, with no brand", () =>
+    Effect.gen(function* () {
+      const twarogPasta = recipeOf({
+        id: RecipeId.make("6f1c0c1e-2d3b-4f5a-9b6c-7d8e9f0a1b2c"),
+        name: ProductName.make("Makaron z twarogiem"),
+        ingredients: [
+          new Ingredient({
+            food: twarog,
+            name: correctedTwarog.name,
+            brand: correctedTwarog.brand,
+            amount: 400,
+            serving: null,
+            nutritionBasis: "g",
+            nutritionValues: correctedTwarog.nutritionValues,
+          }),
+        ],
+        cookedWeight: 800,
+        servingCount: 2,
+      });
+
+      const recipe = FoodReference.cases.Recipe.make({ id: twarogPasta.id });
+      const test = scenario({ food: twarogPasta });
+      const service = yield* FoodEntriesService.pipe(Effect.provide(test.layer));
+
+      const [entry] = yield* service.log(alice, [
+        newEntry(1, {
+          food: recipe,
+          amount: 400,
+          serving: new LoggedServing({ name: ServingName.make("Porcja"), count: 1 }),
+          eatenAt: warsaw("19:00"),
+        }),
+      ]);
+
+      assert.deepStrictEqual(
+        [entry?.food, entry?.name, entry?.brand, entry?.nutritionValues.calories],
+        [recipe, "Makaron z twarogiem", null, 66.5],
       );
     }),
   );

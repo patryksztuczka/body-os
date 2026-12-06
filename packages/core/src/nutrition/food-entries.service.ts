@@ -1,4 +1,5 @@
 import type { UserId } from "@body-os/domain/identity/user";
+import { brandOf, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import { dayOfEatenAt, FoodEntry, foodEntryFields } from "@body-os/domain/nutrition/food-entry";
 import type {
   FoodEntryChanges,
@@ -13,7 +14,6 @@ import {
   FoodEntryNotFoundError,
   MealNotFoundError,
 } from "@body-os/domain/nutrition/nutrition.errors";
-import { referenceOf } from "@body-os/domain/nutrition/product";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Array as Arr, Context, DateTime, Effect, Layer, Option, Order } from "effect";
 
@@ -21,7 +21,7 @@ import { DayClosureStore } from "./day-closure.store.ts";
 import { FoodEntryStore } from "./food-entry.store.ts";
 import type { NutritionStorageError } from "./nutrition.errors.ts";
 import { ProductsService } from "./products.service.ts";
-import type { ProductLookupError, ProductsStorageError } from "./products.service.ts";
+import type { FoodLookupError, ProductsStorageError } from "./products.service.ts";
 
 export interface FoodEntriesServiceApi {
   readonly log: (
@@ -29,7 +29,7 @@ export interface FoodEntriesServiceApi {
     entries: Arr.NonEmptyReadonlyArray<NewFoodEntry>,
   ) => Effect.Effect<
     ReadonlyArray<FoodEntry>,
-    FoodDayClosedError | ProductLookupError | ProductsStorageError
+    FoodDayClosedError | FoodLookupError | ProductsStorageError
   >;
   readonly update: (
     userId: UserId,
@@ -84,20 +84,20 @@ export class FoodEntriesService extends Context.Service<
       input: NewFoodEntry,
       eatenAt: DateTime.Zoned,
     ) {
-      const product = yield* products.find(userId, input.food);
+      const food = yield* products.findFood(userId, input.food);
 
       return new FoodEntry({
         id: input.id,
         day: dayOfEatenAt(eatenAt),
         meal: input.meal ?? defaultMeal(eatenAt),
         eatenAt,
-        food: referenceOf(product),
-        name: product.name,
-        brand: product.brand,
+        food: foodReferenceOf(food),
+        name: food.name,
+        brand: brandOf(food),
         amount: input.amount,
         serving: input.serving ?? null,
-        nutritionBasis: product.nutritionBasis,
-        nutritionValues: product.nutritionValues,
+        nutritionBasis: food.nutritionBasis,
+        nutritionValues: food.nutritionValues,
       });
     });
 
