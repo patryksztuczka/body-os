@@ -1,8 +1,10 @@
 import { createStaticNavigation } from "@react-navigation/native";
 import { act, fireEvent, screen } from "@testing-library/react";
+import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { nothingLogged } from "../test/clients.ts";
+import { clientsWith, noCheckIns, noDiagnostics, nothingLogged } from "../test/clients.ts";
+import { cockpitFor } from "../test/diagnostics.ts";
 import { renderSignedIn } from "../test/render.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
@@ -29,6 +31,36 @@ describe("SignedInTabs", () => {
     expect(await screen.findByTestId("today-screen")).toBeTruthy();
     expect(hazeAround("today-screen")).toBe("haze-dawn");
     expect(selectedTabs()).toStrictEqual(["tab-today"]);
+  });
+
+  it("shifts the dawn toward mist when recovery dropped", async () => {
+    renderSignedIn(
+      <Tabs />,
+      clientsWith(noCheckIns, {
+        ...noDiagnostics,
+        getDailyCockpit: (day) => {
+          const quiet = cockpitFor(day);
+
+          return Effect.succeed(
+            cockpitFor(day, {
+              overallSeverity: "alert",
+              dayStrip: quiet.dayStrip.map((status) => ({ ...status, hasTelemetry: true })),
+            }),
+          );
+        },
+      }),
+    );
+
+    expect(await screen.findByTestId("haze-shift-mist")).toBeTruthy();
+    expect(hazeAround("today-screen")).toBe("haze-dawn");
+  });
+
+  it("keeps the plain dawn while there is nothing to worry about", async () => {
+    renderSignedIn(<Tabs />, nothingLogged);
+
+    await screen.findByTestId("today-hero-headline");
+
+    expect(screen.queryByTestId("haze-shift-mist")).toBeNull();
   });
 
   it.each([

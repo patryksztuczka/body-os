@@ -25,4 +25,25 @@ describe("ActionPromptCard", () => {
     expect(onAction).toHaveBeenCalledOnce();
     expect(screen.getByTestId("check-in-action").textContent).toBe("Zacznij");
   });
+
+  it("offers a second, quieter answer next to the main one", () => {
+    const answers: Array<string> = [];
+
+    render(
+      <ActionPromptCard
+        title="Bez ekranów po 22:00"
+        body="Udało się dziś trzymać planu?"
+        actionLabel="Tak"
+        onAction={() => answers.push("tak")}
+        secondaryAction={{ label: "Nie", onPress: () => answers.push("nie") }}
+        testID="experiment"
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("experiment-secondary"));
+    fireEvent.click(screen.getByTestId("experiment-action"));
+
+    expect(answers).toStrictEqual(["nie", "tak"]);
+    expect(screen.getByTestId("experiment-secondary").textContent).toBe("Nie");
+  });
 });
