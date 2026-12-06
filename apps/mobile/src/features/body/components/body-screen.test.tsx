@@ -4,14 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { BodyScreen } from "./body-screen.tsx";
 
 describe("BodyScreen", () => {
-  it("starts on weight and girths and switches to blood results", () => {
+  it("starts on weigh-ins and switches to lab panels", () => {
     render(<BodyScreen />);
 
-    expect(screen.getByTestId("body-measurements")).toBeTruthy();
+    expect(screen.getByTestId("body-weigh-ins")).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId("body-view-labs"));
+    fireEvent.click(screen.getByTestId("body-view-lab-panels"));
 
-    expect(screen.getByTestId("body-labs")).toBeTruthy();
-    expect(screen.queryByTestId("body-measurements")).toBeNull();
+    expect(screen.getByTestId("body-lab-panels")).toBeTruthy();
+    expect(screen.queryByTestId("body-weigh-ins")).toBeNull();
   });
 });

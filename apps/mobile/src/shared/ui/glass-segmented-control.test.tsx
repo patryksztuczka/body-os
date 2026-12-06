@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { GlassSegmentedControl } from "./glass-segmented-control.tsx";
 
 const segments = [
-  { key: "patterns", label: "Wzorce" },
+  { key: "tag-correlations", label: "Wzorce" },
   { key: "experiment", label: "Eksperyment" },
 ] as const;
 
@@ -24,12 +24,12 @@ describe("GlassSegmentedControl", () => {
   });
 
   it("reports the segment a person taps", () => {
-    const onSelect = vi.fn<(key: "patterns" | "experiment") => void>();
+    const onSelect = vi.fn<(key: "tag-correlations" | "experiment") => void>();
 
     render(
       <GlassSegmentedControl
         segments={segments}
-        selected="patterns"
+        selected="tag-correlations"
         onSelect={onSelect}
         testID="analysis-view"
       />,

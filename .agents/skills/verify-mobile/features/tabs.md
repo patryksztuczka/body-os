@@ -11,7 +11,7 @@ After sign-in the app opens on four tabs over Gestalt haze backgrounds ([design-
 | Ciało   | `id="tab-body"`     | `id="body-screen"`     | `mist` |
 | Trening | `id="tab-training"` | `id="training-screen"` | `dusk` |
 
-Dziś shows the last seven days (`id="today-day-<YYYY-MM-DD>"`), the day card (`id="today-hero"`) and a prompt to connect an AI assistant (`id="today-assistant-action"`, opens `/mcp` on the web app). Analiza and Ciało each switch two views with a glass control (`id="analysis-view-patterns"`, `id="analysis-view-experiment"`, `id="body-view-measurements"`, `id="body-view-labs"`). Until data arrives every screen shows an empty state with dashes, never numbers.
+Dziś shows the last seven days (`id="today-day-<YYYY-MM-DD>"`), the day card (`id="today-hero"`) and a prompt to connect an AI assistant (`id="today-assistant-action"`, opens `/mcp` on the web app). Analiza and Ciało each switch two views with a glass control (`id="analysis-view-tag-correlations"`, `id="analysis-view-experiment"`, `id="body-view-weigh-ins"`, `id="body-view-lab-panels"`). Until data arrives every screen shows an empty state with dashes, never numbers.
 
 The account orb in the top right (`id="account-open"`) opens the Konto sheet (`id="account-screen"`) with who is signed in and "Wyloguj się" (`id="sign-out"`).
 

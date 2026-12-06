@@ -6,10 +6,10 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { GlassSegmentedControl } from "../../../shared/ui/glass-segmented-control.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 
-type BodyView = "measurements" | "labs";
+type BodyView = "weigh-ins" | "lab-panels";
 
 export const BodyScreen = () => {
-  const [view, setView] = useState<BodyView>("measurements");
+  const [view, setView] = useState<BodyView>("weigh-ins");
 
   return (
     <View className="gap-6" testID="body-screen">
@@ -18,22 +18,22 @@ export const BodyScreen = () => {
       </Typography>
       <GlassSegmentedControl
         segments={[
-          { key: "measurements", label: m.body_measurements() },
-          { key: "labs", label: m.body_labs() },
+          { key: "weigh-ins", label: m.body_weigh_ins() },
+          { key: "lab-panels", label: m.body_lab_panels() },
         ]}
         selected={view}
         onSelect={setView}
         testID="body-view"
       />
-      {view === "measurements" ? (
-        <Card testID="body-measurements">
-          <Typography variant="title">{m.body_measurements_title()}</Typography>
-          <Typography variant="body">{m.body_measurements_body()}</Typography>
+      {view === "weigh-ins" ? (
+        <Card testID="body-weigh-ins">
+          <Typography variant="title">{m.body_weigh_ins_title()}</Typography>
+          <Typography variant="body">{m.body_weigh_ins_body()}</Typography>
         </Card>
       ) : (
-        <Card testID="body-labs">
-          <Typography variant="title">{m.body_labs_title()}</Typography>
-          <Typography variant="body">{m.body_labs_body()}</Typography>
+        <Card testID="body-lab-panels">
+          <Typography variant="title">{m.body_lab_panels_title()}</Typography>
+          <Typography variant="body">{m.body_lab_panels_body()}</Typography>
         </Card>
       )}
     </View>

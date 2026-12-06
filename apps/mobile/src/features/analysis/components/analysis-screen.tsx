@@ -6,10 +6,10 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { GlassSegmentedControl } from "../../../shared/ui/glass-segmented-control.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 
-type AnalysisView = "patterns" | "experiment";
+type AnalysisView = "tag-correlations" | "experiment";
 
 export const AnalysisScreen = () => {
-  const [view, setView] = useState<AnalysisView>("patterns");
+  const [view, setView] = useState<AnalysisView>("tag-correlations");
 
   return (
     <View className="gap-6" testID="analysis-screen">
@@ -18,17 +18,17 @@ export const AnalysisScreen = () => {
       </Typography>
       <GlassSegmentedControl
         segments={[
-          { key: "patterns", label: m.analysis_patterns() },
+          { key: "tag-correlations", label: m.analysis_tag_correlations() },
           { key: "experiment", label: m.analysis_experiment() },
         ]}
         selected={view}
         onSelect={setView}
         testID="analysis-view"
       />
-      {view === "patterns" ? (
-        <Card testID="analysis-patterns">
-          <Typography variant="title">{m.analysis_patterns_title()}</Typography>
-          <Typography variant="body">{m.analysis_patterns_body()}</Typography>
+      {view === "tag-correlations" ? (
+        <Card testID="analysis-tag-correlations">
+          <Typography variant="title">{m.analysis_tag_correlations_title()}</Typography>
+          <Typography variant="body">{m.analysis_tag_correlations_body()}</Typography>
         </Card>
       ) : (
         <Card testID="analysis-experiment">
