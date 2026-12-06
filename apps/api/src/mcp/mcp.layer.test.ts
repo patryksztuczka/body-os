@@ -1,6 +1,7 @@
 import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
 import { CheckInsService } from "@body-os/core/context";
+import { TelemetryService } from "@body-os/core/telemetry";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
@@ -52,6 +53,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
     const { handler, dispose } = HttpRouter.toWebHandler(
       McpLayer.pipe(
         Layer.provide(CheckInsServiceFake),
+        Layer.provide(Layer.mock(TelemetryService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -101,7 +103,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity and Context tools and code mode", () =>
+  it.effect("lists the Identity, Context and Telemetry tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -118,6 +120,8 @@ describe("McpLayer with access tokens", () => {
           "body_os.get_check_in",
           "body_os.list_check_ins",
           "body_os.list_tags",
+          "body_os.sync_telemetry_now",
+          "body_os.get_biomarker_series",
           "search",
           "execute",
         ],

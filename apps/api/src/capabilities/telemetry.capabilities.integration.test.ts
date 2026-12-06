@@ -1,0 +1,229 @@
+import { countDays, enumerateDays, TelemetryProvider } from "@body-os/core/telemetry";
+import type { ProviderDailyTelemetry } from "@body-os/core/telemetry";
+import {
+  Day,
+  ExternalActivityId,
+  MetricSeries,
+  SyncSummary,
+} from "@body-os/domain/telemetry/telemetry";
+import { TelemetryProviderConnectionNotFoundError } from "@body-os/domain/telemetry/telemetry.errors";
+import { assert, describe, layer } from "@effect/vitest";
+import { DateTime, Effect, Layer, Schema } from "effect";
+
+import { bob, layerSeededPostgres, serveApp } from "../testing/app.ts";
+import type { SessionCookie } from "../testing/app.ts";
+import { callTool, read, send, ToolError, ToolResult } from "../testing/mcp.ts";
+import type { Json } from "../testing/mcp.ts";
+
+const providerDay = (day: Day): ProviderDailyTelemetry => ({
+  day,
+  payloadHash: `hash-${day}`,
+  coreMetrics: {
+    hrvAverage: 62,
+    hrvSamples: [{ recordedAt: DateTime.makeUnsafe(`${day}T02:00:00.000Z`), value: 60 }],
+    restingHeartRate: 48,
+    firstHalfNightHeartRate: 52,
+    allDayStress: 27,
+    nightStress: 14,
+    firstHalfNightStress: 17,
+    sleepDurationSeconds: 27_000,
+    sleepOnsetAt: DateTime.makeUnsafe(`${day}T00:30:00.000Z`),
+    wakeAt: DateTime.makeUnsafe(`${day}T08:00:00.000Z`),
+    skinTemperatureDeviationCelsius: 0.2,
+    respirationRate: 13.5,
+    steps: 9_100,
+    trainingLoad: null,
+  },
+  secondaryMetrics: {
+    deepSleepSeconds: 5_400,
+    lightSleepSeconds: 15_000,
+    remSleepSeconds: 6_000,
+    awakeSleepSeconds: 600,
+    bodyBatteryHigh: 90,
+    bodyBatteryLow: 25,
+    bodyBatteryCharged: 65,
+    bodyBatteryDrained: 60,
+    sleepScore: 84,
+  },
+});
+
+const GarminFake = Layer.mock(TelemetryProvider)({
+  kind: "garmin",
+  readRange: (userId, range) =>
+    userId === bob.id
+      ? Effect.fail(new TelemetryProviderConnectionNotFoundError({ userId, provider: "garmin" }))
+      : Effect.succeed({
+          days: enumerateDays(range).map(providerDay),
+          activities: [
+            {
+              externalActivityId: ExternalActivityId.make(`run-${range.from}`),
+              day: range.from,
+              activityType: "running",
+              name: "Easy run",
+              startedAt: DateTime.makeUnsafe(`${range.from}T17:00:00.000Z`),
+              endedAt: DateTime.makeUnsafe(`${range.from}T17:40:00.000Z`),
+              durationSeconds: 2_400,
+              distanceMeters: 7_000,
+              averageHeartRate: 140,
+              maxHeartRate: 158,
+              trainingLoad: 95,
+              aerobicTrainingEffect: 3,
+              anaerobicTrainingEffect: 0.5,
+              rawFitObjectKey: null,
+            },
+          ],
+        }),
+  readActivityFile: () => Effect.succeedNone,
+});
+
+const serve = serveApp(GarminFake);
+
+const api = (
+  cookie: SessionCookie,
+  method: "GET" | "POST",
+  path: string,
+  body?: { readonly [key: string]: Json },
+) =>
+  new Request(`http://localhost/api/telemetry${path}`, {
+    method,
+    headers: { cookie, "content-type": "application/json" },
+    ...(body === undefined ? undefined : { body: JSON.stringify(body) }),
+  });
+
+const json = <S extends Schema.Top>(schema: S, response: Response) =>
+  Effect.promise(() => response.text()).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
+  );
+
+const ALICE = "Bearer alice-token";
+
+const BOB = "Bearer bob-token";
+
+describe("Telemetry capabilities on Postgres", () => {
+  layer(layerSeededPostgres)((it) => {
+    it.effect("syncs a range of Days over HttpApi and serves them as a metric series", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        const synced = yield* send(
+          handler,
+          api("session=alice", "POST", "/sync", { from: "2026-11-01", to: "2026-11-05" }),
+        );
+
+        const summary = yield* json(SyncSummary, synced);
+
+        const series = yield* json(
+          MetricSeries,
+          yield* send(
+            handler,
+            api("session=alice", "GET", "/metrics?from=2026-11-02&to=2026-11-30"),
+          ),
+        );
+
+        const forBob = yield* json(
+          MetricSeries,
+          yield* send(handler, api("session=bob", "GET", "/metrics?from=2026-11-01&to=2026-11-30")),
+        );
+
+        assert.strictEqual(synced.status, 200);
+        assert.strictEqual(summary.syncedDays, 5);
+        assert.strictEqual(summary.syncedActivities, 1);
+        assert.deepStrictEqual(
+          series.days.map((day) => day.day),
+          ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"],
+        );
+        assert.strictEqual(series.days[0]?.core.hrvAverage, 62);
+        assert.strictEqual(series.days[0]?.core.nightStress, 14);
+        assert.strictEqual(series.days[0]?.secondary.sleepScore, 84);
+        assert.isFalse("hrvSamples" in (series.days[0]?.core ?? {}));
+        assert.deepStrictEqual(forBob.days, []);
+      }),
+    );
+
+    it.effect(
+      "refuses an inverted range, a too long Sync and answers 404 without a connection",
+      () =>
+        Effect.gen(function* () {
+          const handler = yield* serve;
+
+          const inverted = yield* send(
+            handler,
+            api("session=alice", "POST", "/sync", { from: "2026-11-05", to: "2026-11-01" }),
+          );
+
+          const tooLong = yield* send(
+            handler,
+            api("session=alice", "POST", "/sync", { from: "2026-01-01", to: "2026-03-01" }),
+          );
+
+          const tooLongSeries = yield* send(
+            handler,
+            api("session=alice", "GET", "/metrics?from=2024-01-01&to=2026-01-01"),
+          );
+
+          const notConnected = yield* send(
+            handler,
+            api("session=bob", "POST", "/sync", { from: "2026-11-01", to: "2026-11-01" }),
+          );
+
+          assert.strictEqual(inverted.status, 400);
+          assert.strictEqual(tooLong.status, 422);
+          assert.strictEqual(tooLongSeries.status, 422);
+          assert.strictEqual(notConnected.status, 404);
+        }),
+    );
+
+    it.effect("syncs the last 3 Days through MCP when no range is given", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        const { result } = yield* read(
+          ToolResult(SyncSummary),
+          yield* send(handler, callTool(ALICE, "body_os.sync_telemetry_now", {})),
+        );
+
+        assert.isFalse(result.isError ?? false);
+        assert.strictEqual(result.structuredContent.syncedDays, 3);
+        assert.strictEqual(countDays(result.structuredContent.range), 3);
+      }),
+    );
+
+    it.effect("reads the series through MCP and reports a missing connection as a tool error", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        yield* send(
+          handler,
+          callTool(ALICE, "body_os.sync_telemetry_now", { from: "2026-10-10", to: "2026-10-11" }),
+        );
+
+        const { result } = yield* read(
+          ToolResult(MetricSeries),
+          yield* send(
+            handler,
+            callTool(ALICE, "body_os.get_biomarker_series", {
+              from: "2026-10-10",
+              to: "2026-10-11",
+            }),
+          ),
+        );
+
+        const forBob = yield* read(
+          ToolError,
+          yield* send(handler, callTool(BOB, "body_os.sync_telemetry_now", {})),
+        );
+
+        assert.isFalse(result.isError ?? false);
+        assert.deepStrictEqual(
+          result.structuredContent.days.map((day) => day.day),
+          [Day.make("2026-10-10"), Day.make("2026-10-11")],
+        );
+        assert.strictEqual(result.structuredContent.days[1]?.core.restingHeartRate, 48);
+        assert.include(
+          forBob.result.content[0]?.text ?? "",
+          "TelemetryProviderConnectionNotFoundError",
+        );
+      }),
+    );
+  });
+});

@@ -7,13 +7,18 @@ import {
   Day,
   ExternalActivityId,
   ProviderConnectionId,
+  TelemetryCoverage,
 } from "@body-os/domain/telemetry/telemetry";
 import type { DayRange } from "@body-os/domain/telemetry/telemetry";
-import { TelemetryProviderAuthError } from "@body-os/domain/telemetry/telemetry.errors";
+import {
+  TelemetryProviderAuthError,
+  TelemetryProviderConnectionNotFoundError,
+} from "@body-os/domain/telemetry/telemetry.errors";
 import { assert, describe, layer } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option } from "effect";
+import { DateTime, Duration, Effect, Fiber, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 
+import { FitArchiveStore } from "./fit-archive.store.ts";
 import { ProviderConnectionStore } from "./provider-connection.store.ts";
 import { TelemetryProvider } from "./telemetry-provider.ts";
 import type { ProviderActivity, ProviderDailyTelemetry } from "./telemetry-provider.ts";
@@ -182,19 +187,58 @@ describe("TelemetryService", () => {
       }),
     );
 
-    it.effect("backfills a range in bounded chunks", () =>
+    it.effect("backfills a range in bounded chunks, pausing between them", () =>
       Effect.gen(function* () {
         requestedRanges.length = 0;
         const service = yield* TelemetryService;
 
-        const summary = yield* service.backfill(alice, { from: sampleDay, to: sampleThirdDay }, 2);
+        const fiber = yield* service
+          .backfill(
+            alice,
+            { from: sampleDay, to: sampleThirdDay },
+            { chunkDays: 2, pause: Duration.seconds(5) },
+          )
+          .pipe(Effect.forkChild);
 
+        yield* TestClock.adjust(Duration.seconds(4));
+        const beforePause = requestedRanges.length;
+        yield* TestClock.adjust(Duration.seconds(1));
+        const report = yield* Fiber.join(fiber);
+
+        assert.strictEqual(beforePause, 1);
         assert.deepStrictEqual(requestedRanges, [
           { from: sampleDay, to: sampleSecondDay },
           { from: sampleThirdDay, to: sampleThirdDay },
         ]);
-        assert.strictEqual(summary.syncedDays, 2);
-        assert.strictEqual(summary.syncedActivities, 2);
+        assert.strictEqual(report.chunks.length, 2);
+        assert.strictEqual(report.summary.syncedDays, 2);
+        assert.strictEqual(report.summary.syncedActivities, 2);
+        assert.deepStrictEqual(report.summary.range, { from: sampleDay, to: sampleThirdDay });
+      }),
+    );
+
+    it.effect("syncs the last 3 Days up to today when no range is given", () =>
+      Effect.gen(function* () {
+        requestedRanges.length = 0;
+        yield* TestClock.setTime(DateTime.makeUnsafe("2026-11-12T21:00:00.000Z").epochMilliseconds);
+        const service = yield* TelemetryService;
+
+        const summary = yield* service.syncNow(alice, {});
+
+        assert.deepStrictEqual(requestedRanges, [{ from: sampleDay, to: sampleThirdDay }]);
+        assert.deepStrictEqual(summary.range, { from: sampleDay, to: sampleThirdDay });
+      }),
+    );
+
+    it.effect("refuses a Sync longer than 31 Days", () =>
+      Effect.gen(function* () {
+        const service = yield* TelemetryService;
+
+        const error = yield* service
+          .syncNow(alice, { from: Day.make("2026-01-01"), to: Day.make("2026-02-01") })
+          .pipe(Effect.flip);
+
+        assert.strictEqual(error._tag, "TelemetryDayRangeTooLongError");
       }),
     );
 
@@ -294,6 +338,143 @@ describe("TelemetryService", () => {
           .pipe(Effect.flip);
 
         assert.strictEqual(error._tag, "TelemetryStorageError");
+      }),
+    );
+  });
+
+  const bob = UserId.make("user-bob");
+
+  const connectionOf = (userId: UserId) => ({
+    id: ProviderConnectionId.make("00000000-0000-4000-8000-000000000998"),
+    userId,
+    provider: "garmin" as const,
+    encryptedCredentials: "ciphertext",
+    encryptionIv: "iv",
+    keyVersion: 1,
+    status: "active" as const,
+    expiresAt: null,
+    connectedAt: DateTime.makeUnsafe("2026-11-01T00:00:00.000Z"),
+    updatedAt: DateTime.makeUnsafe("2026-11-01T00:00:00.000Z"),
+    lastSyncedAt: null,
+  });
+
+  const storedDay = (day: Day) => {
+    const provided = sampleProviderDay(day);
+
+    return new DailyTelemetry({
+      id: DailyTelemetryId.make("00000000-0000-4000-8000-000000000201"),
+      userId: alice,
+      day,
+      sourceProvider: "garmin",
+      syncedAt: DateTime.makeUnsafe("2026-11-12T09:00:00.000Z"),
+      payloadHash: provided.payloadHash,
+      coreMetrics: provided.coreMetrics,
+      secondaryMetrics: provided.secondaryMetrics,
+    });
+  };
+
+  const archivedKeys: Array<string> = [];
+
+  const ScheduledLayer = TelemetryService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(TelemetryProvider, {
+          kind: "garmin",
+          readRange: (userId, range) =>
+            userId === bob
+              ? Effect.fail(
+                  new TelemetryProviderConnectionNotFoundError({ userId, provider: "garmin" }),
+                )
+              : Effect.succeed({
+                  days: [sampleProviderDay(range.from)],
+                  activities: [sampleProviderActivity(range.from, "scheduled")],
+                }),
+          readActivityFile: () => Effect.succeedSome(new Uint8Array([80, 75, 3, 4])),
+        }),
+        Layer.mock(TelemetryStore, {
+          upsertDailyTelemetry: (records) =>
+            Effect.succeed(records.map((record) => storedDay(record.day))),
+          upsertActivities: (records) =>
+            Effect.succeed(
+              records.map(
+                (record) =>
+                  new Activity({
+                    id: ActivityId.make("00000000-0000-4000-8000-000000000301"),
+                    ...record,
+                  }),
+              ),
+            ),
+          listActivities: () => Effect.succeed([]),
+          listDailyTelemetry: (_userId, range) => Effect.succeed([storedDay(range.from)]),
+          findCoverage: () =>
+            Effect.succeed(
+              new TelemetryCoverage({
+                firstDay: sampleDay,
+                lastDay: sampleThirdDay,
+                dayCount: 3,
+                activityCount: 1,
+              }),
+            ),
+        }),
+        Layer.mock(ProviderConnectionStore, {
+          listActive: () => Effect.succeed([connectionOf(alice), connectionOf(bob)]),
+          findByUserAndProvider: (userId) => Effect.succeedSome(connectionOf(userId)),
+          markLastSynced: () => Effect.void,
+        }),
+        Layer.mock(FitArchiveStore, {
+          put: (key) => Effect.sync(() => archivedKeys.push(key)),
+        }),
+      ),
+    ),
+  );
+
+  layer(ScheduledLayer)("when several Users are connected", (it) => {
+    it.effect("syncs every active connection and counts the failures", () =>
+      Effect.gen(function* () {
+        const service = yield* TelemetryService;
+
+        const report = yield* service.syncActiveConnections({ from: sampleDay, to: sampleDay });
+
+        assert.deepStrictEqual(report, { connections: 2, synced: 1, failed: 1 });
+      }),
+    );
+
+    it.effect("archives the activity file of a new Activity", () =>
+      Effect.gen(function* () {
+        archivedKeys.length = 0;
+        const service = yield* TelemetryService;
+
+        yield* service.sync(alice, { from: sampleDay, to: sampleDay });
+
+        assert.deepStrictEqual(archivedKeys, ["telemetry/garmin/user-alice/garmin-scheduled.zip"]);
+      }),
+    );
+
+    it.effect("serves Core and Secondary Metrics apart, without HRV samples", () =>
+      Effect.gen(function* () {
+        const service = yield* TelemetryService;
+
+        const series = yield* service.getMetricSeries(alice, {
+          from: sampleDay,
+          to: sampleThirdDay,
+        });
+
+        assert.strictEqual(series.days.length, 1);
+        assert.strictEqual(series.days[0]?.core.hrvAverage, 64);
+        assert.isFalse("hrvSamples" in (series.days[0]?.core ?? {}));
+        assert.strictEqual(series.days[0]?.secondary.sleepScore, 86);
+      }),
+    );
+
+    it.effect("reports the connection and the stored coverage", () =>
+      Effect.gen(function* () {
+        const service = yield* TelemetryService;
+
+        const status = yield* service.getSyncStatus(alice);
+
+        assert.isTrue(Option.isSome(status.connection));
+        assert.strictEqual(status.coverage.dayCount, 3);
+        assert.strictEqual(status.coverage.lastDay, sampleThirdDay);
       }),
     );
   });

@@ -39,6 +39,9 @@ export interface ProviderConnectionStoreApi {
     userId: UserId,
     provider: TelemetryProviderKind,
   ) => Effect.Effect<Option.Option<EncryptedProviderConnection>, TelemetryStorageError>;
+  readonly listActive: (
+    provider: TelemetryProviderKind,
+  ) => Effect.Effect<ReadonlyArray<EncryptedProviderConnection>, TelemetryStorageError>;
   readonly upsert: (
     input: UpsertProviderConnectionInput,
   ) => Effect.Effect<EncryptedProviderConnection, TelemetryStorageError>;

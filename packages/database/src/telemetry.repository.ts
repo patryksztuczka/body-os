@@ -20,6 +20,7 @@ import {
   HrvSample,
   ProviderConnectionId,
   ProviderConnectionStatus,
+  TelemetryCoverage,
   TelemetryProviderKind,
 } from "@body-os/domain/telemetry/telemetry";
 import { DateTime, Effect, Layer, Option, Schema } from "effect";
@@ -100,6 +101,17 @@ const UserDayKey = Schema.Struct({
   userId: UserId,
   day: Day,
 });
+
+const CoverageRow = Schema.Struct({
+  firstDay: Schema.NullOr(Day),
+  lastDay: Schema.NullOr(Day),
+  dayCount: Schema.Int,
+  activityCount: Schema.Int,
+});
+
+const UserKey = Schema.Struct({ userId: UserId });
+
+const ProviderKey = Schema.Struct({ provider: TelemetryProviderKind });
 
 const UserRangeKey = Schema.Struct({
   userId: UserId,
@@ -489,6 +501,18 @@ export const TelemetryRepository = {
         `,
       });
 
+      const selectCoverage = SqlSchema.findOne({
+        Request: UserKey,
+        Result: CoverageRow,
+        execute: ({ userId }) => sql`
+          select
+            (select to_char(min("day"), 'YYYY-MM-DD') from "telemetry_daily_records" where "user_id" = ${userId}) as "firstDay",
+            (select to_char(max("day"), 'YYYY-MM-DD') from "telemetry_daily_records" where "user_id" = ${userId}) as "lastDay",
+            (select count(*)::int from "telemetry_daily_records" where "user_id" = ${userId}) as "dayCount",
+            (select count(*)::int from "telemetry_activities" where "user_id" = ${userId}) as "activityCount"
+        `,
+      });
+
       const upsertDailyRecord = (record: DailyTelemetryRecord) =>
         Effect.gen(function* () {
           const hrvSamplesJson = yield* encodeHrvSamples(record.coreMetrics.hrvSamples);
@@ -560,6 +584,12 @@ export const TelemetryRepository = {
             Effect.map((rows) => rows.map(toActivity)),
             Effect.mapError(mapStorageError("listActivities")),
           ),
+
+        findCoverage: (userId) =>
+          selectCoverage({ userId }).pipe(
+            Effect.map((row) => new TelemetryCoverage(row)),
+            Effect.mapError(mapStorageError("findTelemetryCoverage")),
+          ),
       });
     }),
   ),
@@ -592,6 +622,17 @@ export const ProviderConnectionRepository = {
           select ${connectionColumns}
           from "telemetry_provider_connections"
           where "user_id" = ${userId} and "provider" = ${provider}
+        `,
+      });
+
+      const selectActive = SqlSchema.findAll({
+        Request: ProviderKey,
+        Result: ProviderConnectionRow,
+        execute: ({ provider }) => sql`
+          select ${connectionColumns}
+          from "telemetry_provider_connections"
+          where "provider" = ${provider} and "status" = 'active'
+          order by "connected_at" asc, "id" asc
         `,
       });
 
@@ -665,6 +706,12 @@ export const ProviderConnectionRepository = {
           selectOne({ userId, provider }).pipe(
             Effect.map(Option.map(toProviderConnection)),
             Effect.mapError(mapStorageError("findProviderConnection")),
+          ),
+
+        listActive: (provider) =>
+          selectActive({ provider }).pipe(
+            Effect.map((rows) => rows.map(toProviderConnection)),
+            Effect.mapError(mapStorageError("listActiveProviderConnections")),
           ),
 
         upsert: (input: UpsertProviderConnectionInput) =>

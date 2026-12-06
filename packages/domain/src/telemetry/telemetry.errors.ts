@@ -15,6 +15,19 @@ export class TelemetryInvalidDayRangeError extends Schema.TaggedError<
   { httpApiStatus: 400 },
 ) {}
 
+export class TelemetryDayRangeTooLongError extends Schema.TaggedError<
+  TelemetryDayRangeTooLongError,
+  { readonly brand: unique symbol }
+>()(
+  "TelemetryDayRangeTooLongError",
+  {
+    from: Day,
+    to: Day,
+    maximumDays: Schema.Int,
+  },
+  { httpApiStatus: 422 },
+) {}
+
 export class TelemetryProviderConnectionNotFoundError extends Schema.TaggedError<
   TelemetryProviderConnectionNotFoundError,
   { readonly brand: unique symbol }
