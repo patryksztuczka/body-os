@@ -15,3 +15,5 @@ export {
 } from "./telemetry.repository.ts";
 
 export { TrainingRepository } from "./training.repository.ts";
+
+export { UserRepository } from "./user.repository.ts";
