@@ -3,7 +3,7 @@ import { layerSubprocess } from "@body-os/capability/code-mode";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
-import { ProductsService } from "@body-os/core/nutrition";
+import { FavouritesService, ProductsService } from "@body-os/core/nutrition";
 import { TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
@@ -61,6 +61,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
         Layer.provide(Layer.mock(TelemetryService)({})),
         Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(Layer.mock(ProductsService)({})),
+        Layer.provide(Layer.mock(FavouritesService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(auth),
@@ -149,6 +150,12 @@ describe("McpLayer with access tokens", () => {
             "getTrainingLoad",
             "body_os.search_products",
             "body_os.find_product_by_barcode",
+            "body_os.create_personal_product",
+            "body_os.update_personal_product",
+            "body_os.delete_personal_product",
+            "body_os.add_serving",
+            "body_os.set_favourite",
+            "body_os.list_favourites",
             "body_os.get_daily_cockpit",
             "body_os.diagnose_period",
             "body_os.get_tag_correlations",

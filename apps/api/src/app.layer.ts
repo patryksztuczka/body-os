@@ -7,7 +7,7 @@ import {
   ExperimentsService,
   utcDayFromDateTime,
 } from "@body-os/core/diagnostics";
-import { ProductsService } from "@body-os/core/nutrition";
+import { FavouritesService, ProductsService } from "@body-os/core/nutrition";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import {
@@ -16,6 +16,7 @@ import {
   CheckInRepository,
   DiagnosticsRepository,
   ExperimentRepository,
+  FavouriteRepository,
   PersonalProductRepository,
   ProviderConnectionRepository,
   ServingRepository,
@@ -60,6 +61,8 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(TelemetryLayer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),
+  Layer.provide(FavouritesService.layer),
+  Layer.provide(FavouriteRepository.layer),
   Layer.provide(ProductsService.layer),
   Layer.provide(CatalogProductRepository.layer),
   Layer.provide(PersonalProductRepository.layer),
