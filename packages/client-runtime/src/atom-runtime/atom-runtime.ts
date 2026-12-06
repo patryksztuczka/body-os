@@ -1,11 +1,12 @@
 import { Effect, Layer } from "effect";
 import { Atom } from "effect/reactivity";
 
+import type { CheckIns } from "../context/index.ts";
 import type { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
 import { ClientLayerMissingError } from "./atom-runtime.errors.ts";
 
-export type ClientServices = SignInMethodsClient | McpClientDirectory | Consents;
+export type ClientServices = SignInMethodsClient | McpClientDirectory | Consents | CheckIns;
 
 export type ClientLayer = Layer.Layer<ClientServices, never, SessionExpiry>;
 

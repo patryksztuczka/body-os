@@ -9,7 +9,9 @@ import "../../global.css";
 
 import { useSessionLoading } from "../features/auth/index.ts";
 import { clientAtoms } from "../runtime.ts";
+import { HapticsProvider } from "../shared/haptics.tsx";
 import { gestaltFonts } from "./fonts.ts";
+import { deviceHaptics } from "./haptics.ts";
 import { useNavigationTheme } from "./navigation-theme.ts";
 import { Navigation } from "./navigation.tsx";
 
@@ -31,8 +33,10 @@ const Root = () => {
 export const App = () => (
   <SafeAreaProvider>
     <RegistryProvider initialValues={clientAtoms}>
-      <StatusBar style="dark" />
-      <Root />
+      <HapticsProvider value={deviceHaptics}>
+        <StatusBar style="dark" />
+        <Root />
+      </HapticsProvider>
     </RegistryProvider>
   </SafeAreaProvider>
 );

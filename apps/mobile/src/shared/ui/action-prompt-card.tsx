@@ -10,6 +10,7 @@ type ActionPromptCardProps = {
   readonly actionLabel: string;
   readonly onAction: () => void;
   readonly testID: string;
+  readonly actionDisabled?: boolean;
 };
 
 export const ActionPromptCard = ({
@@ -18,6 +19,7 @@ export const ActionPromptCard = ({
   actionLabel,
   onAction,
   testID,
+  actionDisabled = false,
 }: ActionPromptCardProps) => (
   <Card className="flex-row items-center gap-4" testID={testID}>
     <View className="flex-1 gap-1">
@@ -26,6 +28,11 @@ export const ActionPromptCard = ({
       </Typography>
       <Typography variant="caption">{body}</Typography>
     </View>
-    <PrimaryButton label={actionLabel} onPress={onAction} testID={`${testID}-action`} />
+    <PrimaryButton
+      label={actionLabel}
+      onPress={onAction}
+      disabled={actionDisabled}
+      testID={`${testID}-action`}
+    />
   </Card>
 );

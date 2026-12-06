@@ -1,8 +1,14 @@
 # Codzienny check-in
 
-Check-in to kilka sekund dziennie: zaznaczasz, co się wydarzyło, jak oceniasz energię i bolesność mięśni, i ewentualnie dopisujesz krótką notatkę. To rzeczy, których zegarek nie widzi, a które tłumaczą jego liczby. Na razie prowadzi go za Ciebie [asystent AI](ai-assistants.md); ekran w aplikacji na iPhone'a dojdzie później.
+Check-in to kilka sekund dziennie: zaznaczasz, co się wydarzyło, jak oceniasz energię i bolesność mięśni, i ewentualnie dopisujesz krótką notatkę. To rzeczy, których zegarek nie widzi, a które tłumaczą jego liczby. Zapiszesz go w aplikacji na iPhone'a albo przez [asystenta AI](ai-assistants.md).
 
-## Zapisz dzień
+## Zapisz dzień w aplikacji
+
+Na ekranie **Dziś** wybierz dzień na pasku u góry, a potem w karcie **Check-in dnia** dotknij **Zacznij**. Zaznacz tagi, wybierz energię i bolesność, dopisz notatkę, jeśli chcesz, i dotknij **Zapisz**. Własny tag wpisz w pole **Własny tag** i dotknij **Dodaj**. Ponowne dotknięcie tagu albo wybranej oceny odznacza je.
+
+Po zapisie karta pokazuje **Check-in zapisany** z energią, bolesnością i liczbą tagów. **Edytuj** otwiera ten sam check-in z zaznaczonymi wcześniej polami.
+
+## Zapisz dzień przez asystenta
 
 Powiedz asystentowi, co zapisać i dla którego dnia, na przykład: „Zapisz na wczoraj: alkohol, późna kolacja, energia 2”. Każde pole jest opcjonalne:
 
@@ -14,7 +20,7 @@ Tag należy do dnia, w którym coś się wydarzyło, nawet jeśli zaznaczasz go 
 
 ## Popraw dzień
 
-Dzień ma jeden check-in. Zapisanie go jeszcze raz zastępuje cały poprzedni: pole, którego nie podasz, zostanie wyczyszczone. Jeśli chcesz dodać jeden tag, poproś asystenta, żeby najpierw odczytał ten dzień i zapisał go z dopisanym tagiem.
+Dzień ma jeden check-in. Zapisanie go jeszcze raz zastępuje cały poprzedni: pole, którego nie podasz, zostanie wyczyszczone. W aplikacji **Edytuj** zaczyna od zapisanych pól, więc wystarczy zmienić to, co chcesz. Jeśli chcesz dodać jeden tag, poproś asystenta, żeby najpierw odczytał ten dzień i zapisał go z dopisanym tagiem.
 
 ## Odczytaj
 

@@ -9,6 +9,7 @@ import { HeroCard } from "../../../shared/ui/card.tsx";
 import { DayStrip } from "../../../shared/ui/day-strip.tsx";
 import { Tile } from "../../../shared/ui/tile.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
+import { CheckInPrompt } from "../../context/index.ts";
 import { lastSevenDays, localNow } from "../calendar.ts";
 import { greetingAt } from "../greeting.ts";
 
@@ -65,6 +66,13 @@ export const TodayScreen = () => {
           <Fact label={m.today_fact_heart_rate()} />
         </View>
       </HeroCard>
+      {selectedDay === undefined ? undefined : (
+        <CheckInPrompt
+          key={selectedDay.key}
+          day={selectedDay.key}
+          dayLabel={selectedDay.longLabel}
+        />
+      )}
       <ActionPromptCard
         title={m.today_assistant_title()}
         body={m.today_assistant_body()}
