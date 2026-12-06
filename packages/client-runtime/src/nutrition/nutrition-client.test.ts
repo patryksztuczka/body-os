@@ -1,7 +1,7 @@
 import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
 import { FoodDay, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";

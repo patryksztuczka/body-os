@@ -1,12 +1,14 @@
 import { Api } from "@body-os/domain/api";
 import type { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
 import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import type { Food } from "@body-os/domain/nutrition/food";
 import type { DayClosure, FoodDay } from "@body-os/domain/nutrition/food-day";
 import type {
   FoodEntry,
   FoodEntryChanges,
   FoodEntryId,
 } from "@body-os/domain/nutrition/food-entry";
+import type { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import type {
   EatenAtOutsideDayError,
@@ -16,8 +18,9 @@ import type {
   MealNotFoundError,
   PersonalProductNotFoundError,
   ProductNotFoundError,
+  RecipeNotFoundError,
 } from "@body-os/domain/nutrition/nutrition.errors";
-import type { Product, ProductReference } from "@body-os/domain/nutrition/product";
+import type { Product } from "@body-os/domain/nutrition/product";
 import type { Day } from "@body-os/domain/telemetry/day";
 import type { DateTime } from "effect";
 import { Context, Effect, Layer } from "effect";
@@ -38,7 +41,7 @@ export type MealTime = {
 };
 
 export type FavouriteChange = {
-  readonly food: ProductReference;
+  readonly food: FoodReference;
   readonly favourite: boolean;
 };
 
@@ -63,12 +66,12 @@ export interface NutritionClientApi {
   readonly findProductByBarcode: (
     barcode: Barcode,
   ) => Effect.Effect<Product, ProductNotFoundError | NutritionClientError>;
-  readonly listFavourites: Effect.Effect<ReadonlyArray<Product>, NutritionClientError>;
+  readonly listFavourites: Effect.Effect<ReadonlyArray<Food>, NutritionClientError>;
   readonly setFavourite: (
     change: FavouriteChange,
   ) => Effect.Effect<
     void,
-    ProductNotFoundError | PersonalProductNotFoundError | NutritionClientError
+    ProductNotFoundError | PersonalProductNotFoundError | RecipeNotFoundError | NutritionClientError
   >;
 }
 

@@ -1,6 +1,5 @@
 import type { NutritionClientApi } from "@body-os/client-runtime/nutrition";
 import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
 import { DayClosure, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import {
   dayOfEatenAt,
@@ -8,6 +7,7 @@ import {
   FoodEntryId,
   LoggedServing,
 } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import { derivedTargets, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
