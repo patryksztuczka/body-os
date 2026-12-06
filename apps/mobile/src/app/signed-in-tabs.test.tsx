@@ -1,0 +1,72 @@
+import { createStaticNavigation } from "@react-navigation/native";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it } from "vite-plus/test";
+
+import { renderOnPhone } from "../test/render.tsx";
+import { SignedInTabs } from "./signed-in-tabs.tsx";
+
+const Tabs = createStaticNavigation(SignedInTabs);
+
+const hazeAround = (testID: string) =>
+  screen.getByTestId(testID).closest('[data-testid^="haze-"]')?.getAttribute("data-testid");
+
+const tabIDs = ["tab-today", "tab-analysis", "tab-body", "tab-training"];
+
+const selectedTabs = () =>
+  tabIDs.filter((testID) => screen.getByTestId(testID).getAttribute("aria-selected") === "true");
+
+const openTab = async (testID: string) => {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId(testID));
+  });
+};
+
+describe("SignedInTabs", () => {
+  it("opens on Dziś over the dawn haze", async () => {
+    renderOnPhone(<Tabs />);
+
+    expect(await screen.findByTestId("today-screen")).toBeTruthy();
+    expect(hazeAround("today-screen")).toBe("haze-dawn");
+    expect(selectedTabs()).toStrictEqual(["tab-today"]);
+  });
+
+  it.each([
+    ["tab-analysis", "analysis-screen", "haze-mist"],
+    ["tab-body", "body-screen", "haze-mist"],
+    ["tab-training", "training-screen", "haze-dusk"],
+  ])("switches to %s, shows %s over %s", async (tab, screenID, haze) => {
+    renderOnPhone(<Tabs />);
+    await screen.findByTestId("today-screen");
+
+    await openTab(tab);
+
+    expect(await screen.findByTestId(screenID)).toBeTruthy();
+    expect(hazeAround(screenID)).toBe(haze);
+    expect(selectedTabs()).toStrictEqual([tab]);
+  });
+
+  it("goes back to Dziś with the day a person picked", async () => {
+    renderOnPhone(<Tabs />);
+    await screen.findByTestId("today-screen");
+
+    const [firstDay] = screen.getAllByRole("button", { name: /kompletność danych/ });
+    await act(async () => {
+      fireEvent.click(firstDay!);
+    });
+    const picked = screen.getByTestId("today-hero-date").textContent;
+
+    await openTab("tab-analysis");
+    await openTab("tab-today");
+
+    expect(selectedTabs()).toStrictEqual(["tab-today"]);
+    expect(screen.getByTestId("today-hero-date").textContent).toBe(picked);
+    expect(firstDay?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("offers the account on every tab", async () => {
+    renderOnPhone(<Tabs />);
+    await screen.findByTestId("today-screen");
+
+    expect(screen.getByRole("button", { name: "Otwórz konto" })).toBeTruthy();
+  });
+});

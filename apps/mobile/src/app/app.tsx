@@ -1,4 +1,5 @@
 import { RegistryProvider } from "@effect/atom-react";
+import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
@@ -8,20 +9,23 @@ import "../../global.css";
 
 import { useSessionLoading } from "../features/auth/index.ts";
 import { clientAtoms } from "../runtime.ts";
+import { gestaltFonts } from "./fonts.ts";
 import { useNavigationTheme } from "./navigation-theme.ts";
 import { Navigation } from "./navigation.tsx";
 
 void SplashScreen.preventAutoHideAsync();
 
 const Root = () => {
-  const loading = useSessionLoading();
+  const sessionLoading = useSessionLoading();
+  const [fontsLoaded, fontError] = useFonts(gestaltFonts);
   const theme = useNavigationTheme();
+  const ready = !sessionLoading && (fontsLoaded || fontError !== null);
 
   useEffect(() => {
-    if (!loading) void SplashScreen.hideAsync();
-  }, [loading]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
-  return loading ? undefined : <Navigation theme={theme} />;
+  return ready ? <Navigation theme={theme} /> : undefined;
 };
 
 export const App = () => (

@@ -1,0 +1,74 @@
+import type { ReactNode } from "react";
+import { Image, StyleSheet, View } from "react-native";
+
+import grain from "../../../assets/haze-grain.png";
+
+const radial = (rgb: string) =>
+  `radial-gradient(95% 55% at 100% 22%, rgba(${rgb}, 0.62) 0%, rgba(${rgb}, 0) 100%)`;
+
+const linear = (stops: readonly [string, string, string, string]) =>
+  ({
+    type: "linear-gradient",
+    direction: "to bottom",
+    colorStops: [
+      { color: stops[0], positions: ["0%"] },
+      { color: stops[1], positions: ["36%"] },
+      { color: stops[2], positions: ["68%"] },
+      { color: stops[3], positions: ["100%"] },
+    ],
+  }) as const;
+
+const styles = StyleSheet.create({
+  dawn: {
+    backgroundColor: "#4964a7",
+    backgroundImage: [linear(["#4964a7", "#8598d9", "#c3bae9", "#3d549d"])],
+  },
+  dawnBlush: { backgroundImage: radial("246, 204, 230") },
+  mist: {
+    backgroundColor: "#536db1",
+    backgroundImage: [linear(["#536db1", "#8599d1", "#c5c8eb", "#667dc2"])],
+  },
+  mistBlush: { backgroundImage: radial("223, 191, 229") },
+  dusk: {
+    backgroundColor: "#4b54a5",
+    backgroundImage: [linear(["#4b54a5", "#7f78cf", "#b7a8e6", "#6671bf"])],
+  },
+  duskBlush: { backgroundImage: radial("246, 190, 221") },
+  vignette: {
+    pointerEvents: "none",
+    backgroundImage: [
+      {
+        type: "linear-gradient",
+        direction: "to bottom",
+        colorStops: [
+          { color: "rgba(22, 30, 76, 0.34)", positions: ["0%"] },
+          { color: "rgba(22, 30, 76, 0)", positions: ["34%"] },
+        ],
+      },
+    ],
+  },
+  layer: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
+  grain: { ...StyleSheet.absoluteFill, width: "100%", height: "100%", opacity: 0.05 },
+});
+
+const hazes = {
+  dawn: { base: styles.dawn, blush: styles.dawnBlush },
+  mist: { base: styles.mist, blush: styles.mistBlush },
+  dusk: { base: styles.dusk, blush: styles.duskBlush },
+} as const;
+
+export type HazeVariant = keyof typeof hazes;
+
+type HazeBackgroundProps = {
+  readonly variant: HazeVariant;
+  readonly children: ReactNode;
+};
+
+export const HazeBackground = ({ variant, children }: HazeBackgroundProps) => (
+  <View className="flex-1" style={hazes[variant].base} testID={`haze-${variant}`}>
+    <View style={[styles.layer, hazes[variant].blush]} />
+    <View style={[styles.layer, styles.vignette]} />
+    <Image source={grain} resizeMode="repeat" style={[styles.grain, styles.layer]} />
+    {children}
+  </View>
+);
