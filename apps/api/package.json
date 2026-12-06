@@ -6,8 +6,6 @@
     "./app": "./src/app.layer.ts"
   },
   "scripts": {
-    "dev": "varlock run --path ../.. -- node --watch src/server.ts",
-    "start": "node src/server.ts",
     "test": "vp test"
   },
   "dependencies": {

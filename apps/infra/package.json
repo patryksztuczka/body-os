@@ -3,12 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @body-os/api run dev",
+    "dev": "varlock run --path ../.. -- alchemy dev --env-file /dev/null",
     "deploy": "varlock run --path ../.. -- alchemy deploy --env-file /dev/null",
-    "destroy": "varlock run --path ../.. -- alchemy destroy --env-file /dev/null",
-    "dev:cloudflare": "varlock run --path ../.. -- alchemy dev cloudflare.run.ts --env-file /dev/null",
-    "deploy:cloudflare": "varlock run --path ../.. -- alchemy deploy cloudflare.run.ts --env-file /dev/null",
-    "destroy:cloudflare": "varlock run --path ../.. -- alchemy destroy cloudflare.run.ts --env-file /dev/null"
+    "destroy": "varlock run --path ../.. -- alchemy destroy --env-file /dev/null"
   },
   "dependencies": {
     "@alchemy.run/better-auth": "catalog:",

@@ -2,7 +2,6 @@ import { CloudflareHyperdrive } from "@alchemy.run/better-auth/CloudflareHyperdr
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/sql/Postgres";
 import { ApiHandler, AuthLayer } from "@body-os/api/app";
-import { Auth } from "@body-os/auth";
 import { layerWorkerLoader } from "@body-os/capability/code-mode";
 import type { WorkerLoaderBinding } from "@body-os/capability/code-mode";
 import * as Alchemy from "alchemy";
@@ -48,7 +47,7 @@ const Database = Effect.gen(function* () {
 });
 
 const WorkerAuthLayer = Layer.unwrap(
-  Effect.map(Database, (connection) => AuthLayer(Auth.layer, CloudflareHyperdrive(connection))),
+  Effect.map(Database, (connection) => AuthLayer(CloudflareHyperdrive(connection))),
 );
 
 export default class Api extends Cloudflare.Worker<Api>()(
@@ -79,6 +78,11 @@ export default class Api extends Cloudflare.Worker<Api>()(
       Effect.provide(Layer.mergeAll(layerWorkerLoader(loader), Http.Platform)),
     );
   }).pipe(
-    Effect.provide(WorkerAuthLayer.pipe(Layer.provideMerge(Cloudflare.Hyperdrive.ConnectBinding))),
+    Effect.provide(
+      Layer.mergeAll(
+        WorkerAuthLayer.pipe(Layer.provideMerge(Cloudflare.Hyperdrive.ConnectBinding)),
+        Cloudflare.Workers.CronEventSourceLive,
+      ),
+    ),
   ),
 ) {}
