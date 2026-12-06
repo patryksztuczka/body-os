@@ -6,8 +6,6 @@
     "./app": "./src/app.layer.ts"
   },
   "scripts": {
-    "dev": "varlock run --path ../.. -- node --watch src/server.ts",
-    "start": "node src/server.ts",
     "test": "vp test"
   },
   "dependencies": {
@@ -17,12 +15,10 @@
     "@body-os/core": "workspace:*",
     "@body-os/domain": "workspace:*",
     "@body-os/mail": "workspace:*",
-    "@effect/platform-node": "catalog:",
-    "@effect/sql-pg": "catalog:",
-    "effect": "catalog:",
-    "pg": "8.23.1"
+    "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "vite-plus": "catalog:"
   }
