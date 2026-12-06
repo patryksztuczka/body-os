@@ -44,7 +44,7 @@ pnpm -s device help
 pnpm -s device help react-native
 ```
 
-Give the run its own session and point it at this checkout's Metro, so the app loads this worktree's bundle. `LAUNCH` is the link `expo run:ios` opens the app with; it keeps the development client's floating menu button off the header, where it covers Sign out:
+Give the run its own session and point it at this checkout's Metro, so the app loads this worktree's bundle. `LAUNCH` is the link `expo run:ios` opens the app with; it keeps the development client's floating menu button off the top right corner, where it covers the account orb:
 
 ```sh
 METRO="$(node -p 'require("./.dev/state.json").ports.metro')"
@@ -56,15 +56,15 @@ pnpm -s device open com.bodyos.app.dev --platform ios --device "iPhone 18 Pro" -
 pnpm -s device fill 'id="sign-in-email"' "demo@example.com" --session "$SESSION" --settle
 pnpm -s device fill 'id="sign-in-password"' "demo12345" --session "$SESSION" --settle
 pnpm -s device press 'id="sign-in-submit"' --session "$SESSION" --settle
-pnpm -s device wait 'id="home-screen"' 10000 --session "$SESSION"
-pnpm -s device screenshot "$EVIDENCE/mobile-home.png" --session "$SESSION"
+pnpm -s device wait 'id="today-screen"' 10000 --session "$SESSION"
+pnpm -s device screenshot "$EVIDENCE/mobile-today.png" --session "$SESSION"
 ```
 
 If the `wait` times out on "Save Password?", iOS is asking over the app: `press 'role="button" label="Not Now"'` and wait again.
 
 Then open the feature file for what you changed and follow its steps:
 
-- [features/home.md](features/home.md): sign in, the Home screen, sign out
+- [features/tabs.md](features/tabs.md): sign in, the four tabs, the account sheet, sign out
 
 Select controls by `id="<testID>"`. Every control in `apps/mobile/src` has one (the `@body-os/frontend/accessible-controls` lint rule, [mobile.md](../../../docs/operations/mobile.md#accessibility-and-test-ids)); read them from the screen's source or from `snapshot -i`. A ref like `@e3` comes from your own latest snapshot and goes stale after every change on the screen. Every relaunch needs the same `--metro-port` and `--launch-url`. After a JavaScript change, `pnpm -s device metro reload --session "$SESSION"` loads it without a rebuild.
 
@@ -90,9 +90,9 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 
 ## When the app lies
 
-- **Sign out does nothing.** The tap landed on the development client's floating menu button, which opens the Expo menu ("Reload", "Go home") instead. The app was opened without `--launch-url "$LAUNCH"`; close the menu with `press 'role="button" label="Close"'` and relaunch with it.
+- **The account orb does nothing.** The tap landed on the development client's floating menu button, which opens the Expo menu ("Reload", "Go home") instead. The app was opened without `--launch-url "$LAUNCH"`; close the menu with `press 'role="button" label="Close"'` and relaunch with it.
 - **Sign-in seems to hang.** iOS shows "Save Password?" over the app after the first sign-in on a simulator, and `wait` times out behind it. Dismiss it with `press 'role="button" label="Not Now"'`; the plain `label="Not Now"` matches three elements.
-- The app keeps its session in the keychain across launches, so `open --relaunch` may land on Home, not on the sign-in screen. Sign out first (`id="sign-out"`) when the flow starts signed out.
+- The app keeps its session in the keychain across launches, so `open --relaunch` may land on Dziś, not on the sign-in screen. Sign out first (`id="account-open"`, then `id="sign-out"`) when the flow starts signed out.
 - A stale bundle from another worktree's Metro looks like your change did nothing. Check that the `--metro-port` matches `node scripts/dev.mjs ports`.
 - **A 401 that looks like an empty list.** The api answers 401 when the cookie did not reach it; the app then drops the session and shows sign-in with a "Sesja wygasła" note. Check `.dev/logs/api.log` for `401` before you believe an empty list.
 - **Data that only lives in the atom.** A mutation that forgets its reactivity key looks right until a relaunch. Relaunch after every write you check.

@@ -1,16 +1,29 @@
 import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
+import { CheckInsService } from "@body-os/core/context";
+import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
 import { HttpRouter } from "effect/http";
 
+import {
+  callTool,
+  JsonRpcError,
+  listTools,
+  ProgramResult,
+  read,
+  RESOURCE,
+  ORIGIN,
+  send,
+  ToolError,
+  ToolList,
+  ToolResult,
+} from "../testing/mcp.ts";
 import { McpLayer } from "./mcp.layer.ts";
 
-const ORIGIN = "http://localhost:23500";
-
-const RESOURCE = `${ORIGIN}/api/mcp`;
+const ALICE = "Bearer alice-token";
 
 const alice = new User({
   id: UserId.make("user-alice"),
@@ -28,12 +41,17 @@ const AuthWithAccessTokens = Layer.mock(Auth)({
   }),
 });
 
+const CheckInsServiceFake = Layer.mock(CheckInsService)({
+  get: (_userId, day) => Effect.fail(new CheckInNotFoundError({ day })),
+});
+
 const AuthWithoutBaseUrl = Layer.mock(Auth)({ mcpResourceServer: Option.none() });
 
 const serve = (auth: Layer.Layer<Auth>) =>
   Effect.gen(function* () {
     const { handler, dispose } = HttpRouter.toWebHandler(
       McpLayer.pipe(
+        Layer.provide(CheckInsServiceFake),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -44,99 +62,6 @@ const serve = (auth: Layer.Layer<Auth>) =>
 
     return handler;
   });
-
-const PROTOCOL_VERSION = "2026-07-28";
-
-const mcpRequest = (
-  method: "tools/list" | "tools/call",
-  params: { readonly name?: string; readonly arguments?: { readonly [key: string]: Json } },
-  authorization?: string,
-) =>
-  new Request(RESOURCE, {
-    method: "POST",
-    headers: {
-      accept: "application/json, text/event-stream",
-      "content-type": "application/json",
-      "mcp-protocol-version": PROTOCOL_VERSION,
-      "mcp-method": method,
-      ...(params.name === undefined ? undefined : { "mcp-name": params.name }),
-      ...(authorization === undefined ? undefined : { authorization }),
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method,
-      params: {
-        ...params,
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
-          "io.modelcontextprotocol/clientCapabilities": {},
-          "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
-        },
-      },
-    }),
-  });
-
-type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | ReadonlyArray<Json>
-  | { readonly [key: string]: Json };
-
-const listTools = (authorization?: string) => mcpRequest("tools/list", {}, authorization);
-
-const callTool = (name: string, args: { readonly [key: string]: Json }) =>
-  mcpRequest("tools/call", { name, arguments: args }, "Bearer alice-token");
-
-const JsonRpcError = Schema.Struct({
-  error: Schema.Struct({ code: Schema.Finite, message: Schema.String }),
-  id: Schema.Null,
-});
-
-const ToolList = Schema.Struct({
-  result: Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) }),
-});
-
-const ToolResult = <S extends Schema.Top>(structuredContent: S) =>
-  Schema.Struct({
-    result: Schema.Struct({
-      isError: Schema.optional(Schema.Boolean),
-      structuredContent,
-      content: Schema.Array(Schema.Struct({ type: Schema.Literal("text"), text: Schema.String })),
-    }),
-  });
-
-const ToolError = Schema.Struct({
-  result: Schema.Struct({
-    isError: Schema.Literal(true),
-    content: Schema.Array(Schema.Struct({ type: Schema.Literal("text"), text: Schema.String })),
-  }),
-});
-
-const ProgramResult = Schema.Struct({
-  result: Schema.Array(Schema.String),
-  toolCalls: Schema.Array(Schema.String),
-});
-
-const lastMessage = (body: string, contentType: string | null) =>
-  contentType?.startsWith("text/event-stream") === true
-    ? (body
-        .split("\n")
-        .filter((line) => line.startsWith("data: "))
-        .at(-1)
-        ?.slice("data: ".length) ?? "")
-    : body;
-
-const read = <S extends Schema.Top>(schema: S, response: Response) =>
-  Effect.promise(() => response.text()).pipe(
-    Effect.map((body) => lastMessage(body, response.headers.get("content-type"))),
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
-  );
-
-const send = (handler: (request: Request) => Promise<Response>, request: Request) =>
-  Effect.promise(() => handler(request));
 
 describe("McpLayer with access tokens", () => {
   it.effect("refuses a request without an access token with an RFC 9728 challenge", () =>
@@ -176,7 +101,7 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity tools and code mode", () =>
+  it.effect("lists the Identity and Context tools and code mode", () =>
     Effect.gen(function* () {
       const handler = yield* serve(AuthWithAccessTokens);
 
@@ -187,7 +112,15 @@ describe("McpLayer with access tokens", () => {
 
       assert.deepStrictEqual(
         result.tools.map((tool) => tool.name),
-        ["getCurrentUser", "search", "execute"],
+        [
+          "getCurrentUser",
+          "body_os.log_daily_context",
+          "body_os.get_check_in",
+          "body_os.list_check_ins",
+          "body_os.list_tags",
+          "search",
+          "execute",
+        ],
       );
     }),
   );
@@ -198,7 +131,7 @@ describe("McpLayer with access tokens", () => {
 
       const { result } = yield* read(
         ToolResult(User),
-        yield* send(handler, callTool("getCurrentUser", {})),
+        yield* send(handler, callTool(ALICE, "getCurrentUser", {})),
       );
 
       assert.isFalse(result.isError ?? false);
@@ -215,7 +148,7 @@ describe("McpLayer with access tokens", () => {
         ToolResult(ProgramResult),
         yield* send(
           handler,
-          callTool("execute", {
+          callTool(ALICE, "execute", {
             code: "const user = await tools.getCurrentUser({}); return [user.name, user.email];",
           }),
         ),
@@ -233,10 +166,30 @@ describe("McpLayer with access tokens", () => {
 
       const { result } = yield* read(
         ToolError,
-        yield* send(handler, callTool("execute", { code: 'throw new Error("no such tool");' })),
+        yield* send(
+          handler,
+          callTool(ALICE, "execute", { code: 'throw new Error("no such tool");' }),
+        ),
       );
 
       assert.include(result.content.map((part) => part.text).join(""), "no such tool");
+    }),
+  );
+
+  it.effect("returns CheckInNotFoundError as a tool error result", () =>
+    Effect.gen(function* () {
+      const handler = yield* serve(AuthWithAccessTokens);
+
+      const { result } = yield* read(
+        ToolError,
+        yield* send(handler, callTool(ALICE, "body_os.get_check_in", { day: "2026-12-06" })),
+      );
+
+      const error = yield* Schema.decodeEffect(Schema.fromJsonString(CheckInNotFoundError))(
+        result.content.map((part) => part.text).join(""),
+      );
+
+      assert.strictEqual(error.day, "2026-12-06");
     }),
   );
 });

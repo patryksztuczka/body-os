@@ -6,13 +6,15 @@
     "./app": "./src/app.layer.ts"
   },
   "scripts": {
-    "test": "vp test"
+    "test": "vp test --project unit",
+    "test:integration": "vp test --project integration"
   },
   "dependencies": {
     "@alchemy.run/better-auth": "catalog:",
     "@body-os/auth": "workspace:*",
     "@body-os/capability": "workspace:*",
     "@body-os/core": "workspace:*",
+    "@body-os/database": "workspace:*",
     "@body-os/domain": "workspace:*",
     "@body-os/mail": "workspace:*",
     "effect": "catalog:"
