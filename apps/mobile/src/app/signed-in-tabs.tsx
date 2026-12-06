@@ -81,6 +81,7 @@ const TabFrame = ({
           paddingHorizontal: 20,
         }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>

@@ -157,6 +157,24 @@ describe("CheckInPrompt", () => {
     expect(logged).toStrictEqual([{ tags: ["ekrany", "joga"], note: "Ciężki dzień" }]);
   });
 
+  it("adds nothing and shows no error for an empty custom Tag, and refuses a too long one", async () => {
+    renderPrompt(checkInsInMemory().clients);
+    await screen.findByText("Zacznij");
+    tap("today-check-in-action");
+
+    fireEvent.change(screen.getByTestId("check-in-custom-tag"), { target: { value: "   " } });
+    tap("check-in-custom-tag-add");
+
+    expect(screen.queryByText("Tag ma od 1 do 40 znaków.")).toBeNull();
+
+    fireEvent.change(screen.getByTestId("check-in-custom-tag"), {
+      target: { value: "x".repeat(41) },
+    });
+    tap("check-in-custom-tag-add");
+
+    expect(screen.getByText("Tag ma od 1 do 40 znaków.")).toBeTruthy();
+  });
+
   it("keeps the sheet open and says why when the save fails", async () => {
     const { felt, haptics } = recordingHaptics();
 

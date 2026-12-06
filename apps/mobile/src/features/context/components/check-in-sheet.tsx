@@ -43,6 +43,8 @@ const CustomTag = ({
   const [invalid, setInvalid] = useState(false);
 
   const add = () => {
+    if (text.trim() === "") return;
+
     const tag = customTagFrom(text);
 
     if (Option.isNone(tag)) {
@@ -138,6 +140,7 @@ const CheckInForm = ({
         className="flex-1"
         contentContainerClassName="gap-4 p-5 pb-12"
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         testID="check-in-sheet"
       >
         <View className="flex-row items-start gap-4">
