@@ -137,7 +137,7 @@ _Avoid_: Log, log item, record, Check-in (Context's word), Weigh-in (Body's word
 _Polski_: Wpis; pozycja
 
 **Eaten At**:
-The time of day the User ate a Food Entry, on its Day. It defaults to the moment the User logs it.
+The moment the User ate a Food Entry, with the UTC offset their phone had then. Its date in that offset is the Food Entry's Day, and its hour picks the default Meal (Nutrition ADR 0007). It defaults to the moment the User logs it.
 _Avoid_: Timestamp, logged at, created at, time (alone)
 _Polski_: Godzina
 
@@ -152,7 +152,7 @@ _Avoid_: Diary, food log, daily log, Daily Telemetry (Telemetry's)
 _Polski_: Dzień
 
 **Intake**:
-The Calories and Nutrition Values of a Day's or a Meal's Food Entries added up.
+The Calories and Nutrition Values of a Day's or a Meal's Food Entries added up. A Food Entry's Intake is its Amount times its Nutrition Snapshot, rounded to whole kcal and tenths of a gram, and a Meal and a Day add up those rounded values, so the numbers on the screen add up.
 _Avoid_: Consumption, total (alone), eaten, calories in
 _Polski_: Zjedzone; Średnio jesz
 
@@ -162,7 +162,7 @@ _Avoid_: Left, budget, balance (Energy Balance is Diagnostics' word)
 _Polski_: Zostało na dziś; Ponad cel o
 
 **Full Day**:
-A Day the User closed, saying its Food Entries hold everything they ate. Every other Day is incomplete, and only Full Days reach [Energy Expenditure](../diagnostics/GLOSSARY.md#energy). Closing a Day leaves a **Day Closure**: the Day and the moment it was closed. Reopening removes it.
+A Day the User closed, saying its Food Entries hold everything they ate. Every other Day is incomplete, and only Full Days reach [Energy Expenditure](../diagnostics/GLOSSARY.md#energy). Closing a Day leaves a **Day Closure**: the Day and the moment it was closed. Reopening removes it. A Full Day takes no new, changed or deleted Food Entries until it is reopened, and a Day without Food Entries cannot be closed.
 _Avoid_: Complete day, finished day, locked day, logged day
 _Polski_: Pełny dzień (Tak, dzień pełny), Dzień zamknięty, otwórz ponownie; dzień niepełny
 

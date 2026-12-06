@@ -9,6 +9,7 @@ Find what you need by who you are.
 - [Body and blood tests](user/body.md)
 - [The daily check-in](user/check-in.md)
 - [Strength training](user/training.md)
+- [Food log and goal](user/nutrition.md)
 - [Patterns and experiments](user/patterns-and-experiments.md)
 - [Today and period analysis](user/today-and-analysis.md)
 
