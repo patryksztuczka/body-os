@@ -28,5 +28,6 @@
     {
       "path": "../../packages/ui"
     }
-  ]
+  ],
+  "exclude": ["src/**/*.test.tsx", "src/test"]
 }
