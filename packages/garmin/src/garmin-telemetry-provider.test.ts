@@ -1,9 +1,9 @@
 import { ProviderConnectionStore, TelemetryProvider } from "@body-os/core/telemetry";
 import type { EncryptedProviderConnection } from "@body-os/core/telemetry";
 import { UserId } from "@body-os/domain/identity/user";
-import { Day, ProviderConnectionId } from "@body-os/domain/telemetry/telemetry";
+import { Day, ExternalActivityId, ProviderConnectionId } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Redacted } from "effect";
+import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -530,6 +530,77 @@ describe("GarminTelemetryProvider", () => {
       ).pipe(Effect.provide(Layer.mergeAll(MockHttp, MockConnections)), Effect.flip);
 
       assert.strictEqual(error._tag, "TelemetryProviderAuthError");
+    }),
+  );
+
+  it.effect("downloads an Activity's original file and answers none when Garmin has none", () =>
+    Effect.gen(function* () {
+      const now = DateTime.makeUnsafe("2026-11-10T08:00:00.000Z");
+      yield* TestClock.setTime(now.epochMilliseconds);
+
+      const stored = yield* makeStoredConnection(
+        makeCredentials("access-token-valid", "2026-11-10T20:00:00.000Z"),
+        now,
+      );
+
+      const seen: Array<string> = [];
+
+      const MockHttp = Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make((request, url) => {
+          seen.push(`${url.pathname} ${request.headers["authorization"] ?? ""}`);
+
+          return Effect.succeed(
+            url.pathname.endsWith("/123")
+              ? HttpClientResponse.fromWeb(request, new Response(new Uint8Array([80, 75, 3, 4])))
+              : textResponse(request, "", 404),
+          );
+        }),
+      );
+
+      const MockConnections = Layer.mock(ProviderConnectionStore, {
+        findByUserAndProvider: () => Effect.succeedSome(stored),
+      });
+
+      const [found, missing] = yield* Effect.gen(function* () {
+        const provider = yield* TelemetryProvider;
+
+        return yield* Effect.all([
+          provider.readActivityFile(alice, ExternalActivityId.make("123")),
+          provider.readActivityFile(alice, ExternalActivityId.make("404")),
+        ]);
+      }).pipe(
+        Effect.provide(
+          GarminTelemetryProvider.layer(testOptions).pipe(
+            Layer.provide(Layer.mergeAll(MockHttp, MockConnections)),
+          ),
+        ),
+      );
+
+      assert.deepStrictEqual(seen, [
+        "/download-service/files/activity/123 Bearer access-token-valid",
+        "/download-service/files/activity/404 Bearer access-token-valid",
+      ]);
+      assert.deepStrictEqual(
+        Option.map(found, (file) => [...file]),
+        Option.some([80, 75, 3, 4]),
+      );
+      assert.isTrue(Option.isNone(missing));
+    }),
+  );
+
+  it.effect("fails every read with TelemetryProviderUnavailableError when not configured", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.gen(function* () {
+        const provider = yield* TelemetryProvider;
+
+        return yield* provider.readRange(alice, {
+          from: Day.make("2026-11-10"),
+          to: Day.make("2026-11-10"),
+        });
+      }).pipe(Effect.provide(GarminTelemetryProvider.layerNotConfigured), Effect.flip);
+
+      assert.strictEqual(error._tag, "TelemetryProviderUnavailableError");
     }),
   );
 });

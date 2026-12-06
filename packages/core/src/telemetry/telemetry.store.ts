@@ -7,6 +7,7 @@ import type {
   Day,
   DayRange,
   ExternalActivityId,
+  TelemetryCoverage,
   TelemetryProviderKind,
 } from "@body-os/domain/telemetry/telemetry";
 import { Context } from "effect";
@@ -63,6 +64,9 @@ export interface TelemetryStoreApi {
     userId: UserId,
     range: DayRange,
   ) => Effect.Effect<ReadonlyArray<Activity>, TelemetryStorageError>;
+  readonly findCoverage: (
+    userId: UserId,
+  ) => Effect.Effect<TelemetryCoverage, TelemetryStorageError>;
 }
 
 export class TelemetryStore extends Context.Service<TelemetryStore, TelemetryStoreApi>()(

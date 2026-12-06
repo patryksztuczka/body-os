@@ -6,10 +6,11 @@ import { Command } from "effect/cli";
 import { DbCommand } from "./commands/db.ts";
 import { HealthCommand } from "./commands/health.ts";
 import { OpenApiCommand } from "./commands/openapi.ts";
+import { TelemetryCommand } from "./commands/telemetry.ts";
 
 Command.make("body-os").pipe(
   Command.withDescription("body-os command line"),
-  Command.withSubcommands([DbCommand, OpenApiCommand, HealthCommand]),
+  Command.withSubcommands([DbCommand, OpenApiCommand, HealthCommand, TelemetryCommand]),
   Command.run({ version: "0.0.0" }),
   Effect.provide(NodeServices.layer),
   NodeRuntime.runMain,

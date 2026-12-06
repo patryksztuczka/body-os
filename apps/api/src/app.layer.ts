@@ -4,14 +4,18 @@ import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, utcDayFromDateTime } from "@body-os/core/diagnostics";
 import type { Mailer } from "@body-os/core/mail";
+import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import {
   BodyRepository,
   CheckInRepository,
   DiagnosticsRepository,
+  ProviderConnectionRepository,
+  TelemetryDatabaseLayer,
   TelemetryRepository,
   TrainingRepository,
 } from "@body-os/database";
+import { GarminTelemetryProvider } from "@body-os/garmin";
 import { CloudflareEmailMailer, MailpitMailer } from "@body-os/mail";
 import type { CloudflareEmailBinding } from "@body-os/mail";
 import { Config, DateTime, Effect, Layer } from "effect";
@@ -27,14 +31,35 @@ const DiagnosticsLayer = DiagnosticsService.layer.pipe(
   Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
 );
 
+const SCHEDULED_SYNC_DAYS = 3;
+
+const TelemetryLayer = TelemetryService.layer.pipe(Layer.provide(TelemetryDatabaseLayer));
+
+const TelemetryProviderLayer = GarminTelemetryProvider.layerConfig.pipe(
+  Layer.provide(ProviderConnectionRepository.layer),
+);
+
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(BodyService.layer),
   Layer.provide(BodyRepository.layer),
   Layer.provide(CheckInsService.layer),
   Layer.provide(CheckInRepository.layer),
+  Layer.provide(TelemetryLayer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),
 );
+
+export const ScheduledTelemetrySync = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
+  Effect.gen(function* () {
+    const telemetry = yield* TelemetryService;
+    const range = lastDays(dayOf(yield* DateTime.now), SCHEDULED_SYNC_DAYS);
+    const report = yield* telemetry.syncActiveConnections(range);
+
+    yield* Effect.logInfo("Scheduled telemetry sync finished", { ...range, ...report });
+  }).pipe(
+    Effect.tapCause((cause) => Effect.logError("Scheduled telemetry sync failed", cause)),
+    Effect.provide(TelemetryLayer.pipe(Layer.provide(TelemetryProviderLayer), Layer.provide(sql))),
+  );
 
 const isAuthPath = (pathname: string) =>
   pathname === "/api/auth" ||
@@ -72,7 +97,11 @@ export const ApiHandler = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
     const auth = yield* Auth;
 
     const app = yield* HttpRouter.toHttpEffect(
-      AppLayer.pipe(Layer.provide(sql), Layer.provide(SocialSignIn.layerConfig)),
+      AppLayer.pipe(
+        Layer.provide(TelemetryProviderLayer),
+        Layer.provide(sql),
+        Layer.provide(SocialSignIn.layerConfig),
+      ),
     );
 
     return {
