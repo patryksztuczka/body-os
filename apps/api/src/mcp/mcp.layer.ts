@@ -3,6 +3,7 @@ import { toToolkitHandlers } from "@body-os/capability";
 import { toCodeMode, toCodeModeHandlers } from "@body-os/capability/code-mode";
 import { BodyToolkit } from "@body-os/domain/body/body.contracts";
 import { ContextToolkit } from "@body-os/domain/context/context.contracts";
+import { DiagnosticsToolkit } from "@body-os/domain/diagnostics/diagnostics.contracts";
 import { CurrentUser } from "@body-os/domain/identity/current-user";
 import { IdentityToolkit } from "@body-os/domain/identity/identity.contracts";
 import { TelemetryToolkit } from "@body-os/domain/telemetry/telemetry.contracts";
@@ -12,6 +13,7 @@ import { McpProtocol, McpServer } from "effect/ai";
 
 import { BodyCapabilities } from "../capabilities/body.capabilities.ts";
 import { ContextCapabilities } from "../capabilities/context.capabilities.ts";
+import { DiagnosticsCapabilities } from "../capabilities/diagnostics.capabilities.ts";
 import { IdentityCapabilities } from "../capabilities/identity.capabilities.ts";
 import { TelemetryCapabilities } from "../capabilities/telemetry.capabilities.ts";
 import { TrainingCapabilities } from "../capabilities/training.capabilities.ts";
@@ -29,6 +31,7 @@ const CodeMode = toCodeMode([
   ...ContextCapabilities,
   ...TelemetryCapabilities,
   ...TrainingCapabilities,
+  ...DiagnosticsCapabilities,
 ]);
 
 export const McpLayer = Layer.mergeAll(
@@ -46,6 +49,9 @@ export const McpLayer = Layer.mergeAll(
   ),
   McpServer.toolkit(TrainingToolkit).pipe(
     Layer.provide(toToolkitHandlers(TrainingToolkit, TrainingCapabilities, [CurrentUser])),
+  ),
+  McpServer.toolkit(DiagnosticsToolkit).pipe(
+    Layer.provide(toToolkitHandlers(DiagnosticsToolkit, DiagnosticsCapabilities, [CurrentUser])),
   ),
   McpServer.toolkit(CodeMode.toolkit).pipe(
     Layer.provide(toCodeModeHandlers(CodeMode, [CurrentUser])),

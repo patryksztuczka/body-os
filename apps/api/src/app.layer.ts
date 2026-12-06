@@ -2,7 +2,11 @@ import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
-import { DiagnosticsService, utcDayFromDateTime } from "@body-os/core/diagnostics";
+import {
+  DiagnosticsService,
+  ExperimentsService,
+  utcDayFromDateTime,
+} from "@body-os/core/diagnostics";
 import type { Mailer } from "@body-os/core/mail";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
@@ -10,6 +14,7 @@ import {
   BodyRepository,
   CheckInRepository,
   DiagnosticsRepository,
+  ExperimentRepository,
   ProviderConnectionRepository,
   TelemetryDatabaseLayer,
   TelemetryRepository,
@@ -40,6 +45,10 @@ const TelemetryProviderLayer = GarminTelemetryProvider.layerConfig.pipe(
 );
 
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
+  Layer.provide(DiagnosticsService.layer),
+  Layer.provide(ExperimentsService.layer),
+  Layer.provide(DiagnosticsRepository.layer),
+  Layer.provide(ExperimentRepository.layer),
   Layer.provide(BodyService.layer),
   Layer.provide(BodyRepository.layer),
   Layer.provide(CheckInsService.layer),
@@ -47,6 +56,7 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(TelemetryLayer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),
+  Layer.provide(TelemetryRepository.layer),
 );
 
 export const ScheduledTelemetrySync = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>

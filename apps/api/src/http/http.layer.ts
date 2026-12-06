@@ -6,6 +6,7 @@ import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 
 import { BodyCapabilities } from "../capabilities/body.capabilities.ts";
 import { ContextCapabilities } from "../capabilities/context.capabilities.ts";
+import { DiagnosticsCapabilities } from "../capabilities/diagnostics.capabilities.ts";
 import { IdentityCapabilities } from "../capabilities/identity.capabilities.ts";
 import { TelemetryCapabilities } from "../capabilities/telemetry.capabilities.ts";
 import { TrainingCapabilities } from "../capabilities/training.capabilities.ts";
@@ -22,6 +23,7 @@ export const HttpLayer = Layer.mergeAll(
       toHttpApiHandlers(Api, "context", ContextCapabilities),
       toHttpApiHandlers(Api, "telemetry", TelemetryCapabilities),
       toHttpApiHandlers(Api, "training", TrainingCapabilities),
+      toHttpApiHandlers(Api, "diagnostics", DiagnosticsCapabilities),
     ]),
     Layer.provide(HttpAuthenticationLayer),
   ),
