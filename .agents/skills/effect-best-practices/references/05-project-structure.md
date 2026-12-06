@@ -26,10 +26,9 @@ packages/core/src/                   # bounded contexts: services, ports, pure f
     todo.service.ts                  # TodosService
     todo.service.test.ts             # unit tests, Layer.mock for single failures
     todo-title.ts                    # pure functions
-  mail/
-    index.ts                         # @body-os/core/mail
-    mailer.ts                        # port Mailer
-    templates/                       # pure functions from data to subject, HTML and text
+  identity/
+    index.ts                         # @body-os/core/identity
+    user.store.ts                    # port UserStore; better-auth owns the rest of Identity
 
 packages/database/                   # adapter: the only SQL (root ADR 0003)
   src/
@@ -38,7 +37,6 @@ packages/database/                   # adapter: the only SQL (root ADR 0003)
     todo.repository.integration.test.ts
     testing/pg-test.ts               # Testcontainers Postgres layer (12)
   migrations/                        # NNNN_name.sql, app and better-auth tables (root ADR 0011)
-packages/mail/src/                   # adapters: Mailpit and Cloudflare Email Service provide Mailer
 packages/auth/src/                   # adapter: better-auth, the authentication middleware layers
 packages/capability/src/             # defineContract, implement, the projections onto each transport (root ADR 0014)
 packages/client-runtime/src/         # what the apps share: api clients per context, their atoms (x.atoms.ts), clientRuntime, ApiOrigin, SessionExpiry
@@ -92,7 +90,7 @@ A port that is not storage is named after its job: `PasswordHasher`, `MailSender
 | a core module → its own files, another module's or context's `index.ts`, `@body-os/domain`                                                     | yes     |                                                                                                                 |
 | a core module → a file inside another module or context                                                                                        | no      | `@body-os/effect/module-boundaries`                                                                             |
 | a core module → a root file (`app.layer.ts`), tests included                                                                                   | no      | `@body-os/effect/module-boundaries` (`rootFiles`)                                                               |
-| a core module → `@body-os/auth`, `@body-os/mail`, `better-auth`, `alchemy`, `pg`, `fetch`, `node:http`                                         | no      | `@body-os/effect/no-domain-adapters`                                                                            |
+| a core module → `@body-os/auth`, `@body-os/garmin`, `better-auth`, `alchemy`, `pg`, `fetch`, `node:http`                                       | no      | `@body-os/effect/no-domain-adapters`                                                                            |
 | a core module, tests included → `effect/sql`, `@effect/sql-pg`, `@body-os/database`, `packages/database/`; a core file named `*.repository.ts` | no      | `@body-os/effect/no-domain-sql`                                                                                 |
 | `apps/web` → `@body-os/core` or an adapter package                                                                                             | no      | not in `apps/web/package.json`, so pnpm cannot resolve it                                                       |
 | any file outside `tools/oxlint` → `node:fs`, `node:path`, `node:child_process`, `node:timers`                                                  | no      | Effect diagnostic `nodeBuiltinImport`                                                                           |
@@ -172,11 +170,11 @@ export const TodoRepository = {
 
 ### structure.ids: the service id mirrors the path
 
-The id is the package's import path without the `@`, then the path below `src`, then the class: `@body-os/core/todos` holds `body-os/core/mail/Mailer` (`@body-os/effect/service-id-matches-path`, which can autofix it):
+The id is the package's import path without the `@`, then the path below `src`, then the class: `@body-os/core/telemetry` holds `body-os/core/telemetry/TelemetryService` (`@body-os/effect/service-id-matches-path`, which can autofix it):
 
 | Source root              | Id prefix            | Example                               |
 | ------------------------ | -------------------- | ------------------------------------- |
-| `packages/core/src`      | `body-os/core/`      | `body-os/core/mail/Mailer`            |
+| `packages/core/src`      | `body-os/core/`      | `body-os/core/identity/UserStore`     |
 | `packages/<adapter>/src` | `body-os/<adapter>/` | `body-os/auth/Auth`                   |
 | `packages/domain/src`    | `body-os/domain/`    | `body-os/domain/identity/CurrentUser` |
 

@@ -5,7 +5,7 @@ Who is calling. Identity owns the people who can sign in, how they prove who the
 ## Language
 
 **User**:
-A person who can sign in. Every other context refers to a User by id only.
+A person who can sign in. body-os has one, its owner. Every other context refers to a User by id only.
 _Avoid_: Account, member, customer, profile
 
 **Sign-in**:
@@ -13,23 +13,15 @@ Proving to the system that you are a User, which starts a Session. The starter o
 _Avoid_: Login, log in, authenticate (as a noun)
 
 **Sign-up**:
-Becoming a User. It ends with a Verification link sent to the User's email; the User is signed in once they open it.
+Becoming a User. Only the owner does it, from the command line; no page and no Social sign-in creates a User (root ADR 0017).
 _Avoid_: Register, create account
 
-**Verified email**:
-An email address the User proved they read by opening a Verification link. Sign-in with email and password refuses a User whose email is not verified and sends a new link.
-_Avoid_: Confirmed, activated
-
-**Verification link**:
-The link in the confirmation mail that verifies the email and signs the User in. It works for 24 hours.
-_Avoid_: Activation link, magic link
-
-**Password reset**:
-Choosing a new password through a link sent by mail. The link works for one hour and once; the old password keeps working until the new one is set.
-_Avoid_: Password recovery, forgot password (as a noun)
+**Password change**:
+The owner replacing a User's password from the command line. There is no reset link and no mail (root ADR 0017).
+_Avoid_: Password reset, password recovery, forgot password (as a noun)
 
 **Social sign-in**:
-Sign-in through GitHub or Google instead of a password, offered only when the deployment configures that provider.
+Sign-in through GitHub or Google instead of a password, offered only when the deployment configures that provider. It signs in an existing User and never creates one.
 _Avoid_: OAuth login, SSO
 
 **Session**:

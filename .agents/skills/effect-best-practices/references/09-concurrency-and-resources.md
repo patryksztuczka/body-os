@@ -31,10 +31,10 @@ static readonly layer = Layer.effect(
   this,
   Effect.gen(function* () {
     const inflight = yield* FiberSet.make();
-    const submit = Effect.fn("Mailer.submit")(function* (message: OutgoingMail) {
-      yield* FiberSet.run(inflight, send(message));
+    const submit = Effect.fn("FitArchiveUploader.submit")(function* (file: FitFile) {
+      yield* FiberSet.run(inflight, upload(file));
     });
-    return Mailer.of({ submit });
+    return FitArchiveUploader.of({ submit });
   }),
 );
 ```

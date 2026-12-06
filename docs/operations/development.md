@@ -6,19 +6,26 @@ You need Node 26.13.0 (`.node-version`), pnpm 11.28.9 and Docker.
 
 ```sh
 pnpm install     # also installs the Git hooks
-pnpm dev         # Postgres and Mailpit in Docker, migrations, the api Worker via alchemy dev, the web app via vp dev
-pnpm dev:doctor  # in a second terminal: checks the stack and creates and verifies demo@example.com / demo12345
+pnpm dev         # Postgres in Docker, migrations, the api Worker via alchemy dev, the web app via vp dev
+pnpm dev:doctor  # in a second terminal: checks the stack, creates demo@example.com / demo12345 and signs in as it
 ```
 
-`pnpm dev` prints the URLs. Open the web URL and sign in as the demo user; you land on the MCP page. The CLI's `db migrate` command applies `packages/database/migrations/` to the local database on every start.
+`pnpm dev` prints the URLs. Sign in as the demo user wherever the app asks, such as the consent step an AI assistant opens, or the mobile app. The CLI's `db migrate` command applies `packages/database/migrations/` to the local database on every start.
 
-Ports come from a hash of the checkout path, so two worktrees can run `pnpm dev` at once. Each checkout gets its own Compose project, database and Mailpit inbox. [AGENTS.md](../../AGENTS.md#commands) lists where the state and logs live and the variables that override the ports.
+Ports come from a hash of the checkout path, so two worktrees can run `pnpm dev` at once. Each checkout gets its own Compose project and database. [AGENTS.md](../../AGENTS.md#commands) lists where the state and logs live and the variables that override the ports.
 
 `pnpm dev:status` shows what is running, `pnpm dev:stop` stops it, and `pnpm db:down` also stops this checkout's Postgres.
 
-## Mail
+## Users
 
-Every mail the app sends locally, such as the account confirmation and the password reset, lands in Mailpit at the `mail` URL `pnpm dev` prints. Nothing leaves your machine (root ADR 0006).
+body-os has no Sign-up page and sends no mail (root ADR 0017). Add a User, or change their password, from the command line against this checkout's database:
+
+```sh
+pnpm cli user create --email you@example.com --name "Your name"
+pnpm cli user set-password --email you@example.com
+```
+
+Both ask for the password. `--password` works too, but it lands in your shell history and pnpm prints it with the command. A new GitHub or Google account signs in only when its email matches a User who already exists.
 
 ## Environment
 

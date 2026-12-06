@@ -28,7 +28,7 @@ In CI, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead. Alchemy k
 pnpm run deploy      # plain `pnpm deploy` is a pnpm built-in
 ```
 
-The deploy builds every package, applies `packages/database/migrations/` to `DATABASE_URL` with `cli db migrate` (root ADR 0011), then runs `alchemy deploy` on `apps/infra/alchemy.run.ts`. The stack creates the Hyperdrive connection, the R2 `Archives` bucket for telemetry `.fit` archives and lab PDFs, generates better-auth's signing secret, and deploys the Worker with `apps/web/dist` as its static assets and both Cron Triggers (telemetry sync every 2 hours, nightly diagnostics at 03:00 UTC). Requests to `/api/*` and `/.well-known/*` reach the Worker first; every other path is the web app. Set `WORKER_DOMAIN` and `AUTH_BASE_URL` in `.env.production.local` to attach a custom domain on a Cloudflare zone and enable MCP OAuth 2.1 on that origin. `ENABLE_CODE_SANDBOX` defaults to `false` in production so deploys work on Cloudflare Workers Free (set it to `true` on Workers Paid to bind Dynamic Workers for MCP `execute`). The Worker gets the `AUTH_*`, `MAIL_*`, `GITHUB_*` and `GOOGLE_*` variables that are set. No secret goes in a committed file.
+The deploy builds every package, applies `packages/database/migrations/` to `DATABASE_URL` with `cli db migrate` (root ADR 0011), then runs `alchemy deploy` on `apps/infra/alchemy.run.ts`. The stack creates the Hyperdrive connection, the R2 `Archives` bucket for telemetry `.fit` archives and lab PDFs, generates better-auth's signing secret, and deploys the Worker with `apps/web/dist` as its static assets and both Cron Triggers (telemetry sync every 2 hours, nightly diagnostics at 03:00 UTC). Requests to `/api/*` and `/.well-known/*` reach the Worker first; every other path is the web app. Set `WORKER_DOMAIN` and `AUTH_BASE_URL` in `.env.production.local` to attach a custom domain on a Cloudflare zone and enable MCP OAuth 2.1 on that origin. `ENABLE_CODE_SANDBOX` defaults to `false` in production so deploys work on Cloudflare Workers Free (set it to `true` on Workers Paid to bind Dynamic Workers for MCP `execute`). The Worker gets the `AUTH_*`, `GITHUB_*` and `GOOGLE_*` variables that are set. No secret goes in a committed file.
 
 `pnpm --filter @body-os/infra run destroy` removes the Worker and the Hyperdrive connection.
 
@@ -36,16 +36,12 @@ The deploy builds every package, applies `packages/database/migrations/` to `DAT
 
 A deploy to a shared stage, `alchemy destroy`, and a deploy whose plan replaces or deletes a resource need the owner's approval before you run them ([AGENTS.md](../../AGENTS.md#ask-first)).
 
-## Mail transport
+## Create your User
 
-Sign-up sends a confirmation link, so a deployed api needs a way to send mail. In production the Worker sends it through Cloudflare Email Service: the stack gives the Worker a `send_email` binding named `MAIL`, and `packages/mail/src/cloudflare-email.ts` sends through it (root ADR 0006). Without `MAIL_TRANSPORT` the api refuses to start.
-
-Onboard the sending domain to Cloudflare Email Service in the dashboard, then add to `.env.production.local`:
+The deployed app has no Sign-up page and sends no mail (root ADR 0017). After the first deploy, add your User to the production database the same way the deploy runs migrations:
 
 ```sh
-MAIL_TRANSPORT=cloudflare
-MAIL_FROM_EMAIL=noreply@your-domain.example
-MAIL_FROM_NAME=body-os
+APP_ENV=production varlock run -- pnpm --silent --filter @body-os/cli start user create --email you@example.com --name "Your name"
 ```
 
-`MAIL_FROM_EMAIL` must be an address on the onboarded domain. The binding needs no API key: Cloudflare authorises it through the Worker. `pnpm dev` keeps `MAIL_TRANSPORT=mailpit`, so local mail still lands in Mailpit. With `MAIL_TRANSPORT=cloudflare` under `alchemy dev`, Alchemy's local simulator writes each message as an `.eml` file under `.alchemy/local/email` instead of sending it.
+The command asks for the password, hashes it the way better-auth does and marks the email verified, so you can sign in right away. It fails if a User with that email exists. To change the password later, run `user set-password --email you@example.com` the same way. Leave out `--password`: on the command line it ends up in your shell history.
