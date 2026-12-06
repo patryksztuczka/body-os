@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { palette } from "./palette.ts";
+
+import globalCss from "../../../global.css?raw";
+
+const tokenValue = (name: string) =>
+  new RegExp(`^\\s*--${name}:\\s*([^;]+);`, "m").exec(globalCss)?.[1];
+
+const gestaltTokens = {
+  "ink-primary": "#1b2236",
+  "ink-secondary": "#687190",
+  "ink-on-haze": "#ffffff",
+  "surface-card": "#fdfdff",
+  "surface-quiet": "#edeff8",
+  "surface-divider": "rgba(27, 34, 54, 0.085)",
+  "surface-glass": "rgba(255, 255, 255, 0.22)",
+  "surface-glass-border": "rgba(255, 255, 255, 0.36)",
+  "tint-primary": "#4355c7",
+  "tint-soft": "rgba(67, 85, 199, 0.11)",
+  "status-ok": "#1e7a56",
+  "status-ok-bg": "#e7f5ee",
+  "status-watch": "#b46218",
+  "status-watch-bg": "#fdf1e4",
+  "status-alert": "#c03a4b",
+  "status-alert-bg": "#fdecef",
+};
+
+describe("Gestalt colour tokens", () => {
+  it.each(Object.entries(gestaltTokens))("global.css defines --%s as %s", (name, value) => {
+    expect(tokenValue(name)).toBe(value);
+    expect(tokenValue(`color-${name}`)).toBe(`var(--${name})`);
+  });
+
+  it("gives SVG drawings the same colours as the CSS tokens", () => {
+    expect(palette).toStrictEqual({
+      inkPrimary: tokenValue("ink-primary"),
+      inkOnHaze: tokenValue("ink-on-haze"),
+      surfaceDivider: tokenValue("surface-divider"),
+      tintPrimary: tokenValue("tint-primary"),
+    });
+  });
+});
