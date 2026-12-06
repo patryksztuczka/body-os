@@ -10,8 +10,8 @@ tester.run("@body-os/effect/run-only-in-entry-points", runOnlyInEntryPointsRule,
       filename: "apps/cli/src/main.ts",
     },
     {
-      code: 'import { Effect } from "effect"; export default { fetch: (req) => Effect.runPromise(handle(req)) };',
-      filename: "apps/api/src/server.ts",
+      code: 'import { Effect } from "effect"; Effect.runPromise(program);',
+      filename: "apps/cli/src/main.ts",
     },
     {
       code: 'import { ManagedRuntime } from "effect"; export const runtime = ManagedRuntime.make(AppLayer);',
@@ -24,8 +24,8 @@ tester.run("@body-os/effect/run-only-in-entry-points", runOnlyInEntryPointsRule,
     },
     {
       code: 'import { Effect } from "effect"; Effect.runPromise(program);',
-      filename: "apps/api/src/server.ts",
-      options: [{ allow: ["apps/api/src/server.ts"] }],
+      filename: "apps/tools/src/main.ts",
+      options: [{ allow: ["apps/tools/src/main.ts"] }],
     },
     {
       code: 'import { Effect } from "effect";\n// BRIDGE: the external reader asks for byte ranges through Promises.\nconst run = Effect.runPromiseWith(services);',
@@ -46,7 +46,7 @@ tester.run("@body-os/effect/run-only-in-entry-points", runOnlyInEntryPointsRule,
     },
     {
       code: 'import { Effect } from "effect"; const run = Effect.runPromiseWith(services);',
-      filename: "apps/api/src/server.ts",
+      filename: "apps/cli/src/main.ts",
     },
   ],
   invalid: [

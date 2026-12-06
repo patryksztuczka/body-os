@@ -11,9 +11,6 @@ import { McpLayer } from "./mcp/mcp.layer.ts";
 
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer);
 
-export const isApiPath = (pathname: string) =>
-  pathname === "/api" || pathname.startsWith("/api/") || pathname.startsWith("/.well-known/");
-
 const isAuthPath = (pathname: string) =>
   pathname === "/api/auth" ||
   pathname.startsWith("/api/auth/") ||
@@ -27,11 +24,8 @@ const MailerLayer: Layer.Layer<Mailer, Config.ConfigError> = Layer.unwrap(
   ),
 );
 
-export const AuthLayer = <E, R, DE, DR>(
-  auth: Layer.Layer<Auth, E, R>,
-  database: Layer.Layer<AuthDatabase, DE, DR>,
-) =>
-  auth.pipe(
+export const AuthLayer = <E, R>(database: Layer.Layer<AuthDatabase, E, R>) =>
+  Auth.layer.pipe(
     Layer.provide(database),
     Layer.provide(MailerLayer),
     Layer.provide(SocialSignIn.layerConfig),

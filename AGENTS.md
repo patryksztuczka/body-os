@@ -4,7 +4,11 @@ This file is the repo law for agents and contributors: what the project is for, 
 
 ## Project thesis
 
-`body-os` is a personal health system for one user: it reads data from a Garmin watch and other sources, keeps it in Postgres, and lets an AI assistant work with it over MCP. Every operation is one Effect v4 contract served over HttpApi and MCP by one api. An iPhone app built with Expo is the daily view; the web app only signs a user in and connects AI assistants; a Node CLI runs migrations and diagnostics. What the product does is in [docs/product/spec.md](docs/product/spec.md).
+`body-os` is a personal health system for one user. It reads a Garmin watch, a smart scale through Apple Health, blood test results and a short daily check-in, keeps them in Postgres, and compares each signal with the user's own baseline using fixed rules, not a model. It answers three questions: how the body stands today, what to change, and whether a change works. An AI assistant works with all of it over MCP. What the product does is in [docs/product/spec.md](docs/product/spec.md).
+
+The domain has six bounded contexts. Identity knows who is calling, Telemetry what the watch measured, Body the weight, tape measurements and blood, Context the daily check-in, and Training the gym. Diagnostics reads those four and says what the data means. [CONTEXT-MAP.md](CONTEXT-MAP.md) draws their boundaries and links each glossary.
+
+Every operation is one Effect v4 contract served over HttpApi and MCP by one api. An iPhone app built with Expo is the daily view; the web app only signs a user in and connects AI assistants; a Node CLI runs migrations and checks.
 
 It optimises for a codebase an agent can extend without making it worse. Every rule that can be a lint rule, a type or a hook is one, so a mistake fails `pnpm verify` instead of waiting for a reviewer. Rules that cannot be checked live in one place each and are short.
 
@@ -28,7 +32,7 @@ It optimises for a codebase an agent can extend without making it worse. Every r
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm install`                                     | installs; `prepare` runs `vp config`, which installs the Git hooks                                                                                                                 |
 | `pnpm db:up`                                       | starts local Postgres in Docker                                                                                                                                                    |
-| `pnpm dev`                                         | local Postgres, the api server under `node --watch`, and `vp dev` for the web app with `/api` proxied to the api. Ports are per checkout (below)                                   |
+| `pnpm dev`                                         | local Postgres and Mailpit, the api Worker under `alchemy dev`, and `vp dev` for the web app with `/api` proxied to the api. Ports are per checkout (below)                        |
 | `pnpm check`                                       | `vp check`: oxfmt and oxlint, type-aware                                                                                                                                           |
 | `pnpm typecheck`                                   | TypeScript 7 with Effect diagnostics                                                                                                                                               |
 | `pnpm test`                                        | unit tests in every package                                                                                                                                                        |
@@ -39,7 +43,6 @@ It optimises for a codebase an agent can extend without making it worse. Every r
 | `pnpm check:doc-pins`                              | fails when a document names a version the workspace does not install                                                                                                               |
 | `pnpm check:knip`                                  | fails on unused files, exports and dependencies                                                                                                                                    |
 | `pnpm check:web-boot`                              | opens the built `apps/web/dist`, served like the api serves it, in Chrome through agent-browser; fails when a page does not mount or logs an error                                 |
-| `pnpm check:api-image`                             | builds `apps/infra/api.Dockerfile`, runs it against a throwaway Postgres migrated with `cli db migrate` and checks that it serves the api and the web app; needs Docker            |
 | `pnpm env:check`                                   | `varlock load`: validates the environment, `.env.local` included, against `.env.schema`                                                                                            |
 | `pnpm check:suppressions`                          | counts lint and type-check suppressions against `suppressions.baseline.json`; reports growth, never fails                                                                          |
 | `pnpm check:changed`                               | format, lint, typecheck and unit tests for the files changed since `master`                                                                                                        |
@@ -50,7 +53,7 @@ It optimises for a codebase an agent can extend without making it worse. Every r
 | `pnpm -s device <command>`                         | runs agent-device, which drives the iOS simulator and the Android emulator for the `verify-mobile` skill ([mobile](docs/operations/mobile.md#drive-it-with-agent-device))          |
 | `pnpm pr-evidence <files>`                         | uploads screenshots and recordings to the R2 bucket and prints the Markdown for a pull request ([pr-evidence](docs/operations/pr-evidence.md))                                     |
 | `pnpm sources:fetch`                               | clones the pinned sources of Effect, Alchemy and better-auth into `.repos/`                                                                                                        |
-| `pnpm run deploy`                                  | builds, migrates, then `alchemy deploy` of the container stack `apps/infra/alchemy.run.ts`. Plain `pnpm deploy` is pnpm's own command                                              |
+| `pnpm run deploy`                                  | builds, migrates, then `alchemy deploy` of the Cloudflare Worker stack `apps/infra/alchemy.run.ts`. Plain `pnpm deploy` is pnpm's own command                                      |
 
 `pnpm dev` derives its ports from a hash of the checkout path, so worktrees run side by side; each also gets its own Compose project, database and Mailpit inbox (local mail, root ADR 0006). `node scripts/dev.mjs ports` prints them, `.dev/state.json` holds the running URLs and pids, `.dev/logs/` the logs, and `DEV_WEB_PORT`, `DEV_API_PORT`, `DEV_POSTGRES_PORT`, `DEV_MAILPIT_PORT` and `DEV_METRO_PORT` (the mobile app's Metro) override them.
 

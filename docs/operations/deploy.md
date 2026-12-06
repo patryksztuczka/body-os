@@ -1,12 +1,8 @@
 # Deploy
 
-The api is a Node server in a container image that also serves the built web app (root ADR 0013). Alchemy builds the image and runs it on a Docker host: this machine, or a server you reach over SSH. The database is any Postgres the container can reach. The stack does not create it.
+The api is one Cloudflare Worker that also serves the built web app (root ADR 0016). Alchemy declares it in `apps/infra/alchemy.run.ts`, with the Worker in `apps/infra/src/worker.ts`. The database is any Postgres Cloudflare can reach: the Worker connects to it through Hyperdrive. The stack does not create the database.
 
-The repository also ships a Cloudflare host. The project will keep one of the two and delete the other.
-
-## Container
-
-### Point it at a database
+## Point it at a database
 
 Create a Postgres database and put its connection string in `.env.production.local`, which is gitignored:
 
@@ -14,38 +10,9 @@ Create a Postgres database and put its connection string in `.env.production.loc
 DATABASE_URL=postgres://user:password@host:5432/app
 ```
 
-The container connects to that URL, so the host must be reachable from the Docker host. In CI, set `DATABASE_URL` as a secret instead. `pnpm env:check` with `APP_ENV=production` fails while it is missing.
+Hyperdrive connects to that URL from Cloudflare's network, so the host must accept connections from the internet. In CI, set `DATABASE_URL` as a secret instead. `pnpm env:check` with `APP_ENV=production` fails while it is missing.
 
-Alchemy keeps its state in the `alchemy_*` tables of the same database, so a deploy from your laptop and one from CI see the same resources.
-
-### Choose the Docker host
-
-Without `DEPLOY_DOCKER_HOST`, the deploy runs the container on the local Docker engine. To deploy to a server, install Docker there, make sure `ssh deploy@example.com docker info` works without a password prompt, and set:
-
-```sh
-DEPLOY_DOCKER_HOST=ssh://deploy@example.com
-API_PORT=3000
-```
-
-The image is built on that server, so a laptop on a different CPU architecture needs no cross-build. The container publishes `API_PORT` (3000 by default) and has no TLS: put Caddy, Traefik or a load balancer in front of it, and set `AUTH_BASE_URL` to the public origin.
-
-### Deploy
-
-```sh
-pnpm run deploy      # plain `pnpm deploy` is a pnpm built-in
-```
-
-The deploy builds every package, applies `packages/database/migrations/` to `DATABASE_URL` with `cli db migrate` (root ADR 0011), then runs `alchemy deploy` on `apps/infra/alchemy.run.ts`. The stack generates better-auth's signing secret, builds `apps/infra/api.Dockerfile` and starts the container with `restart: unless-stopped`. It passes the container `DATABASE_URL`, the generated `AUTH_SECRET`, and the `AUTH_*`, `MAIL_*`, `GITHUB_*` and `GOOGLE_*` variables that are set. No secret goes in a committed file.
-
-`pnpm --filter @body-os/infra run destroy` removes the container and the image.
-
-### Another cloud
-
-The image runs anywhere containers run. To deploy it to a cloud, replace `Docker.Container` in `apps/infra/alchemy.run.ts` with that cloud's resource and keep the image: `GCP.Run.Service` from `@alchemy.run/gcp`, `AWS.ECS.Service` from `@alchemy.run/aws`, or the Fly, Hetzner and Kubernetes packages. Push the image to the cloud's registry with the `registry` option of `Docker.Image`. Azure has no Alchemy provider: run the image in Azure Container Apps yourself, or on AKS through `@alchemy.run/kubernetes`.
-
-## Cloudflare
-
-`apps/infra/cloudflare.run.ts` deploys the same api as one Cloudflare Worker, `apps/infra/src/worker.ts`, which serves `apps/web/dist` as static assets and reaches Postgres through Hyperdrive.
+## Cloudflare credentials
 
 Once per machine, add the provider to an Alchemy profile:
 
@@ -53,13 +20,17 @@ Once per machine, add the provider to an Alchemy profile:
 pnpm --filter @body-os/infra exec alchemy profile edit --add Cloudflare
 ```
 
-In CI, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead. Set `DATABASE_URL` as for the container. Then:
+In CI, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead. Alchemy keeps its state in Cloudflare, so a deploy from your laptop and one from CI see the same resources.
+
+## Deploy
 
 ```sh
-pnpm --filter @body-os/infra run deploy:cloudflare
+pnpm run deploy      # plain `pnpm deploy` is a pnpm built-in
 ```
 
-`pnpm --filter @body-os/infra run dev:cloudflare` runs the Worker locally with `alchemy dev`, in place of the Node server `pnpm dev` starts. When the project keeps only the Cloudflare host, these become the plain `dev`, `deploy` and `destroy` scripts, so `pnpm dev` and `pnpm run deploy` use them.
+The deploy builds every package, applies `packages/database/migrations/` to `DATABASE_URL` with `cli db migrate` (root ADR 0011), then runs `alchemy deploy` on `apps/infra/alchemy.run.ts`. The stack creates the Hyperdrive connection, generates better-auth's signing secret, and deploys the Worker with `apps/web/dist` as its static assets. Requests to `/api/*` and `/.well-known/*` reach the Worker first; every other path is the web app. The Worker gets the `AUTH_*`, `MAIL_*`, `GITHUB_*` and `GOOGLE_*` variables that are set. No secret goes in a committed file.
+
+`pnpm --filter @body-os/infra run destroy` removes the Worker and the Hyperdrive connection.
 
 ## Before a deploy
 
