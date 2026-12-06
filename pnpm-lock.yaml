@@ -109,6 +109,9 @@ importers:
       '@body-os/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@body-os/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@body-os/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -450,6 +453,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@body-os/domain':
+        specifier: workspace:*
+        version: link:../domain
       effect:
         specifier: 'catalog:'
         version: 4.0.7
@@ -463,6 +469,12 @@ importers:
 
   packages/database:
     dependencies:
+      '@body-os/core':
+        specifier: workspace:*
+        version: link:../core
+      '@body-os/domain':
+        specifier: workspace:*
+        version: link:../domain
       effect:
         specifier: 'catalog:'
         version: 4.0.7
