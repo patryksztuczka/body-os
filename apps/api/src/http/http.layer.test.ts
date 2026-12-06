@@ -2,6 +2,7 @@ import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
+import { ProductsService } from "@body-os/core/nutrition";
 import { TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import { assert, describe, it } from "@effect/vitest";
@@ -32,6 +33,7 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
         Layer.provide(Layer.mock(CheckInsService)({})),
         Layer.provide(Layer.mock(TelemetryService)({})),
         Layer.provide(Layer.mock(TrainingService)({})),
+        Layer.provide(Layer.mock(ProductsService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),

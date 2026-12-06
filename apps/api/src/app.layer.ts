@@ -7,10 +7,12 @@ import {
   ExperimentsService,
   utcDayFromDateTime,
 } from "@body-os/core/diagnostics";
+import { ProductsService } from "@body-os/core/nutrition";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import {
   BodyRepository,
+  CatalogProductRepository,
   CheckInRepository,
   DiagnosticsRepository,
   ExperimentRepository,
@@ -56,6 +58,8 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(TelemetryLayer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),
+  Layer.provide(ProductsService.layer),
+  Layer.provide(CatalogProductRepository.layer),
   Layer.provide(TelemetryRepository.layer),
 );
 

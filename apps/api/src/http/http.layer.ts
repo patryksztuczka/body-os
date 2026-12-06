@@ -8,6 +8,7 @@ import { BodyCapabilities } from "../capabilities/body.capabilities.ts";
 import { ContextCapabilities } from "../capabilities/context.capabilities.ts";
 import { DiagnosticsCapabilities } from "../capabilities/diagnostics.capabilities.ts";
 import { IdentityCapabilities } from "../capabilities/identity.capabilities.ts";
+import { NutritionCapabilities } from "../capabilities/nutrition.capabilities.ts";
 import { TelemetryCapabilities } from "../capabilities/telemetry.capabilities.ts";
 import { TrainingCapabilities } from "../capabilities/training.capabilities.ts";
 import { HealthHttpLayer } from "./health.http.ts";
@@ -23,6 +24,7 @@ export const HttpLayer = Layer.mergeAll(
       toHttpApiHandlers(Api, "context", ContextCapabilities),
       toHttpApiHandlers(Api, "telemetry", TelemetryCapabilities),
       toHttpApiHandlers(Api, "training", TrainingCapabilities),
+      toHttpApiHandlers(Api, "nutrition", NutritionCapabilities),
       toHttpApiHandlers(Api, "diagnostics", DiagnosticsCapabilities),
     ]),
     Layer.provide(HttpAuthenticationLayer),
