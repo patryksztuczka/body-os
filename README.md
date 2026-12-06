@@ -1,8 +1,21 @@
 # body-os
 
-A personal health system: it reads data from a Garmin watch and other sources, keeps it in Postgres, and lets an AI assistant work with it over MCP. The iPhone app is the daily view. The web app only signs you in and connects AI assistants. What the product does and why is in [the product spec](docs/product/spec.md) (in Polish).
+A personal health system for one person. It reads a Garmin watch, a smart scale through Apple Health, blood test results and a five-second daily check-in, keeps them in Postgres, and compares every signal with your own baseline. Fixed rules, not a model, turn what stands out into plain answers: how your body stands today, what to change, and whether the change works. An AI assistant works with the same data over MCP. The iPhone app is the daily view; the web app only signs you in and connects AI assistants. What the product does and why is in [the product spec](docs/product/spec.md) (in Polish).
 
-[AGENTS.md](AGENTS.md) · [Docs](docs/README.md)
+[AGENTS.md](AGENTS.md) · [Context map](CONTEXT-MAP.md) · [Docs](docs/README.md)
+
+## What it knows
+
+The domain is split into six bounded contexts, each with a glossary that code follows word for word:
+
+- [Identity](docs/internals/identity/GLOSSARY.md): who you are, how you sign in, which AI assistants may act for you.
+- [Telemetry](docs/internals/telemetry/GLOSSARY.md): what the watch measured, synced from Garmin Connect. HRV, resting heart rate, night stress, sleep, skin temperature, breathing, steps and workouts.
+- [Body](docs/internals/body/GLOSSARY.md): weight and its smoothed trend, tape measurements of the waist and other sites, and blood test results against lab and optimal ranges.
+- [Context](docs/internals/context/GLOSSARY.md): the daily check-in. One-tap tags such as alcohol or a late dinner, energy, soreness and a note.
+- [Training](docs/internals/training/GLOSSARY.md): exercises, templates, strength sessions logged as `kg × reps @ RIR`, estimated one-rep max and weekly working sets per muscle group.
+- [Diagnostics](docs/internals/diagnostics/GLOSSARY.md): reads the other four and says what the data means. Personal baselines, rules for health, well-being, training and body composition, tag correlations and N=1 experiments.
+
+Only Identity has code so far. [CONTEXT-MAP.md](CONTEXT-MAP.md) says how the contexts depend on each other.
 
 ## What is in it
 

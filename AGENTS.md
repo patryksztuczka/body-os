@@ -4,7 +4,11 @@ This file is the repo law for agents and contributors: what the project is for, 
 
 ## Project thesis
 
-`body-os` is a personal health system for one user: it reads data from a Garmin watch and other sources, keeps it in Postgres, and lets an AI assistant work with it over MCP. Every operation is one Effect v4 contract served over HttpApi and MCP by one api. An iPhone app built with Expo is the daily view; the web app only signs a user in and connects AI assistants; a Node CLI runs migrations and diagnostics. What the product does is in [docs/product/spec.md](docs/product/spec.md).
+`body-os` is a personal health system for one user. It reads a Garmin watch, a smart scale through Apple Health, blood test results and a short daily check-in, keeps them in Postgres, and compares each signal with the user's own baseline using fixed rules, not a model. It answers three questions: how the body stands today, what to change, and whether a change works. An AI assistant works with all of it over MCP. What the product does is in [docs/product/spec.md](docs/product/spec.md).
+
+The domain has six bounded contexts. Identity knows who is calling, Telemetry what the watch measured, Body the weight, tape measurements and blood, Context the daily check-in, and Training the gym. Diagnostics reads those four and says what the data means. [CONTEXT-MAP.md](CONTEXT-MAP.md) draws their boundaries and links each glossary.
+
+Every operation is one Effect v4 contract served over HttpApi and MCP by one api. An iPhone app built with Expo is the daily view; the web app only signs a user in and connects AI assistants; a Node CLI runs migrations and checks.
 
 It optimises for a codebase an agent can extend without making it worse. Every rule that can be a lint rule, a type or a hook is one, so a mistake fails `pnpm verify` instead of waiting for a reviewer. Rules that cannot be checked live in one place each and are short.
 
