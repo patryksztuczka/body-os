@@ -35,7 +35,7 @@ pnpm dev
 
 ## Deploy
 
-The api still deploys as a Node server in a container (`pnpm run deploy`); the move to Cloudflare Workers is the next change. Either way the api refuses to start without a production mail transport, so one has to be added before the first deploy. [Deploy](docs/operations/deploy.md) covers both hosts.
+The api deploys as one Cloudflare Worker that also serves the web app (`pnpm run deploy`). It refuses to start without a production mail transport, so one has to be added before the first deploy. [Deploy](docs/operations/deploy.md) has the steps.
 
 ## Thanks
 
@@ -53,4 +53,4 @@ None yet.
 
 This project started from the template at https://github.com/patryksztuczka/boberstack, commit [`08add6b`](https://github.com/patryksztuczka/boberstack/tree/08add6b27d9a781ebc3682551b179895464ca9bf), on 2026-12-06. The commit is approximate: it is the last template commit before this repository's first one, which was created from a copy and does not share the template's history.
 
-Setup cut the desktop app, the todos example, the welcome page and the beaver, and the Effect RPC transport. To cut a part later or bring one back, read its section in the template's [keep-or-cut skill](https://github.com/patryksztuczka/boberstack/blob/08add6b27d9a781ebc3682551b179895464ca9bf/.agents/skills/keep-or-cut/SKILL.md): it lists every file and line the part touches. To bring a part back, copy those from the template, then compare with the template's latest `master` for newer versions.
+Setup cut the desktop app, the todos example, the welcome page and the beaver, and the Effect RPC transport. The Node container host was cut afterwards, leaving Cloudflare Workers (root ADR 0016). To cut a part later or bring one back, read its section in the template's [keep-or-cut skill](https://github.com/patryksztuczka/boberstack/blob/08add6b27d9a781ebc3682551b179895464ca9bf/.agents/skills/keep-or-cut/SKILL.md): it lists every file and line the part touches. To bring a part back, copy those from the template, then compare with the template's latest `master` for newer versions.

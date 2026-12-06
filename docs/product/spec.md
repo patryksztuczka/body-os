@@ -11,7 +11,7 @@
 
 ## 1. Architektura na bazie `boberstack`
 
-- **Host:** **Cloudflare Workers** (`apps/infra/cloudflare.run.ts` + `apps/infra/src/worker.ts`) przez **Alchemy 2**.
+- **Host:** **Cloudflare Workers** (`apps/infra/alchemy.run.ts` + `apps/infra/src/worker.ts`) przez **Alchemy 2**.
 - **Baza danych:** **PostgreSQL** przez Cloudflare **Hyperdrive** (Effect SQL + migracje w `packages/database`).
 - **Storage binarny:** Cloudflare **R2** (opcjonalnie: archiwum `.fit` z Garmina, PDF-y badań krwi).
 - **Harmonogramy:** Cloudflare **Cron Triggers** (sync Garmin Connect co 1–2h + nocne przeliczanie baz norm, anomalii i korelacji).

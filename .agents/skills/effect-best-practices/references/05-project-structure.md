@@ -44,16 +44,14 @@ packages/capability/src/             # defineContract, implement, the projection
 packages/client-runtime/src/         # what the apps share: api clients per context, their atoms (x.atoms.ts), clientRuntime, ApiOrigin, SessionExpiry
 
 apps/api/src/                        # a composition root
-  server.ts                          # entry point on Node (10)
   app.layer.ts                       # routes + core + adapters, no host
   capabilities/                      # one implement(...) per contract, served on every transport
     todos.capabilities.ts
   http/                              # http.layer.ts, handlers of HttpApi-only groups (health.http.ts)
   mcp/                               # mcp.layer.ts
 apps/cli/src/                        # another composition root
-apps/infra/                          # the Alchemy stacks (root ADR 0013)
-  alchemy.run.ts, api.Dockerfile     # default host: the api in a container
-  cloudflare.run.ts, src/worker.ts   # alternative host: the api as a Worker, Postgres through Hyperdrive
+apps/infra/                          # the Alchemy stack (root ADR 0016)
+  alchemy.run.ts, src/worker.ts      # the api as a Cloudflare Worker, Postgres through Hyperdrive
 ```
 
 A small context is one module, with its files directly in the context folder. When it grows, split it into module folders (`packages/core/src/todos/sharing/`), each with its own `index.ts`. What the whole context shares sits directly in the context folder, named by what it is.
@@ -87,13 +85,13 @@ A port that is not storage is named after its job: `PasswordHasher`, `MailSender
 
 | Import                                                                                                                                         | Allowed | Rule                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
-| a root file (`server.ts`, `app.layer.ts`, `apps/infra/src/worker.ts`, `apps/cli/src/main.ts`) → anything its `package.json` lists              | yes     |                                                                                                                 |
+| a root file (`app.layer.ts`, `apps/infra/src/worker.ts`, `apps/cli/src/main.ts`) → anything its `package.json` lists                           | yes     |                                                                                                                 |
 | `capabilities/`, `http/`, `mcp/` → `@body-os/core/<context>`, an adapter package's index, `@body-os/domain`, `@body-os/capability`             | yes     |                                                                                                                 |
 | an adapter package → `@body-os/core/<context>`, `@body-os/domain`, a vendor SDK, `effect/sql`                                                  | yes     |                                                                                                                 |
 | any package → a file past a core context's `index.ts`                                                                                          | no      | `exports` in `packages/core/package.json`; `@body-os/effect/module-boundaries` (`indexOnly`) for relative paths |
 | a core module → its own files, another module's or context's `index.ts`, `@body-os/domain`                                                     | yes     |                                                                                                                 |
 | a core module → a file inside another module or context                                                                                        | no      | `@body-os/effect/module-boundaries`                                                                             |
-| a core module → a root file (`app.layer.ts`, `server.ts`), tests included                                                                      | no      | `@body-os/effect/module-boundaries` (`rootFiles`)                                                               |
+| a core module → a root file (`app.layer.ts`), tests included                                                                                   | no      | `@body-os/effect/module-boundaries` (`rootFiles`)                                                               |
 | a core module → `@body-os/auth`, `@body-os/mail`, `better-auth`, `alchemy`, `pg`, `fetch`, `node:http`                                         | no      | `@body-os/effect/no-domain-adapters`                                                                            |
 | a core module, tests included → `effect/sql`, `@effect/sql-pg`, `@body-os/database`, `packages/database/`; a core file named `*.repository.ts` | no      | `@body-os/effect/no-domain-sql`                                                                                 |
 | `apps/web` → `@body-os/core` or an adapter package                                                                                             | no      | not in `apps/web/package.json`, so pnpm cannot resolve it                                                       |
