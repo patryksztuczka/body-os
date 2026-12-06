@@ -20,7 +20,23 @@ Put the local values in `.env.local`. Without all three the api still starts: a 
 pnpm cli telemetry connect --user <user id> --email <garmin email>
 ```
 
-It asks for the password, signs in to Garmin's SSO, exchanges the ticket for OAuth1 and OAuth2 tokens and stores them encrypted in `telemetry_provider_connections`. The user id is the `id` that `GET /api/current-user` returns. An account with two-factor sign-in is refused with `Garmin account requires MFA verification`.
+It asks for the password, signs in to Garmin's SSO, exchanges the ticket for OAuth1 and OAuth2 tokens and stores them encrypted in `telemetry_provider_connections`. The user id is the `id` that `GET /api/current-user` returns.
+
+When the account has two-step verification on, Garmin emails or texts a code right after the password is accepted, and the command asks for it (`Garmin verification code`). A wrong code fails with `Garmin rejected the MFA verification code`; run the command again for a new one.
+
+To run it without a terminal, as an agent does, pass `--mfa-code-file <path>`. Once Garmin asks for the code, the command prints `Waiting up to 5 minutes for it in <path>` and reads the file every 2 seconds until it holds a code:
+
+```sh
+pnpm cli telemetry connect --user <user id> --email <garmin email> --password "$GARMIN_PASSWORD" --mfa-code-file /tmp/garmin-code
+```
+
+Then, from another shell, once the code arrives:
+
+```sh
+echo 123456 > /tmp/garmin-code
+```
+
+Write the code to the file only after the command prints the waiting line: a code left there from an earlier run is read at once and Garmin rejects it.
 
 ## Backfill
 

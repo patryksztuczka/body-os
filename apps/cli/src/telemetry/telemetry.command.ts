@@ -7,18 +7,38 @@ import type {
 import { UserId } from "@body-os/domain/identity/user";
 import { Day } from "@body-os/domain/telemetry/telemetry";
 import type { DayRange, ProviderConnection } from "@body-os/domain/telemetry/telemetry";
-import type { TelemetryInvalidDayRangeError } from "@body-os/domain/telemetry/telemetry.errors";
+import {
+  TelemetryProviderAuthError,
+  type TelemetryInvalidDayRangeError,
+} from "@body-os/domain/telemetry/telemetry.errors";
 import { GarminConnect } from "@body-os/garmin";
-import { Console, DateTime, Duration, Effect, Match, Option, Result, Schema } from "effect";
+import {
+  Console,
+  DateTime,
+  Duration,
+  Effect,
+  FileSystem,
+  Match,
+  Option,
+  Predicate,
+  Redacted,
+  Result,
+  Schedule,
+  Schema,
+} from "effect";
 import { Command, Flag, Prompt } from "effect/cli";
 
-import { TelemetryCommandFailedError } from "./telemetry.errors.ts";
+import { GarminMfaCodeMissingError, TelemetryCommandFailedError } from "./telemetry.errors.ts";
 
 export const DEFAULT_BACKFILL_DAYS = 65;
 
 const DEFAULT_CHUNK_DAYS = 7;
 
 const DEFAULT_PAUSE_SECONDS = 5;
+
+const MFA_CODE_POLL_INTERVAL: Duration.Input = "2 seconds";
+
+const MFA_CODE_WAIT: Duration.Input = "5 minutes";
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
@@ -108,6 +128,45 @@ const explainFailures = (userId: UserId) =>
 const printLines = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line));
 
+const mfaCodeRefused = (reason: string) =>
+  new TelemetryProviderAuthError({ provider: "garmin", reason });
+
+const promptMfaCode = Prompt.String({ message: "Garmin verification code" }).pipe(
+  Effect.map((code) => Redacted.make(code)),
+  Effect.mapError(() => mfaCodeRefused("the verification code prompt was closed")),
+);
+
+const readMfaCodeFile = (path: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    yield* Console.log(
+      `Garmin sent a verification code. Waiting up to 5 minutes for it in ${path}`,
+    );
+
+    const code = yield* fs.readFileString(path).pipe(
+      Effect.map((text) => text.trim()),
+      Effect.orElseSucceed(() => ""),
+      Effect.filterOrFail(
+        (text) => text.length > 0,
+        () => new GarminMfaCodeMissingError({ path }),
+      ),
+      Effect.retry({
+        schedule: Schedule.spaced(MFA_CODE_POLL_INTERVAL),
+        while: Predicate.isTagged("GarminMfaCodeMissingError"),
+      }),
+      Effect.timeoutOrElse({
+        duration: MFA_CODE_WAIT,
+        orElse: () => Effect.fail(new GarminMfaCodeMissingError({ path })),
+      }),
+      Effect.mapError(() =>
+        mfaCodeRefused(`no verification code appeared in ${path} within 5 minutes`),
+      ),
+    );
+
+    return Redacted.make(code);
+  });
+
 const user = Flag.String("user").pipe(
   Flag.withSchema(UserId),
   Flag.withDescription("Id of the User whose watch data to read"),
@@ -122,12 +181,24 @@ const connect = Command.make(
       Flag.withFallbackPrompt(Prompt.Password({ message: "Garmin Connect password" })),
       Flag.withDescription("Password of the Garmin Connect account; asked for when left out"),
     ),
+    mfaCodeFile: Flag.String("mfa-code-file").pipe(
+      Flag.optional,
+      Flag.withDescription(
+        "File to read the Garmin verification code from, waited for up to 5 minutes; without it the code is asked for",
+      ),
+    ),
   },
-  Effect.fn("cli.telemetry.connect")(function* ({ user: userId, email, password }) {
+  Effect.fn("cli.telemetry.connect")(function* ({ user: userId, email, password, mfaCodeFile }) {
     const garmin = yield* GarminConnect;
+    const context = yield* Effect.context<Prompt.Environment>();
+
+    const mfaCode = Option.match(mfaCodeFile, {
+      onNone: () => promptMfaCode,
+      onSome: readMfaCodeFile,
+    }).pipe(Effect.provideContext(context));
 
     const connection = yield* garmin
-      .connect(userId, { email, password })
+      .connect(userId, { email, password, mfaCode })
       .pipe(explainFailures(userId));
 
     yield* printLines([`Connected Garmin for ${userId}`, ...formatConnection(connection)]);

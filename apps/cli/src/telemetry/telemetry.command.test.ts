@@ -16,7 +16,18 @@ import {
 import { GarminConnect } from "@body-os/garmin";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it, layer } from "@effect/vitest";
-import { Console, DateTime, Duration, Effect, Layer, Option, Redacted, Result } from "effect";
+import {
+  Console,
+  DateTime,
+  Duration,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Redacted,
+  Result,
+} from "effect";
 import { Command } from "effect/cli";
 import { TestClock } from "effect/testing";
 
@@ -48,7 +59,11 @@ const summaryOf = (range: DayRange, syncedDays: number, syncedActivities: number
 
 const backfills: Array<{ readonly range: DayRange; readonly options: BackfillOptions }> = [];
 
-const logins: Array<{ readonly email: string; readonly password: string }> = [];
+const logins: Array<{
+  readonly email: string;
+  readonly password: string;
+  readonly mfaCode?: string;
+}> = [];
 
 const TelemetryFake = Layer.mock(TelemetryService)({
   backfill: (userId, range, options = {}) =>
@@ -86,11 +101,23 @@ const GarminConnectFake = Layer.mock(GarminConnect)({
             reason: "Garmin account requires MFA verification",
           }),
         )
-      : Effect.sync(() => {
-          logins.push({ email: login.email, password: Redacted.value(login.password) });
+      : login.email === "mfa@example.com" && login.mfaCode !== undefined
+        ? login.mfaCode.pipe(
+            Effect.map((code) => {
+              logins.push({
+                email: login.email,
+                password: Redacted.value(login.password),
+                mfaCode: Redacted.value(code),
+              });
 
-          return connection;
-        }),
+              return connection;
+            }),
+          )
+        : Effect.sync(() => {
+            logins.push({ email: login.email, password: Redacted.value(login.password) });
+
+            return connection;
+          }),
 });
 
 const printed: Array<string> = [];
@@ -260,6 +287,66 @@ describe("telemetry commands", () => {
 
           assert.deepStrictEqual(logins, [{ email: "alice@example.com", password: "hunter2" }]);
           assert.include(lines, "Connected Garmin for user-alice");
+        }),
+      );
+
+      it.effect("reads the MFA code from --mfa-code-file once Garmin asks for it", () =>
+        Effect.gen(function* () {
+          logins.length = 0;
+          const fs = yield* FileSystem.FileSystem;
+          const directory = yield* fs.makeTempDirectoryScoped();
+          const codeFile = `${directory}/garmin-code`;
+          yield* fs.writeFileString(codeFile, "654321\n");
+
+          yield* cli([
+            "connect",
+            "--user",
+            "user-alice",
+            "--email",
+            "mfa@example.com",
+            "--password",
+            "hunter2",
+            "--mfa-code-file",
+            codeFile,
+          ]);
+
+          const lines = yield* printedLines;
+
+          assert.deepStrictEqual(logins, [
+            { email: "mfa@example.com", password: "hunter2", mfaCode: "654321" },
+          ]);
+          assert.include(
+            lines,
+            `Garmin sent a verification code. Waiting up to 5 minutes for it in ${codeFile}`,
+          );
+          assert.include(lines, "Connected Garmin for user-alice");
+        }),
+      );
+
+      it.effect("gives up when no MFA code appears in --mfa-code-file within 5 minutes", () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const directory = yield* fs.makeTempDirectoryScoped();
+
+          const running = yield* cli([
+            "connect",
+            "--user",
+            "user-alice",
+            "--email",
+            "mfa@example.com",
+            "--password",
+            "hunter2",
+            "--mfa-code-file",
+            `${directory}/never-written`,
+          ]).pipe(Effect.flip, Effect.forkChild);
+
+          yield* TestClock.withLive(Effect.sleep("100 millis"));
+          yield* TestClock.adjust("5 minutes");
+
+          const error = yield* Fiber.join(running);
+
+          assert.strictEqual(error._tag, "TelemetryCommandFailedError");
+          assert.include(error.message, "no verification code appeared");
         }),
       );
 
