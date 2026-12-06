@@ -1,5 +1,6 @@
 import { CHECK_IN_RANGE_MAX_DAYS } from "@body-os/domain/context/check-in";
 import type { CheckIn } from "@body-os/domain/context/check-in";
+import type { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
 import {
   BASELINE_WINDOW_DAYS,
   MINIMUM_SAMPLE,
@@ -11,11 +12,17 @@ import type {
   BaselineSignal,
   DailyAssessment,
 } from "@body-os/domain/diagnostics/diagnostics";
-import {
-  DailyAssessmentNotFoundError,
+import { DailyAssessmentNotFoundError } from "@body-os/domain/diagnostics/diagnostics.errors";
+import type {
+  DiagnosticsPeriodInvalidError,
   DiagnosticsPeriodTooLongError,
 } from "@body-os/domain/diagnostics/diagnostics.errors";
-import type { DiagnosticsPeriodInvalidError } from "@body-os/domain/diagnostics/diagnostics.errors";
+import type { Experiment } from "@body-os/domain/diagnostics/experiment";
+import {
+  PERIOD_DIAGNOSIS_DEFAULT_DAYS,
+  PERIOD_DIAGNOSIS_MAX_DAYS,
+} from "@body-os/domain/diagnostics/period-diagnosis";
+import type { PeriodDiagnosis } from "@body-os/domain/diagnostics/period-diagnosis";
 import {
   TAG_CORRELATION_DEFAULT_DAYS,
   TAG_CORRELATION_MAX_DAYS,
@@ -30,15 +37,24 @@ import { CheckInsService } from "../context/index.ts";
 import type { CheckInStorageError } from "../context/index.ts";
 import { TelemetryStore } from "../telemetry/index.ts";
 import type { TelemetryStorageError } from "../telemetry/index.ts";
+import { assembleDailyCockpit, dayStripPeriod, experimentCoversDay } from "./daily-cockpit.ts";
+import type { ExperimentWithAdherence } from "./daily-cockpit.ts";
 import {
-  daysBetween,
   enumeratePeriod,
+  resolvePeriod,
   shiftDay,
   utcDayFromDateTime,
   validatePeriod,
 } from "./day-math.ts";
+import type { RequestedPeriod } from "./day-math.ts";
 import type { DiagnosticsStorageError } from "./diagnostics.errors.ts";
 import { DiagnosticsStore } from "./diagnostics.store.ts";
+import { ExperimentStore } from "./experiment.store.ts";
+import {
+  assemblePeriodDiagnosis,
+  experimentOverlapsPeriod,
+  periodDiagnosisTelemetryRange,
+} from "./period-diagnosis.ts";
 import { evaluateDailyDiagnostics } from "./rules.ts";
 import { computeTagCorrelations } from "./tag-correlations.ts";
 
@@ -53,10 +69,11 @@ export interface RecomputedDay {
   readonly assessment: DailyAssessment;
 }
 
-export interface TagCorrelationPeriod {
-  readonly from?: Day | undefined;
-  readonly to?: Day | undefined;
+export interface CockpitDay {
+  readonly day?: Day | undefined;
 }
+
+type AnswerError = DiagnosticsStorageError | TelemetryStorageError | CheckInStorageError;
 
 export interface DiagnosticsServiceApi {
   readonly recomputeDay: (
@@ -107,13 +124,24 @@ export interface DiagnosticsServiceApi {
   >;
   readonly getTagCorrelations: (
     userId: UserId,
-    period: TagCorrelationPeriod,
+    period: RequestedPeriod,
   ) => Effect.Effect<
     TagCorrelationReport,
     | DiagnosticsPeriodInvalidError
     | DiagnosticsPeriodTooLongError
     | TelemetryStorageError
     | CheckInStorageError
+  >;
+  readonly getDailyCockpit: (
+    userId: UserId,
+    requested: CockpitDay,
+  ) => Effect.Effect<DailyCockpit, AnswerError>;
+  readonly diagnosePeriod: (
+    userId: UserId,
+    period: RequestedPeriod,
+  ) => Effect.Effect<
+    PeriodDiagnosis,
+    DiagnosticsPeriodInvalidError | DiagnosticsPeriodTooLongError | AnswerError
   >;
 }
 
@@ -125,6 +153,7 @@ export class DiagnosticsService extends Context.Service<
     const store = yield* DiagnosticsStore;
     const telemetryStore = yield* TelemetryStore;
     const checkIns = yield* CheckInsService;
+    const experimentStore = yield* ExperimentStore;
 
     const listCheckInsInChunks = (
       userId: UserId,
@@ -361,19 +390,13 @@ export class DiagnosticsService extends Context.Service<
 
     const getTagCorrelations = Effect.fn("DiagnosticsService.getTagCorrelations")(function* (
       userId: UserId,
-      requested: TagCorrelationPeriod,
+      requested: RequestedPeriod,
     ) {
-      const to = requested.to ?? utcDayFromDateTime(yield* DateTime.now);
-      const from = requested.from ?? shiftDay(to, -(TAG_CORRELATION_DEFAULT_DAYS - 1));
-      const period = yield* Effect.fromResult(validatePeriod(from, to));
+      const today = utcDayFromDateTime(yield* DateTime.now);
 
-      if (daysBetween(period.from, period.to) + 1 > TAG_CORRELATION_MAX_DAYS) {
-        return yield* new DiagnosticsPeriodTooLongError({
-          from: period.from,
-          to: period.to,
-          maximumDays: TAG_CORRELATION_MAX_DAYS,
-        });
-      }
+      const period = yield* Effect.fromResult(
+        resolvePeriod(requested, today, TAG_CORRELATION_DEFAULT_DAYS, TAG_CORRELATION_MAX_DAYS),
+      );
 
       const checkInEntries = yield* listCheckInsInChunks(userId, period.from, period.to);
 
@@ -391,7 +414,95 @@ export class DiagnosticsService extends Context.Service<
       });
     });
 
+    const withAdherence = (
+      userId: UserId,
+      experiments: ReadonlyArray<Experiment>,
+    ): Effect.Effect<ReadonlyArray<ExperimentWithAdherence>, DiagnosticsStorageError> =>
+      Effect.forEach(experiments, (experiment) =>
+        experimentStore
+          .listAdherence(userId, experiment.id)
+          .pipe(Effect.map((adherence) => ({ experiment, adherence }))),
+      );
+
+    const getDailyCockpit = Effect.fn("DiagnosticsService.getDailyCockpit")(function* (
+      userId: UserId,
+      requested: CockpitDay,
+    ) {
+      const computedAt = yield* DateTime.now;
+      const day = requested.day ?? utcDayFromDateTime(computedAt);
+      const strip = dayStripPeriod(day);
+
+      const telemetryHistory = yield* telemetryStore.listDailyTelemetry(userId, {
+        from: shiftDay(strip.from, -BASELINE_WINDOW_DAYS),
+        to: day,
+      });
+
+      const activities = yield* telemetryStore.listActivities(userId, strip);
+      const checkInEntries = yield* listCheckInsInChunks(userId, shiftDay(strip.from, -1), day);
+      const active = yield* experimentStore.list(userId, Option.some("active"));
+
+      const experiments = yield* withAdherence(
+        userId,
+        active.filter((experiment) => experimentCoversDay(experiment, day)),
+      );
+
+      return assembleDailyCockpit({
+        userId,
+        day,
+        telemetryHistory,
+        activities,
+        checkIns: checkInEntries,
+        experiments,
+        computedAt,
+      });
+    });
+
+    const diagnosePeriod = Effect.fn("DiagnosticsService.diagnosePeriod")(function* (
+      userId: UserId,
+      requested: RequestedPeriod,
+    ) {
+      const computedAt = yield* DateTime.now;
+      const today = utcDayFromDateTime(computedAt);
+
+      const period = yield* Effect.fromResult(
+        resolvePeriod(requested, today, PERIOD_DIAGNOSIS_DEFAULT_DAYS, PERIOD_DIAGNOSIS_MAX_DAYS),
+      );
+
+      const allExperiments = yield* experimentStore.list(userId, Option.none());
+
+      const experiments = yield* withAdherence(
+        userId,
+        allExperiments.filter((experiment) => experimentOverlapsPeriod(experiment, period)),
+      );
+
+      const telemetryHistory = yield* telemetryStore.listDailyTelemetry(
+        userId,
+        periodDiagnosisTelemetryRange(period, experiments),
+      );
+
+      const activities = yield* telemetryStore.listActivities(userId, period);
+
+      const checkInEntries = yield* listCheckInsInChunks(
+        userId,
+        shiftDay(period.from, -1),
+        period.to,
+      );
+
+      return assemblePeriodDiagnosis({
+        userId,
+        period,
+        today,
+        telemetryHistory,
+        activities,
+        checkIns: checkInEntries,
+        experiments,
+        computedAt,
+      });
+    });
+
     return {
+      getDailyCockpit,
+      diagnosePeriod,
       getTagCorrelations,
       recomputeDay,
       recomputePeriod,

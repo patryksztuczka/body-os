@@ -145,6 +145,8 @@ describe("McpLayer with access tokens", () => {
             "getTemplatePreviousPerformance",
             "logStrengthSession",
             "getTrainingLoad",
+            "body_os.get_daily_cockpit",
+            "body_os.diagnose_period",
             "body_os.get_tag_correlations",
             "body_os.start_experiment",
             "body_os.list_experiments",

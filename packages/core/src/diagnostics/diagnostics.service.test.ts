@@ -5,11 +5,17 @@ import {
   DailyAssessmentId,
 } from "@body-os/domain/diagnostics/diagnostics";
 import { DailyAssessmentNotFoundError } from "@body-os/domain/diagnostics/diagnostics.errors";
+import {
+  Experiment,
+  ExperimentId,
+  Hypothesis,
+  Intervention,
+} from "@body-os/domain/diagnostics/experiment";
 import { UserId } from "@body-os/domain/identity/user";
 import { Day } from "@body-os/domain/telemetry/day";
 import type { DayRange } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer } from "effect";
+import { DateTime, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 
 import { CheckInsService } from "../context/index.ts";
@@ -18,6 +24,7 @@ import type { BaselineRecord } from "./baseline.ts";
 import { DiagnosticsService } from "./diagnostics.service.ts";
 import { DiagnosticsStore } from "./diagnostics.store.ts";
 import type { DiagnosticsStoreApi } from "./diagnostics.store.ts";
+import { ExperimentStore } from "./experiment.store.ts";
 import type { DailyAssessmentRecord } from "./rules.ts";
 
 const alice = UserId.make("user-alice");
@@ -57,6 +64,7 @@ const withMocks = (overrides: {
         Layer.mock(CheckInsService)({
           list: () => Effect.succeed([]),
         }),
+        Layer.mock(ExperimentStore)({}),
       ),
     ),
   );
@@ -182,6 +190,7 @@ const withRecordedRanges = (telemetryRanges: Array<DayRange>, checkInRanges: Arr
           list: (_userId, from, to) =>
             Effect.sync(() => checkInRanges.push({ from, to })).pipe(Effect.as([])),
         }),
+        Layer.mock(ExperimentStore)({}),
       ),
     ),
   );
@@ -233,5 +242,126 @@ describe("DiagnosticsService.getTagCorrelations", () => {
       assert.strictEqual(tooLong._tag, "DiagnosticsPeriodTooLongError");
       assert.strictEqual(longest.from, "2025-12-06");
     }).pipe(Effect.provide(withRecordedRanges([], []))),
+  );
+});
+
+const withAnswerRanges = (reads: Array<string>, experiments: ReadonlyArray<Experiment>) =>
+  DiagnosticsService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(DiagnosticsStore)({}),
+        Layer.mock(TelemetryStore)({
+          listDailyTelemetry: (_userId, range) =>
+            Effect.sync(() => reads.push(`telemetry ${range.from} ${range.to}`)).pipe(
+              Effect.as([]),
+            ),
+          listActivities: (_userId, range) =>
+            Effect.sync(() => reads.push(`activities ${range.from} ${range.to}`)).pipe(
+              Effect.as([]),
+            ),
+        }),
+        Layer.mock(CheckInsService)({
+          list: (_userId, from, to) =>
+            Effect.sync(() => reads.push(`check-ins ${from} ${to}`)).pipe(Effect.as([])),
+        }),
+        Layer.mock(ExperimentStore)({
+          list: (_userId, status) =>
+            Effect.succeed(
+              Option.isSome(status)
+                ? experiments.filter((experiment) => experiment.status === status.value)
+                : experiments,
+            ),
+          listAdherence: (_userId, id) =>
+            Effect.sync(() => reads.push(`adherence ${id}`)).pipe(Effect.as([])),
+        }),
+      ),
+    ),
+  );
+
+const experimentOn = (id: string, startDay: string, endDay: string) =>
+  new Experiment({
+    id: ExperimentId.make(id),
+    intervention: Intervention.make("bez ekranów po 22:00"),
+    hypothesis: Hypothesis.make("HRV wzrośnie"),
+    startDay: Day.make(startDay),
+    endDay: Day.make(endDay),
+    targetSignals: ["hrv"],
+    status: "active",
+    notes: null,
+    createdAt: DateTime.makeUnsafe("2026-11-01T08:00:00.000Z"),
+    updatedAt: DateTime.makeUnsafe("2026-11-01T08:00:00.000Z"),
+  });
+
+const running = experimentOn("66666666-6666-4666-8666-666666666666", "2026-12-01", "2026-12-14");
+
+const finished = experimentOn("77777777-7777-4777-8777-777777777777", "2026-10-01", "2026-10-20");
+
+describe("DiagnosticsService.getDailyCockpit", () => {
+  it.effect("defaults to today and reads the 7-Day strip with its 60-Day Baselines", () => {
+    const reads: Array<string> = [];
+
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-06T07:00:00.000Z"));
+      const service = yield* DiagnosticsService;
+
+      const cockpit = yield* service.getDailyCockpit(alice, {});
+
+      assert.strictEqual(cockpit.day, "2026-12-06");
+      assert.strictEqual(cockpit.dayStrip[0]?.day, "2026-11-30");
+      assert.deepStrictEqual(
+        cockpit.experiments.map((entry) => entry.experiment.id),
+        [running.id],
+      );
+      assert.deepStrictEqual(reads, [
+        "telemetry 2026-10-01 2026-12-06",
+        "activities 2026-11-30 2026-12-06",
+        "check-ins 2026-11-29 2026-12-06",
+        `adherence ${running.id}`,
+      ]);
+    }).pipe(Effect.provide(withAnswerRanges(reads, [running, finished])));
+  });
+});
+
+describe("DiagnosticsService.diagnosePeriod", () => {
+  it.effect("defaults to the 14 Days that end today and reads each overlapping Experiment", () => {
+    const reads: Array<string> = [];
+
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-06T07:00:00.000Z"));
+      const service = yield* DiagnosticsService;
+
+      const diagnosis = yield* service.diagnosePeriod(alice, {});
+
+      assert.strictEqual(diagnosis.from, "2026-11-23");
+      assert.strictEqual(diagnosis.to, "2026-12-06");
+      assert.strictEqual(diagnosis.days, 14);
+      assert.deepStrictEqual(
+        diagnosis.experiments.map((report) => report.experiment.id),
+        [running.id],
+      );
+      assert.deepStrictEqual(reads, [
+        `adherence ${running.id}`,
+        "telemetry 2026-09-24 2026-12-15",
+        "activities 2026-11-23 2026-12-06",
+        "check-ins 2026-11-22 2026-12-06",
+      ]);
+    }).pipe(Effect.provide(withAnswerRanges(reads, [running, finished])));
+  });
+
+  it.effect("refuses a Period that ends before it starts or spans more than 366 Days", () =>
+    Effect.gen(function* () {
+      const service = yield* DiagnosticsService;
+
+      const reversed = yield* Effect.flip(
+        service.diagnosePeriod(alice, { from: Day.make("2026-12-06"), to: Day.make("2026-12-01") }),
+      );
+
+      const tooLong = yield* Effect.flip(
+        service.diagnosePeriod(alice, { from: Day.make("2025-12-05"), to: Day.make("2026-12-06") }),
+      );
+
+      assert.strictEqual(reversed._tag, "DiagnosticsPeriodInvalidError");
+      assert.strictEqual(tooLong._tag, "DiagnosticsPeriodTooLongError");
+    }).pipe(Effect.provide(withAnswerRanges([], []))),
   );
 });

@@ -1,7 +1,9 @@
 import { implement } from "@body-os/capability";
 import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
 import {
+  DiagnosePeriod,
   EndExperiment,
+  GetDailyCockpit,
   GetExperimentReport,
   GetTagCorrelations,
   ListExperiments,
@@ -12,6 +14,34 @@ import { CurrentUser } from "@body-os/domain/identity/current-user";
 import { Effect, Option } from "effect";
 
 export const DiagnosticsCapabilities = [
+  implement(GetDailyCockpit, (requested) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const diagnostics = yield* DiagnosticsService;
+
+      return yield* diagnostics.getDailyCockpit(user.id, requested);
+    }).pipe(
+      Effect.catchTags({
+        DiagnosticsStorageError: (error) => Effect.die(error),
+        TelemetryStorageError: (error) => Effect.die(error),
+        CheckInStorageError: (error) => Effect.die(error),
+      }),
+    ),
+  ),
+  implement(DiagnosePeriod, (period) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const diagnostics = yield* DiagnosticsService;
+
+      return yield* diagnostics.diagnosePeriod(user.id, period);
+    }).pipe(
+      Effect.catchTags({
+        DiagnosticsStorageError: (error) => Effect.die(error),
+        TelemetryStorageError: (error) => Effect.die(error),
+        CheckInStorageError: (error) => Effect.die(error),
+      }),
+    ),
+  ),
   implement(GetTagCorrelations, (period) =>
     Effect.gen(function* () {
       const user = yield* CurrentUser;

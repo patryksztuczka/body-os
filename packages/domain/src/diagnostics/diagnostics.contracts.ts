@@ -4,6 +4,7 @@ import { OpenApi } from "effect/http-api";
 
 import { HttpAuthentication } from "../identity/authentication.ts";
 import { Day } from "../telemetry/day.ts";
+import { DailyCockpit } from "./daily-cockpit.ts";
 import {
   AdherenceDayOutsideExperimentError,
   DiagnosticsPeriodInvalidError,
@@ -22,7 +23,30 @@ import {
   NewAdherence,
   NewExperiment,
 } from "./experiment.ts";
+import { PeriodDiagnosis } from "./period-diagnosis.ts";
 import { TagCorrelationReport } from "./tag-correlation.ts";
+
+export const GetDailyCockpit = defineContract("body_os.get_daily_cockpit", {
+  title: "Get the daily cockpit",
+  description:
+    "Return the signed-in User's Daily Cockpit for one Day (YYYY-MM-DD; leave out `day` for today, UTC): how the body stands that Day, computed now from the synced Daily Telemetry and the Check-ins, so a fresh sync or Check-in shows at once. Night Signals of Day D (HRV, heart rate, Night Stress, Sleep, skin temperature, respiration) come from the Night that ends on the morning of D. overallSeverity is 'ok', 'watch' or 'alert'; headline is a short Polish title and verdict a Polish sentence. facts holds three headline facts in a fixed order (Sen = sleep_duration in minutes, Stres nocny = night_stress, Tętno spoczynkowe = resting_heart_rate in bpm), each with value, baselineMean (the 60 Days before D), delta, deviation (in standard deviations), direction ('lower', 'typical', 'higher' or 'insufficient_data') and a Polish summary; a value is null when the watch did not measure it, never estimated. pillars lists the Pillars with rules (Health and Well-being) and pillarsNotAssessed those without them yet. findings are the Findings of that Day, most severe first, each with a Polish verdict, at most one recommendation and its evidence. checkIn says whether the Check-in of D is logged and holds it. experiments lists the active Experiments whose Period covers D with dayOfExperiment, plannedDays and the Adherence logged for D (null when not logged yet; log it with body_os.log_experiment_adherence). evidence holds the raw numbers of each Signal against its Baseline (value, baselineMean, baselineStandardDeviation, ewma, deviation, delta, sampleCount, minimumSample 7, windowDays 60, unit); insufficientSignals lists the Signals whose Baseline has fewer than 7 Days. dayStrip holds the 7 Days ending on D, oldest first, each with completeness (0 to 1: the share of six Night Signals and the Check-in that are present), hasTelemetry, hasCheckIn and severity (null without telemetry).",
+  input: Schema.Struct({ day: Schema.optional(Day) }),
+  output: DailyCockpit,
+  failure: Schema.Never,
+  annotations: { readOnly: true, idempotent: true },
+  http: { method: "GET", path: "/cockpit" },
+});
+
+export const DiagnosePeriod = defineContract("body_os.diagnose_period", {
+  title: "Diagnose a period",
+  description:
+    "Return the signed-in User's Period Diagnosis in one call: the Trends, Findings, Tag Correlations, Check-in context and Experiments of a Period. `from` and `to` (YYYY-MM-DD, both included) name the Period; leave out `to` for today (UTC) and `from` for the 14 Days that end on `to`. The Period may span at most 366 Days. overallSeverity is the most severe Day; verdict is a short Polish summary; telemetryDays counts the Days with watch data. pillars lists the Pillars with rules (Health and Well-being), each with its Period verdict and findingCount (Days with a Finding), and pillarsNotAssessed those without rules yet (Training and Body Composition). dayStatuses holds every Day with completeness, hasTelemetry, hasCheckIn and severity (null without telemetry). trends holds one entry per core Signal: sampleCount (Days with a value), latestDay and latestValue, periodMean, ewma over the Period, the Baseline from the 60 Days before `from` (baselineMean, baselineStandardDeviation, baselineSampleCount), delta and deviation of periodMean against it, direction ('lower', 'typical', 'higher' or 'insufficient_data' below 7 Baseline Days) and a Polish summary. findings groups the Period's Findings by rule: the Days it fired on, its highest severity and its latest occurrence with verdict, recommendation and evidence. tagCorrelations compares the Nights after Days with each Tag against the Nights after Days without it, as body_os.get_tag_correlations does for the same Period: confirmed holds the ones with at least 7 Nights on both sides, collecting the Tags still short of that with their counts. context counts the Check-in Days, their coverage (0 to 1), the top Tags and the average Energy and Soreness. experiments holds the Experiment Report of every Experiment whose Period overlaps this one. Fails with DiagnosticsPeriodInvalidError when `from` is after `to` and DiagnosticsPeriodTooLongError when the Period is longer than 366 Days.",
+  input: Schema.Struct({ from: Schema.optional(Day), to: Schema.optional(Day) }),
+  output: PeriodDiagnosis,
+  failure: Schema.Union([DiagnosticsPeriodInvalidError, DiagnosticsPeriodTooLongError]),
+  annotations: { readOnly: true, idempotent: true },
+  http: { method: "GET", path: "/period-diagnosis" },
+});
 
 export const GetTagCorrelations = defineContract("body_os.get_tag_correlations", {
   title: "Get the tag correlations",
@@ -90,6 +114,8 @@ export const EndExperiment = defineContract("body_os.end_experiment", {
 });
 
 export const DiagnosticsContracts = [
+  GetDailyCockpit,
+  DiagnosePeriod,
   GetTagCorrelations,
   StartExperiment,
   ListExperiments,
