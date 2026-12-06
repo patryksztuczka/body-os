@@ -1,4 +1,9 @@
 import {
+  BodyAndLabs,
+  CircumferenceSummary,
+  WeightSummary,
+} from "@body-os/domain/body/body-and-labs";
+import {
   Baseline,
   BaselineId,
   DailyAssessment,
@@ -18,8 +23,10 @@ import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 
+import { BodyService } from "../body/index.ts";
 import { CheckInsService } from "../context/index.ts";
 import { TelemetryStorageError, TelemetryStore } from "../telemetry/index.ts";
+import { TrainingService } from "../training/index.ts";
 import type { BaselineRecord } from "./baseline.ts";
 import { DiagnosticsService } from "./diagnostics.service.ts";
 import { DiagnosticsStore } from "./diagnostics.store.ts";
@@ -45,6 +52,22 @@ const toAssessment = (record: DailyAssessmentRecord): DailyAssessment =>
     ...record,
   });
 
+const emptyBodyAndLabs = new BodyAndLabs({
+  bodyProfile: Option.none(),
+  weight: new WeightSummary({
+    weightTrend: [],
+    trendKg: Option.none(),
+    weeklyChangeKg: Option.none(),
+  }),
+  circumferences: new CircumferenceSummary({
+    latest: [],
+    history: [],
+    whtr: Option.none(),
+    usNavyEstimatePercent: Option.none(),
+  }),
+  labPanels: [],
+});
+
 const withMocks = (overrides: {
   readonly diagnosticsStore?: Partial<DiagnosticsStoreApi>;
   readonly listDailyTelemetry?: (userId: UserId) => Effect.Effect<[], TelemetryStorageError>;
@@ -65,6 +88,13 @@ const withMocks = (overrides: {
           list: () => Effect.succeed([]),
         }),
         Layer.mock(ExperimentStore)({}),
+        Layer.mock(BodyService)({
+          getBodyAndLabs: () => Effect.succeed(emptyBodyAndLabs),
+        }),
+        Layer.mock(TrainingService)({
+          listExercises: () => Effect.succeed([]),
+          listStrengthSessions: () => Effect.succeed([]),
+        }),
       ),
     ),
   );
@@ -191,6 +221,8 @@ const withRecordedRanges = (telemetryRanges: Array<DayRange>, checkInRanges: Arr
             Effect.sync(() => checkInRanges.push({ from, to })).pipe(Effect.as([])),
         }),
         Layer.mock(ExperimentStore)({}),
+        Layer.mock(BodyService)({}),
+        Layer.mock(TrainingService)({}),
       ),
     ),
   );
@@ -274,6 +306,17 @@ const withAnswerRanges = (reads: Array<string>, experiments: ReadonlyArray<Exper
           listAdherence: (_userId, id) =>
             Effect.sync(() => reads.push(`adherence ${id}`)).pipe(Effect.as([])),
         }),
+        Layer.mock(BodyService)({
+          getBodyAndLabs: (_userId, since) =>
+            Effect.sync(() => reads.push(`body ${Option.getOrElse(since, () => "default")}`)).pipe(
+              Effect.as(emptyBodyAndLabs),
+            ),
+        }),
+        Layer.mock(TrainingService)({
+          listExercises: () => Effect.succeed([]),
+          listStrengthSessions: (_userId, from, to) =>
+            Effect.sync(() => reads.push(`training ${from} ${to}`)).pipe(Effect.as([])),
+        }),
       ),
     ),
   );
@@ -314,8 +357,10 @@ describe("DiagnosticsService.getDailyCockpit", () => {
       );
       assert.deepStrictEqual(reads, [
         "telemetry 2026-10-01 2026-12-06",
-        "activities 2026-11-30 2026-12-06",
+        "activities 2026-11-29 2026-12-06",
         "check-ins 2026-11-29 2026-12-06",
+        "body 2026-09-01",
+        "training 2026-09-07 2026-12-06",
         `adherence ${running.id}`,
       ]);
     }).pipe(Effect.provide(withAnswerRanges(reads, [running, finished])));
@@ -342,8 +387,10 @@ describe("DiagnosticsService.diagnosePeriod", () => {
       assert.deepStrictEqual(reads, [
         `adherence ${running.id}`,
         "telemetry 2026-09-24 2026-12-15",
-        "activities 2026-11-23 2026-12-06",
+        "activities 2026-11-22 2026-12-06",
         "check-ins 2026-11-22 2026-12-06",
+        "body 2026-08-25",
+        "training 2026-08-31 2026-12-06",
       ]);
     }).pipe(Effect.provide(withAnswerRanges(reads, [running, finished])));
   });

@@ -147,10 +147,10 @@ describe("assembleDailyCockpit", () => {
     );
     assert.deepStrictEqual(cockpit.checkIn, { logged: false, checkIn: null });
     assert.deepStrictEqual(cockpit.experiments, []);
-    assert.deepStrictEqual(cockpit.pillarsNotAssessed, ["training", "body_composition"]);
+    assert.deepStrictEqual(cockpit.pillarsNotAssessed, []);
     assert.deepStrictEqual(
       cockpit.pillars.map((pillar) => pillar.pillar),
-      ["health", "well_being"],
+      ["health", "well_being", "training", "body_composition"],
     );
     assert.isTrue(cockpit.evidence.every((item) => item.value === null));
     assert.deepStrictEqual(

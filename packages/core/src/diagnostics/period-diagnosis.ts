@@ -29,6 +29,13 @@ import {
   round2,
 } from "./baseline.ts";
 import type { TimedValue } from "./baseline.ts";
+import {
+  EMPTY_BODY_INPUT,
+  EMPTY_TRAINING_INPUT,
+  summarizePeriodBody,
+  summarizePeriodTraining,
+} from "./cross-cutting-rules.ts";
+import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { directionOf, evaluateDay, pillarsNotAssessedOf } from "./daily-cockpit.ts";
 import type { ExperimentWithAdherence } from "./daily-cockpit.ts";
 import { enumeratePeriod, shiftDay } from "./day-math.ts";
@@ -69,6 +76,8 @@ export interface PeriodDiagnosisInput {
   readonly telemetryHistory: ReadonlyArray<DailyTelemetry>;
   readonly activities: ReadonlyArray<Activity>;
   readonly checkIns: ReadonlyArray<CheckIn>;
+  readonly body?: DiagnosticsBodyInput | undefined;
+  readonly training?: DiagnosticsTrainingInput | undefined;
   readonly experiments: ReadonlyArray<ExperimentWithAdherence>;
   readonly computedAt: DateTime.Utc;
 }
@@ -241,6 +250,8 @@ const periodPillars = (
   dailyPillars: ReadonlyArray<ReadonlyArray<PillarAssessment>>,
   findings: ReadonlyArray<PeriodFinding>,
   hasReadyBaseline: boolean,
+  hasTrainingData: boolean,
+  hasBodyData: boolean,
 ): ReadonlyArray<PillarAssessment> => {
   const pillars: Array<Pillar> = [];
 
@@ -252,13 +263,21 @@ const periodPillars = (
     }
   }
 
+  const pillarHasData: Readonly<Record<Pillar, boolean>> = {
+    health: hasReadyBaseline,
+    well_being: hasReadyBaseline,
+    training: hasReadyBaseline || hasTrainingData,
+    body_composition: hasReadyBaseline || hasBodyData,
+  };
+
   return pillars.map((pillar) => {
     const pillarFindings = findings.filter((finding) => finding.pillar === pillar);
+    const hasPillarData = pillarHasData[pillar];
 
     const verdict =
       pillarFindings.length > 0
         ? `${pillarFindings.map((finding) => `${finding.title} (${countDaysPl(finding.days.length)})`).join("; ")}.`
-        : hasReadyBaseline
+        : hasPillarData
           ? "W tym okresie bez wniosków: sygnały tego filaru mieściły się w Twojej 60-dniowej normie."
           : "Za mało danych do oceny filaru: zbieramy Twoją 60-dniową normę (minimum 7 dni pomiarów).";
 
@@ -342,7 +361,7 @@ const periodVerdict = (
   const range = `${period.from} – ${period.to}`;
   const coverage = `Pomiary z zegarka: ${telemetryDays} z ${countDaysPl(statuses.length)}.`;
 
-  if (telemetryDays === 0) {
+  if (telemetryDays === 0 && findings.length === 0) {
     return `Brak pomiarów z zegarka w okresie ${range}, więc nie ma czego ocenić. Zsynchronizuj zegarek albo wybierz inny okres.`;
   }
 
@@ -365,6 +384,8 @@ const periodVerdict = (
 };
 
 export const assemblePeriodDiagnosis = (input: PeriodDiagnosisInput): PeriodDiagnosis => {
+  const bodyInput = input.body ?? EMPTY_BODY_INPUT;
+  const trainingInput = input.training ?? EMPTY_TRAINING_INPUT;
   const days = enumeratePeriod(input.period);
   const evaluatedDays = days.map((day) => evaluateDay(input, day));
   const statuses = evaluatedDays.map((entry) => entry.status);
@@ -376,15 +397,29 @@ export const assemblePeriodDiagnosis = (input: PeriodDiagnosisInput): PeriodDiag
   );
 
   const findings = groupFindings(
-    assessedDays.flatMap((entry) =>
+    evaluatedDays.flatMap((entry) =>
       entry.evaluated.assessment.findings.map((finding) => ({ day: entry.status.day, finding })),
     ),
   );
+
+  const body = summarizePeriodBody(bodyInput, input.period);
+  const training = summarizePeriodTraining(trainingInput, input.period);
+
+  const hasTrainingData =
+    training.strengthSessionCount > 0 || trainingInput.strengthSessions.length > 0;
+
+  const hasBodyData =
+    body.weighInCount > 0 ||
+    body.waistMeasurementCount > 0 ||
+    body.latestWeightTrendKg !== null ||
+    body.latestWaistCm !== null;
 
   const pillars = periodPillars(
     evaluatedDays.map((entry) => entry.evaluated.assessment.pillarStatuses),
     findings,
     hasReadyBaseline,
+    hasTrainingData,
+    hasBodyData,
   );
 
   const periodCheckIns = input.checkIns.filter(
@@ -407,9 +442,10 @@ export const assemblePeriodDiagnosis = (input: PeriodDiagnosisInput): PeriodDiag
     to: input.period.to,
     days: days.length,
     telemetryDays: assessedDays.length,
-    overallSeverity: maxSeverity(
-      statuses.flatMap((status) => (status.severity === null ? [] : [status.severity])),
-    ),
+    overallSeverity: maxSeverity([
+      ...statuses.flatMap((status) => (status.severity === null ? [] : [status.severity])),
+      ...findings.map((finding) => finding.severity),
+    ]),
     verdict: periodVerdict(input.period, statuses, findings, hasReadyBaseline),
     pillars,
     pillarsNotAssessed: pillarsNotAssessedOf(pillars),
@@ -420,6 +456,8 @@ export const assemblePeriodDiagnosis = (input: PeriodDiagnosisInput): PeriodDiag
     findings,
     tagCorrelations: periodTagCorrelations(periodCheckIns, input.telemetryHistory),
     context: periodContext(periodCheckIns, days.length),
+    body,
+    training,
     experiments,
     computedAt: input.computedAt,
   });

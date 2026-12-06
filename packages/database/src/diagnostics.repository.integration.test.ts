@@ -1,7 +1,9 @@
+import { BodyService } from "@body-os/core/body";
 import { CheckInStore, CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, DiagnosticsStore, shiftDay } from "@body-os/core/diagnostics";
 import { TelemetryStore } from "@body-os/core/telemetry";
 import type { DailyTelemetryRecord } from "@body-os/core/telemetry";
+import { TrainingService } from "@body-os/core/training";
 import { Tag } from "@body-os/domain/context/check-in";
 import { DIAGNOSTIC_RULE_IDS } from "@body-os/domain/diagnostics/diagnostics";
 import { UserId } from "@body-os/domain/identity/user";
@@ -11,11 +13,13 @@ import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { BodyRepository } from "./body.repository.ts";
 import { CheckInRepository } from "./check-in.repository.ts";
 import { DiagnosticsRepository } from "./diagnostics.repository.ts";
 import { ExperimentRepository } from "./experiment.repository.ts";
 import { TelemetryDatabaseLayer } from "./telemetry.repository.ts";
 import { PgTestLayer } from "./testing/pg-test.ts";
+import { TrainingRepository } from "./training.repository.ts";
 
 const alice = UserId.make("user-alice");
 
@@ -42,11 +46,17 @@ const StoresLayer = Layer.mergeAll(
   ExperimentRepository.layer,
   TelemetryDatabaseLayer,
   CheckInRepository.layer,
+  BodyRepository.layer,
+  TrainingRepository.layer,
 ).pipe(Layer.provideMerge(BasePgLayer));
 
-const CheckInsLayer = CheckInsService.layer.pipe(Layer.provideMerge(StoresLayer));
+const ServicesLayer = Layer.mergeAll(
+  CheckInsService.layer,
+  BodyService.layer,
+  TrainingService.layer,
+).pipe(Layer.provideMerge(StoresLayer));
 
-const DiagnosticsOnPostgres = DiagnosticsService.layer.pipe(Layer.provideMerge(CheckInsLayer));
+const DiagnosticsOnPostgres = DiagnosticsService.layer.pipe(Layer.provideMerge(ServicesLayer));
 
 const sampleTelemetryRecord = (
   userId: UserId,

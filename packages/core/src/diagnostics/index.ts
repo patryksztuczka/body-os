@@ -48,6 +48,15 @@ export type { ExperimentsServiceApi } from "./experiments.service.ts";
 export type { DiagnosticsStoreApi } from "./diagnostics.store.ts";
 
 export {
+  evaluateBodyCompositionNeatCompensationRule,
+  evaluateBodyCompositionTrendRule,
+  evaluateTrainingRecoveryDropRule,
+  evaluateTrainingStrengthPlateauRule,
+} from "./cross-cutting-rules.ts";
+
+export type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
+
+export {
   evaluateCircadianDriftRule,
   evaluateDailyDiagnostics,
   evaluateHealthEarlyInfectionRule,

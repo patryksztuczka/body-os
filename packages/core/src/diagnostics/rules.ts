@@ -26,6 +26,15 @@ import {
   round2,
 } from "./baseline.ts";
 import type { BaselineRecord } from "./baseline.ts";
+import {
+  EMPTY_BODY_INPUT,
+  EMPTY_TRAINING_INPUT,
+  evaluateBodyCompositionNeatCompensationRule,
+  evaluateBodyCompositionTrendRule,
+  evaluateTrainingRecoveryDropRule,
+  evaluateTrainingStrengthPlateauRule,
+} from "./cross-cutting-rules.ts";
+import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { isFreeDayNight, shiftDay } from "./day-math.ts";
 
 const SKIN_TEMP_INFECTION_DELTA_CELSIUS = 0.5;
@@ -87,7 +96,12 @@ const PILLAR_RANK: Readonly<Record<Pillar, number>> = {
   body_composition: 1,
 };
 
-const EVALUATED_PILLARS: ReadonlyArray<Pillar> = ["health", "well_being"];
+const EVALUATED_PILLARS: ReadonlyArray<Pillar> = [
+  "health",
+  "well_being",
+  "training",
+  "body_composition",
+];
 
 const DAILY_EVIDENCE_SIGNALS: ReadonlyArray<BaselineSignal> = [
   "hrv",
@@ -99,6 +113,7 @@ const DAILY_EVIDENCE_SIGNALS: ReadonlyArray<BaselineSignal> = [
   "sleep_midpoint",
   "skin_temperature_deviation",
   "respiration_rate",
+  "steps",
   "training_load",
 ];
 
@@ -120,6 +135,8 @@ export interface EvaluateDailyDiagnosticsInput {
   readonly telemetryHistory: ReadonlyArray<DailyTelemetry>;
   readonly activities: ReadonlyArray<Activity>;
   readonly checkIns: ReadonlyArray<CheckIn>;
+  readonly body?: DiagnosticsBodyInput | undefined;
+  readonly training?: DiagnosticsTrainingInput | undefined;
   readonly computedAt: DateTime.Utc;
 }
 
@@ -743,6 +760,8 @@ const buildPillarVerdict = (
   pillar: Pillar,
   pillarFindings: ReadonlyArray<Finding>,
   hasAnyReadyBaseline: boolean,
+  hasTrainingData: boolean,
+  hasBodyData: boolean,
 ): string => {
   const lead = pillarFindings[0];
 
@@ -750,19 +769,23 @@ const buildPillarVerdict = (
     return lead.verdict;
   }
 
-  if (!hasAnyReadyBaseline) {
-    return "Za mało danych do oceny filaru — zbieramy Twoją 60-dniową normę (minimum 7 dni).";
-  }
-
   switch (pillar) {
     case "health":
-      return "Brak sygnałów infekcji lub stanu zapalnego — kluczowe wskaźniki zdrowotne w Twojej normie.";
+      return hasAnyReadyBaseline
+        ? "Brak sygnałów infekcji lub stanu zapalnego — kluczowe wskaźniki zdrowotne w Twojej normie."
+        : "Za mało danych do oceny filaru — zbieramy Twoją 60-dniową normę (minimum 7 dni).";
     case "well_being":
-      return "Regeneracja nocna, rytm snu i stres dzienny mieszczą się w Twojej 60-dniowej normie.";
+      return hasAnyReadyBaseline
+        ? "Regeneracja nocna, rytm snu i stres dzienny mieszczą się w Twojej 60-dniowej normie."
+        : "Za mało danych do oceny filaru — zbieramy Twoją 60-dniową normę (minimum 7 dni).";
     case "training":
-      return "Filar treningowy w normie.";
+      return hasAnyReadyBaseline || hasTrainingData
+        ? "Regeneracja treningowa i progresja siły (e1RM) mieszczą się w normie — brak sygnałów do deloadu."
+        : "Za mało danych do oceny filaru — zbieramy 60-dniową normę regeneracji oraz historię treningów siłowych.";
     case "body_composition":
-      return "Filar sylwetki w normie.";
+      return hasAnyReadyBaseline || hasBodyData
+        ? "Trend wagi, obwód talii i aktywność NEAT nie wykazują odchyleń wymagających korekty."
+        : "Za mało danych do oceny filaru — dodaj ważenia, obwód talii oraz historię kroków (minimum 7 dni).";
   }
 };
 
@@ -791,6 +814,9 @@ const buildDailyVerdict = (
 export const evaluateDailyDiagnostics = (
   input: EvaluateDailyDiagnosticsInput,
 ): EvaluatedDailyDiagnostics => {
+  const body = input.body ?? EMPTY_BODY_INPUT;
+  const training = input.training ?? EMPTY_TRAINING_INPUT;
+
   const baselines = computeBaselinesForDay(
     input.userId,
     input.day,
@@ -858,6 +884,43 @@ export const evaluateDailyDiagnostics = (
     rawFindings.push(stressSeparation);
   }
 
+  const trainingRecoveryDrop = evaluateTrainingRecoveryDropRule(
+    input.userId,
+    input.day,
+    input.telemetryHistory,
+    baselineMap,
+    input.computedAt,
+  );
+
+  if (trainingRecoveryDrop !== null) {
+    rawFindings.push(trainingRecoveryDrop);
+  }
+
+  const strengthPlateau = evaluateTrainingStrengthPlateauRule(input.day, training);
+
+  if (strengthPlateau !== null) {
+    rawFindings.push(strengthPlateau);
+  }
+
+  const bodyCompositionTrend = evaluateBodyCompositionTrendRule(input.day, body, training);
+
+  if (bodyCompositionTrend !== null) {
+    rawFindings.push(bodyCompositionTrend);
+  }
+
+  const neatCompensation = evaluateBodyCompositionNeatCompensationRule(
+    input.day,
+    todayTelemetry,
+    input.telemetryHistory,
+    input.activities,
+    training.strengthSessions,
+    baselineMap,
+  );
+
+  if (neatCompensation !== null) {
+    rawFindings.push(neatCompensation);
+  }
+
   const findings = sortFindings(rawFindings);
   const overallSeverity = highestSeverityOf(findings);
 
@@ -872,6 +935,8 @@ export const evaluateDailyDiagnostics = (
   }
 
   const hasAnyReadyBaseline = baselines.some((baseline) => baseline.status === "ready");
+  const hasTrainingData = training.strengthSessions.length > 0;
+  const hasBodyData = body.weightTrend.length > 0 || body.circumferences.length > 0;
 
   const pillarStatuses: Array<PillarAssessment> = [];
 
@@ -881,7 +946,13 @@ export const evaluateDailyDiagnostics = (
     pillarStatuses.push({
       pillar,
       severity: highestSeverityOf(pillarFindings),
-      verdict: buildPillarVerdict(pillar, pillarFindings, hasAnyReadyBaseline),
+      verdict: buildPillarVerdict(
+        pillar,
+        pillarFindings,
+        hasAnyReadyBaseline,
+        hasTrainingData,
+        hasBodyData,
+      ),
       findingCount: pillarFindings.length,
     });
   }
