@@ -1,6 +1,7 @@
 import { ApiOrigin } from "@body-os/client-runtime/api-origin";
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import type { ClientLayer } from "@body-os/client-runtime/atom-runtime";
+import { BodyHttpClientLayer } from "@body-os/client-runtime/body";
 import {
   ConsentsHttpLayer,
   McpClientDirectoryHttpLayer,
@@ -14,6 +15,7 @@ const WebClientLayer: ClientLayer = Layer.mergeAll(
   SignInMethodsHttpClientLayer,
   McpClientDirectoryHttpLayer,
   ConsentsHttpLayer,
+  BodyHttpClientLayer,
 ).pipe(
   Layer.provide(ApiOrigin.layer(globalThis.location.origin)),
   Layer.provide(FetchHttpClient.layer),

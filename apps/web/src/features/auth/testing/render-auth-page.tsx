@@ -1,4 +1,5 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
+import { BodyClient } from "@body-os/client-runtime/body";
 import {
   Consents,
   McpClientDirectory,
@@ -53,6 +54,7 @@ const clientsFor = (
       }),
     ),
     Layer.mock(Consents, {}),
+    Layer.mock(BodyClient, {}),
   );
 
 export const renderAuthPage = (
