@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { EatenAt, LoggedServing } from "./food-entry.ts";
-import { Product } from "./product.ts";
+import { Food } from "./food.ts";
 import { Amount } from "./serving.ts";
 
 export const RECENT_FOODS_DAYS = 30;
@@ -17,7 +17,7 @@ export const RecentFoodsLimit = Schema.Int.check(
 export class RecentFood extends Schema.Class<RecentFood, { readonly brand: unique symbol }>(
   "RecentFood",
 )({
-  food: Product,
+  food: Food,
   amount: Amount,
   serving: Schema.NullOr(LoggedServing),
   lastEatenAt: EatenAt,

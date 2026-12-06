@@ -5,7 +5,7 @@ import { Day } from "../telemetry/day.ts";
 import { Barcode, ProductName } from "./catalog-product.ts";
 import { foodDayOf, summaryOf } from "./food-day.ts";
 import { FoodEntry, FoodEntryId, LoggedServing } from "./food-entry.ts";
-import { FoodReference } from "./food.ts";
+import { FoodReference } from "./food-reference.ts";
 import type { Intake } from "./intake.ts";
 import type { Meal } from "./meal.ts";
 import { derivedTargets, goalInForce, NutritionGoal } from "./nutrition-goal.ts";

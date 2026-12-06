@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { Day } from "../telemetry/day.ts";
 import { Barcode } from "./catalog-product.ts";
 import { EatenAt, FoodEntryId } from "./food-entry.ts";
+import { RecipeId } from "./food-reference.ts";
 import { Meal } from "./meal.ts";
 import { PersonalProductId } from "./personal-product.ts";
 
@@ -74,5 +75,19 @@ export class FoodDayRangeInvalidError extends Schema.TaggedError<
 >()(
   "FoodDayRangeInvalidError",
   { from: Day, to: Day, maximumDays: Schema.Int },
+  { httpApiStatus: 422 },
+) {}
+
+export class RecipeNotFoundError extends Schema.TaggedError<
+  RecipeNotFoundError,
+  { readonly brand: unique symbol }
+>()("RecipeNotFoundError", { id: RecipeId }, { httpApiStatus: 404 }) {}
+
+export class CookedWeightTooLowError extends Schema.TaggedError<
+  CookedWeightTooLowError,
+  { readonly brand: unique symbol }
+>()(
+  "CookedWeightTooLowError",
+  { cookedWeight: Schema.Finite, minimum: Schema.Finite },
   { httpApiStatus: 422 },
 ) {}

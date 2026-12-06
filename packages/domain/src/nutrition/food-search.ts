@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { CatalogProduct } from "./catalog-product.ts";
 import { PersonalProduct } from "./personal-product.ts";
 import { RecentFood } from "./recent-food.ts";
+import { Recipe } from "./recipe.ts";
 
 export const SEARCH_QUERY_MAX_LENGTH = 100;
 
@@ -22,6 +23,14 @@ export const SearchLimit = Schema.Int.check(
 );
 
 const SectionCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+export class RecipesSection extends Schema.TaggedClass<
+  RecipesSection,
+  { readonly brand: unique symbol }
+>()("RecipesSection", {
+  count: SectionCount,
+  recipes: Schema.Array(Recipe),
+}) {}
 
 export class PersonalProductsSection extends Schema.TaggedClass<
   PersonalProductsSection,
@@ -48,6 +57,7 @@ export class CatalogSection extends Schema.TaggedClass<
 }) {}
 
 export const FoodSearchSection = Schema.Union([
+  RecipesSection,
   PersonalProductsSection,
   EatenBeforeSection,
   CatalogSection,

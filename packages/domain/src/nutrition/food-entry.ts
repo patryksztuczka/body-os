@@ -2,7 +2,7 @@ import { DateTime, Schema } from "effect";
 
 import { Day } from "../telemetry/day.ts";
 import { Brand, ProductName } from "./catalog-product.ts";
-import { FoodReference } from "./food.ts";
+import { FoodReference } from "./food-reference.ts";
 import { Meal } from "./meal.ts";
 import { NutritionBasis, NutritionValues } from "./nutrition-values.ts";
 import { Amount, ServingName } from "./serving.ts";
