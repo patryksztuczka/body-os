@@ -2,14 +2,17 @@ import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
+import { DiagnosticsService, utcDayFromDateTime } from "@body-os/core/diagnostics";
 import type { Mailer } from "@body-os/core/mail";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import {
   BodyRepository,
   CheckInRepository,
+  DiagnosticsRepository,
   ProviderConnectionRepository,
   TelemetryDatabaseLayer,
+  TelemetryRepository,
   TrainingRepository,
 } from "@body-os/database";
 import { GarminTelemetryProvider } from "@body-os/garmin";
@@ -21,6 +24,12 @@ import type { SqlClient } from "effect/sql";
 
 import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
+
+const DiagnosticsLayer = DiagnosticsService.layer.pipe(
+  Layer.provide(DiagnosticsRepository.layer),
+  Layer.provide(TelemetryRepository.layer),
+  Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
+);
 
 const SCHEDULED_SYNC_DAYS = 3;
 
@@ -74,6 +83,14 @@ export const AuthLayer = <E, R>(database: Layer.Layer<AuthDatabase, E, R>) =>
     Layer.provide(MailerLayer),
     Layer.provide(SocialSignIn.layerConfig),
   );
+
+export const runNightlyDiagnostics = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const diagnostics = yield* DiagnosticsService;
+
+    return yield* diagnostics.runNightlyRecompute(utcDayFromDateTime(now));
+  }).pipe(Effect.provide(DiagnosticsLayer.pipe(Layer.provide(sql))));
 
 export const ApiHandler = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
   Effect.gen(function* () {

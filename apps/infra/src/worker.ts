@@ -1,18 +1,25 @@
 import { CloudflareHyperdrive } from "@alchemy.run/better-auth/CloudflareHyperdrive";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/sql/Postgres";
-import { ApiHandler, AuthLayer, ScheduledTelemetrySync } from "@body-os/api/app";
+import {
+  ApiHandler,
+  AuthLayer,
+  runNightlyDiagnostics,
+  ScheduledTelemetrySync,
+} from "@body-os/api/app";
 import { layerWorkerLoader } from "@body-os/capability/code-mode";
 import type { WorkerLoaderBinding } from "@body-os/capability/code-mode";
 import { CloudflareEmailBinding } from "@body-os/mail";
 import type { CloudflareEmailMessage } from "@body-os/mail";
 import * as Alchemy from "alchemy";
 import * as Http from "alchemy/Http";
-import { Config, Effect, Layer, Redacted } from "effect";
+import { Config, Effect, Layer, Predicate, Redacted, Schedule } from "effect";
 
 const CODE_SANDBOX = "CODE_SANDBOX";
 
 const MAIL = "MAIL";
+
+const DIAGNOSTICS_NIGHTLY_CRON = "0 3 * * *";
 
 const TELEMETRY_SYNC_CRON = "0 */2 * * *";
 
@@ -100,6 +107,18 @@ export default class Api extends Cloudflare.Worker<Api>()(
     const sql = SQL.PostgresLayer({ url: hyperdrive.connectionString });
 
     yield* Cloudflare.Workers.cron(TELEMETRY_SYNC_CRON, () => ScheduledTelemetrySync(sql));
+
+    yield* Cloudflare.Workers.cron(DIAGNOSTICS_NIGHTLY_CRON, () =>
+      runNightlyDiagnostics(sql).pipe(
+        Effect.retry({
+          schedule: Schedule.exponential("500 millis"),
+          times: 2,
+          while: Predicate.isTagged("DiagnosticsStorageError"),
+        }),
+        Effect.tapError((error) => Effect.logError("diagnostics nightly cron failed", { error })),
+        Effect.asVoid,
+      ),
+    );
 
     return yield* ApiHandler(sql).pipe(
       Effect.provide(Layer.mergeAll(layerWorkerLoader(loader), Http.Platform)),
