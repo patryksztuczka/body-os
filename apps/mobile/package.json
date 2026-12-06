@@ -14,7 +14,6 @@
   "dependencies": {
     "@better-auth/expo": "1.7.14",
     "@body-os/client-runtime": "workspace:*",
-    "@body-os/domain": "workspace:*",
     "@body-os/ui": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@react-navigation/native": "7.5.1",

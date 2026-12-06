@@ -17,7 +17,7 @@ const CHECKS = [
   { path: "/api/health", status: 200, contentType: "application/json" },
   { path: "/api/auth/get-session", status: 200, contentType: "application/json" },
   { path: "/", status: 200, contentType: "text/html", accept: "text/html" },
-  { path: "/todos", status: 200, contentType: "text/html", accept: "text/html" },
+  { path: "/mcp", status: 200, contentType: "text/html", accept: "text/html" },
 ];
 
 const suffix = randomBytes(4).toString("hex");

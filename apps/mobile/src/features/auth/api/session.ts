@@ -8,6 +8,8 @@ export const useIsSignedOut = () => authClient.useSession().data === null;
 
 export const useSessionUserId = () => authClient.useSession().data?.user.id;
 
+export const useSessionUser = () => authClient.useSession().data?.user;
+
 export const useSessionLoading = () => {
   const session = authClient.useSession();
 

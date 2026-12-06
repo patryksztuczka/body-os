@@ -15,9 +15,9 @@ describe("WelcomePage", () => {
   it("links to the todo example and to sign-up", () => {
     renderPage();
 
-    expect(screen.getByRole("link", { name: "Open the todo example" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Connect an AI assistant" })).toHaveAttribute(
       "href",
-      "/todos",
+      "/mcp",
     );
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",

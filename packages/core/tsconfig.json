@@ -5,10 +5,5 @@
     "outDir": "node_modules/.cache/tsc",
     "types": ["node"]
   },
-  "include": ["src"],
-  "references": [
-    {
-      "path": "../domain"
-    }
-  ]
+  "include": ["src"]
 }

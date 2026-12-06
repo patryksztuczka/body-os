@@ -8,7 +8,7 @@ import {
   useIsSignedOut,
   useShowsWelcome,
 } from "../features/auth/index.ts";
-import { TodosScreen } from "../features/todos/index.ts";
+import { HomeScreen } from "../features/home/index.ts";
 import { WelcomeScreen } from "../features/welcome/index.ts";
 import { m } from "../paraglide/messages.js";
 import { SessionAtoms } from "./session-atoms.tsx";
@@ -26,10 +26,10 @@ const RootStack = createNativeStackNavigator({
       screen: SignInScreen,
       options: { title: m.auth_sign_in_title() },
     },
-    Todos: {
+    Home: {
       if: useIsSignedIn,
-      screen: TodosScreen,
-      options: { title: m.todos_title(), headerRight: () => <SignOutButton /> },
+      screen: HomeScreen,
+      options: { title: m.app_title(), headerRight: () => <SignOutButton /> },
     },
   },
 });

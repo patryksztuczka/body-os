@@ -1,6 +1,6 @@
 # Signing in
 
-You need an account to keep a todo list. Sign in with an email and a password, or with GitHub or Google when the app offers them.
+You need an account to connect an AI assistant. Sign in with an email and a password, or with GitHub or Google when the app offers them.
 
 ## Create an account
 
@@ -14,7 +14,7 @@ The link works for 24 hours. If it expired, open it anyway: the page lets you as
 
 Enter the email and password you signed up with. If you have not confirmed your email yet, sign-in stops and we send you a new link.
 
-After you sign in, the app takes you back to the page you tried to open, or to your todos.
+After you sign in, the app takes you back to the page you tried to open, or to your AI assistants.
 
 **Continue with GitHub** and **Continue with Google** appear only when the app is set up for them.
 

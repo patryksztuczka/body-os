@@ -5,7 +5,6 @@ Find what you need by who you are.
 ## I use the product
 
 - [Signing in](user/sign-in.md)
-- [Todos](user/todos.md)
 - [Connecting an AI assistant](user/ai-assistants.md)
 
 ## I run, deploy or adopt the starter
@@ -25,7 +24,6 @@ Start with [AGENTS.md](../AGENTS.md) for the commands, where code goes and the s
 
 Then the [Context Map](../CONTEXT-MAP.md): it names the bounded contexts, how they relate, and links each one's folder under `internals/`. Each folder holds the context's glossary (`GLOSSARY.md`), its decisions (`adr/`) and, once written, one file per module recording the decisions and traps the code does not show.
 
-- [Todos](internals/todos/GLOSSARY.md) and its [ADRs](internals/todos/adr)
 - [Identity](internals/identity/GLOSSARY.md) and its [ADRs](internals/identity/adr)
 - [System-wide ADRs](internals/system/adr): the monorepo, Effect, the container host and Postgres, SQL and tests, comments, migrations, the shared contract, mail, packages, the mobile app, client state in Effect atoms, MCP
 - [ADR template](internals/adr-template.md)

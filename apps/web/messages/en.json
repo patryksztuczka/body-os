@@ -17,29 +17,10 @@
   "auth_name_invalid": "Enter your name.",
   "auth_email_invalid": "Enter a valid email address.",
   "auth_password_invalid": "Use at least 8 characters.",
-  "todos_title": "Todos",
-  "todos_new_placeholder": "What needs doing?",
-  "todos_add": "Add",
-  "todos_title_invalid": "A todo needs a title of 1 to 200 characters.",
-  "todos_empty": "Nothing to do. Add your first todo above.",
-  "todos_remove": "Remove",
-  "todos_failed": "Could not reach the API: {reason}",
-  "todos_retry": "Try again",
-  "todos_not_found": "This todo no longer exists.",
-  "todos_remaining": [
-    {
-      "declarations": ["input count", "local n = count: plural"],
-      "selectors": ["n"],
-      "match": {
-        "n=one": "{count} todo left",
-        "n=*": "{count} todos left"
-      }
-    }
-  ],
   "welcome_beaver_label": "Poke the beaver",
   "welcome_title": "Mistakes stop at the dam",
   "welcome_lead": "A starter that helps coding agents write good code and keep your project in shape.",
-  "welcome_open_example": "Open the todo example",
+  "welcome_open_example": "Connect an AI assistant",
   "welcome_create_account": "Create an account",
   "nav_github": "GitHub",
   "nav_sign_in": "Sign in",
@@ -58,7 +39,7 @@
   "auth_check_email_hint": "Nothing there? Check the spam folder or send the link again.",
   "auth_email_verified_title": "Your email is confirmed",
   "auth_email_verified_body": "Thanks. Your account is ready.",
-  "auth_email_verified_continue": "Continue to your todos",
+  "auth_email_verified_continue": "Continue to your AI assistants",
   "auth_verify_failed_title": "That link did not work",
   "auth_verify_failed_body": "It expired or was already used. Enter your email and we will send a new one.",
   "auth_forgot_title": "Reset your password",
@@ -94,5 +75,16 @@
   "auth_consent_unavailable_title": "We could not load this request",
   "auth_consent_retry": "Try again",
   "auth_consent_invalid_title": "This request is no longer valid",
-  "auth_consent_invalid_body": "It expired or was already used. Start the connection again from the app that sent you here."
+  "auth_consent_invalid_body": "It expired or was already used. Start the connection again from the app that sent you here.",
+  "mcp_title": "AI assistants",
+  "mcp_description": "Connect Claude, Cursor or another MCP client to your account. It acts only for you, and only after you allow it.",
+  "mcp_server_label": "MCP server address",
+  "mcp_server_hint": "Add this address as a remote MCP server in your assistant. It opens this site so you can sign in and allow it.",
+  "mcp_copy": "Copy",
+  "mcp_copied": "Copied",
+  "mcp_clients_title": "Allowed assistants",
+  "mcp_clients_empty": "You have not allowed any assistant yet.",
+  "mcp_client_since": "Allowed on {date}",
+  "mcp_clients_failed": "Could not load your assistants: {reason}",
+  "mcp_retry": "Try again"
 }

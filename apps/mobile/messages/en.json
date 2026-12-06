@@ -9,19 +9,11 @@
   "auth_sign_out": "Sign out",
   "auth_failed": "That did not work: {reason}",
   "auth_session_expired": "Your session ended. Sign in again to continue.",
-  "todos_title": "Todos",
-  "todos_new_placeholder": "What needs doing?",
-  "todos_add": "Add",
-  "todos_empty": "Nothing to do. Add your first todo above.",
-  "todos_remove": "Remove",
-  "todos_not_found": "This todo no longer exists.",
-  "todos_failed": "Could not reach the api: {reason}",
-  "todos_retry": "Try again",
-  "todos_remaining": "Left to do: {count}",
-  "todos_title_invalid": "A todo needs a title of 1 to 200 characters.",
   "welcome_title": "Mistakes stop at the dam",
   "welcome_lead": "A starter that helps coding agents write good code and keep your project in shape.",
-  "welcome_open_example": "Open the todo example",
+  "welcome_open_example": "Continue",
   "welcome_create_account": "Create an account",
-  "welcome_beaver_label": "Poke the beaver"
+  "welcome_beaver_label": "Poke the beaver",
+  "home_signed_in_as": "Signed in as {name}.",
+  "home_coming_soon": "Your daily overview will appear here."
 }

@@ -3,11 +3,11 @@
 An agent cannot drag a file into the GitHub editor, so the screenshots and recordings `verify-web` saves to `.scratch/evidence/` never reach the pull request. `pnpm -s pr-evidence <files>` uploads them to a public Cloudflare R2 bucket and prints the Markdown to paste into the Verification section:
 
 ```sh
-pnpm -s pr-evidence .scratch/evidence/todos.png .scratch/evidence/sign-in.mp4
+pnpm -s pr-evidence .scratch/evidence/mcp.png .scratch/evidence/sign-in.mp4
 ```
 
 ```md
-![todos](https://pub-….r2.dev/2026-10-31/6f1c…/todos.png)
+![mcp](https://pub-….r2.dev/2026-10-31/6f1c…/mcp.png)
 [![sign in](https://pub-….r2.dev/2026-10-31/0b9e…/sign-in.png)](https://pub-….r2.dev/2026-10-31/0b9e…/sign-in.mp4)
 ```
 

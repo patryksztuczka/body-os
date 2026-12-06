@@ -30,7 +30,7 @@ const SIGNED_OUT_API = new Map([
 
 const PAGES = [
   { path: "/", element: 'a[href="/sign-up"]', landsOn: "/" },
-  { path: "/todos", element: 'input[type="email"]', landsOn: "/sign-in?redirectTo=%2Ftodos" },
+  { path: "/mcp", element: 'input[type="email"]', landsOn: "/sign-in?redirectTo=%2Fmcp" },
   { path: "/no-such-page", element: 'img[src*="not-found"]', landsOn: "/no-such-page" },
 ];
 
