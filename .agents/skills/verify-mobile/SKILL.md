@@ -53,7 +53,6 @@ SESSION="verify-mobile-$(basename "$PWD")"
 EVIDENCE="$PWD/.scratch/evidence"
 
 pnpm -s device open com.bodyos.app.dev --platform ios --device "iPhone 18 Pro" --session "$SESSION" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
-pnpm -s device press 'id="welcome-sign-in"' --session "$SESSION" --settle
 pnpm -s device fill 'id="sign-in-email"' "demo@example.com" --session "$SESSION" --settle
 pnpm -s device fill 'id="sign-in-password"' "demo12345" --session "$SESSION" --settle
 pnpm -s device press 'id="sign-in-submit"' --session "$SESSION" --settle
@@ -93,8 +92,7 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 
 - **Sign out does nothing.** The tap landed on the development client's floating menu button, which opens the Expo menu ("Reload", "Go home") instead. The app was opened without `--launch-url "$LAUNCH"`; close the menu with `press 'role="button" label="Close"'` and relaunch with it.
 - **Sign-in seems to hang.** iOS shows "Save Password?" over the app after the first sign-in on a simulator, and `wait` times out behind it. Dismiss it with `press 'role="button" label="Not Now"'`; the plain `label="Not Now"` matches three elements.
-- The simulator has no accelerometer: the beaver on the welcome screen only glances around. Tilt cannot be verified here.
-- The app keeps its session in the keychain across launches, so `open --relaunch` may land on Home, not on the welcome screen. Sign out first (`id="sign-out"`) when the flow starts signed out.
+- The app keeps its session in the keychain across launches, so `open --relaunch` may land on Home, not on the sign-in screen. Sign out first (`id="sign-out"`) when the flow starts signed out.
 - A stale bundle from another worktree's Metro looks like your change did nothing. Check that the `--metro-port` matches `node scripts/dev.mjs ports`.
 - **A 401 that looks like an empty list.** The api answers 401 when the cookie did not reach it; the app then drops the session and shows sign-in with a "Your session ended" note. Check `.dev/logs/api.log` for `401` before you believe an empty list.
 - **Data that only lives in the atom.** A mutation that forgets its reactivity key looks right until a relaunch. Relaunch after every write you check.

@@ -93,12 +93,7 @@ const makeAuth = Effect.fnUntraced(function* (secretOption: AuthSecretOption) {
   const context = yield* Effect.context<never>();
 
   const deliver = (template: AccountMailTemplate, user: AccountMailUser, url: string) => {
-    const mail = template({
-      name: user.name,
-      email: user.email,
-      url,
-      appUrl: new URL(url).origin,
-    });
+    const mail = template({ name: user.name, email: user.email, url });
 
     const sending = mailer
       .send({ to: { email: user.email, name: user.name }, ...mail })

@@ -6,7 +6,6 @@ const data = {
   name: "Ana",
   email: "ana@example.com",
   url: "https://app.example.com/api/auth/reset-password/tok?callbackURL=%2Freset-password",
-  appUrl: "https://app.example.com",
 };
 
 describe("resetPassword", () => {

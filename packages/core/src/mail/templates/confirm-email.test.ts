@@ -6,7 +6,6 @@ const data = {
   name: "Ana",
   email: "ana@example.com",
   url: "https://app.example.com/api/auth/verify-email?token=abc&callbackURL=%2Femail-verified",
-  appUrl: "https://app.example.com",
 };
 
 describe("confirmEmail", () => {
@@ -26,11 +25,10 @@ describe("confirmEmail", () => {
     expect(mail.text).toContain(data.url);
   });
 
-  it("loads the wordmark and the beaver from the app origin", () => {
+  it("carries no images, so it renders the same in every mail client", () => {
     const mail = confirmEmail(data);
 
-    expect(mail.html).toContain('src="https://app.example.com/email/wordmark.png"');
-    expect(mail.html).toContain('src="https://app.example.com/email/beaver-head.png"');
+    expect(mail.html).not.toContain("<img");
   });
 
   it("escapes what the user typed", () => {

@@ -18,7 +18,6 @@ describe("Mailer on Mailpit", () => {
           name: "Ana",
           email: "ana@example.com",
           url: link,
-          appUrl: "https://app.example.com",
         });
 
         yield* mailer.send({ to: { email: "ana@example.com", name: "Ana" }, ...mail });

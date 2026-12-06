@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, redirect } from "react-router";
 import type { RouteObject } from "react-router";
 
 import {
@@ -13,7 +13,6 @@ import {
   SignUpPage,
 } from "../features/auth/index.ts";
 import { McpPage } from "../features/mcp/index.ts";
-import { WelcomePage } from "../features/welcome/index.ts";
 import { AppLayout } from "./app-layout.tsx";
 import { NotFoundPage, RouteError } from "./route-error.tsx";
 import { SignedInLayout } from "./signed-in-layout.tsx";
@@ -37,7 +36,7 @@ export const routes: Array<RouteObject> = [
     children: [
       {
         children: [
-          { index: true, element: <WelcomePage /> },
+          { index: true, loader: () => redirect("/mcp") },
           { path: "sign-in", loader: redirectSignedIn, element: <SignInPage /> },
           { path: "sign-up", loader: redirectSignedIn, element: <SignUpPage /> },
           { path: "check-email", element: <CheckEmailPage /> },

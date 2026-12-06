@@ -78,21 +78,12 @@ METRO="$(node -p 'require("./.dev/state.json").ports.metro')"
 LAUNCH="exp+body-os://?__expo_url=http%3A%2F%2Flocalhost%3A$METRO&__expo_disable_fab=1&__expo_disable_onboarding=1"
 
 pnpm -s device open com.bodyos.app.dev --platform ios --device "iPhone 18 Pro" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
-pnpm -s device press 'id="welcome-sign-in"' --settle
 pnpm -s device fill 'id="sign-in-email"' "demo@example.com" --settle
 pnpm -s device screenshot "$PWD/.scratch/evidence/sign-in.png"
 pnpm -s device close
 ```
 
 Use the simulator `pnpm dev:mobile` opened the app on. `--launch-url` is the link `expo run:ios` opens the development build with. Without it agent-device builds its own link, and the development client then shows its floating menu button over the header's right corner, where it swallows taps on Sign out. `pnpm -s device help` prints the guide for the installed version, and `pnpm -s device help react-native` covers Metro, red boxes and React DevTools.
-
-## Welcome screen
-
-A signed-out user lands on the welcome screen with the same beaver as the web app. The drawing lives once, as data, in `packages/ui/src/beaver/beaver-art.ts`; the web app renders it as DOM SVG and the mobile app through `react-native-svg`. The web animates it with `beaver.css`, the mobile app with Reanimated, using the keyframes in `apps/mobile/src/features/welcome/motion/keyframes.ts`. Change a keyframe in one and change it in the other.
-
-The eyes follow the phone's tilt through the accelerometer (`expo-sensors`). The simulator has no accelerometer, so there the beaver only glances around. A tap pops the beaver and plays a haptic. With Reduce Motion on, the beaver stands still.
-
-Reading the accelerometer needs no permission on iOS. The `expo-sensors` config plugin still writes `NSMotionUsageDescription` into the Info.plist, because the module links CoreMotion's pedometer and App Store review expects the key with it.
 
 ## How the session works
 

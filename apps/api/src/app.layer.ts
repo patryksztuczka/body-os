@@ -1,5 +1,6 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
+import type { Mailer } from "@body-os/core/mail";
 import { MailpitMailer } from "@body-os/mail";
 import { Config, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
@@ -19,7 +20,7 @@ const isAuthPath = (pathname: string) =>
   pathname.startsWith("/.well-known/oauth-") ||
   pathname.startsWith("/.well-known/openid-configuration");
 
-const MailerLayer = Layer.unwrap(
+const MailerLayer: Layer.Layer<Mailer, Config.ConfigError> = Layer.unwrap(
   Effect.map(
     Config.Literals(["mailpit"], "MAIL_TRANSPORT"),
     (transport) => ({ mailpit: MailpitMailer.layerConfig })[transport],
