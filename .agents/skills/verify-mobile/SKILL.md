@@ -25,7 +25,7 @@ Take a `Shutdown` iPhone, or the `Booted` one only when no other checkout runs t
 pnpm dev:mobile -- --device "iPhone 18 Pro"
 ```
 
-The first run generates `apps/mobile/ios`, installs the pods and compiles for several minutes. It is ready when the log prints `Installing on` and `Opening on` the simulator. A later run only starts Metro. A new native dependency or a change to `app.config.ts` needs `pnpm --filter @body-os/mobile exec expo prebuild --clean` first ([mobile.md](../../../docs/operations/mobile.md)).
+The first run generates `apps/mobile/ios`, installs the pods and compiles for several minutes. It is ready when the log prints `Installing on` and `Opening on` the simulator. A later run only starts Metro. A new native dependency or a change to `app.config.ts` needs `APP_VARIANT=development pnpm --filter @body-os/mobile exec expo prebuild --clean` first ([mobile.md](../../../docs/operations/mobile.md)).
 
 ## 2. Doctor
 
@@ -98,5 +98,9 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **A 401 that looks like an empty list.** The api answers 401 when the cookie did not reach it; the app then drops the session and shows sign-in with a "Sesja wygasła" note. Check `.dev/logs/api.log` for `401` before you believe an empty list.
 - **Data that only lives in the atom.** A mutation that forgets its reactivity key looks right until a relaunch. Relaunch after every write you check.
 - **The same data on two screens.** After a write on one screen, go back to the screen that shows the same data and check it moved too.
+
+- **The build opens as `com.bodyos.app`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.
+- **A sheet that ignores every tap after a reload.** `metro reload` while a page sheet is open leaves the native sheet on screen without its JavaScript. Relaunch with `open --relaunch` instead.
+- **A reload right after `git checkout` of app files** can serve a bundle that mixes old and new modules, such as "Service not found" for a client the new code added. Wait a few seconds after the checkout, then relaunch.
 
 When you find a new one, add it here in one line with how to see it.
