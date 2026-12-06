@@ -191,6 +191,9 @@ importers:
       '@body-os/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
+      '@body-os/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@body-os/ui':
         specifier: workspace:*
         version: link:../../packages/ui

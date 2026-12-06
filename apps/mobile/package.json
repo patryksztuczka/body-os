@@ -14,6 +14,7 @@
   "dependencies": {
     "@better-auth/expo": "1.7.14",
     "@body-os/client-runtime": "workspace:*",
+    "@body-os/domain": "workspace:*",
     "@body-os/ui": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@expo-google-fonts/geist": "0.4.2",
