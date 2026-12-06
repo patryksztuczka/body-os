@@ -2,8 +2,9 @@ import { ProviderConnectionStore, TelemetryProvider } from "@body-os/core/teleme
 import type { EncryptedProviderConnection } from "@body-os/core/telemetry";
 import { UserId } from "@body-os/domain/identity/user";
 import { Day, ExternalActivityId, ProviderConnectionId } from "@body-os/domain/telemetry/telemetry";
+import { TelemetryProviderAuthError } from "@body-os/domain/telemetry/telemetry.errors";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option, Redacted } from "effect";
+import { DateTime, Effect, Layer, Option, Predicate, Redacted } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -97,6 +98,110 @@ const makeCredentials = (accessToken: string, expiresAtIso: string): GarminCrede
     expiresAt: DateTime.makeUnsafe(expiresAtIso),
     refreshTokenExpiresAt: DateTime.makeUnsafe("2026-12-31T00:00:00.000Z"),
   },
+});
+
+const mfaPage = (csrf: string) =>
+  `<html><head><title>GARMIN Authentication Application - MFA Required</title></head><form><input type="hidden" name="_csrf" value="${csrf}" /><input name="mfa-code" /></form></html>`;
+
+const requestText = (request: HttpClientRequest.HttpClientRequest): string =>
+  Predicate.isTagged(request.body, "Uint8Array") ? new TextDecoder().decode(request.body.body) : "";
+
+const makeMfaGarmin = (expectedCode: string) => {
+  const signinPosts: Array<URLSearchParams> = [];
+
+  const verifications: Array<{
+    readonly query: URLSearchParams;
+    readonly form: URLSearchParams;
+    readonly cookie: string | undefined;
+  }> = [];
+
+  const http = Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request, url) => {
+      if (url.pathname === "/sso/signin" && request.method === "GET") {
+        return Effect.succeed(
+          textResponse(
+            request,
+            '<form><input type="hidden" name="_csrf" value="csrf-signin" /></form>',
+            200,
+            { "Set-Cookie": "SESSION=signin-session; Path=/" },
+          ),
+        );
+      }
+
+      if (url.pathname === "/sso/signin" && request.method === "POST") {
+        signinPosts.push(new URLSearchParams(requestText(request)));
+
+        return Effect.succeed(
+          textResponse(request, mfaPage("csrf-mfa-page"), 200, {
+            "Set-Cookie": "MFA=mfa-session; Path=/",
+          }),
+        );
+      }
+
+      if (url.pathname === "/sso/verifyMFA/loginEnterMfaCode" && request.method === "POST") {
+        const form = new URLSearchParams(requestText(request));
+        verifications.push({
+          query: url.searchParams,
+          form,
+          cookie: request.headers["cookie"],
+        });
+
+        return Effect.succeed(
+          form.get("mfa-code") === expectedCode
+            ? textResponse(
+                request,
+                '<html><head><title>Success</title></head><script>window.location="https://sso.garmin.test/sso/embed?ticket=ST-mfa-123-garmin";</script></html>',
+              )
+            : textResponse(request, mfaPage("csrf-mfa-retry")),
+        );
+      }
+
+      if (url.pathname === "/oauth-service/oauth/preauthorized") {
+        return Effect.succeed(
+          textResponse(
+            request,
+            url.searchParams.get("ticket") === "ST-mfa-123-garmin"
+              ? "oauth_token=oauth1-mfa-token&oauth_token_secret=oauth1-mfa-secret&mfa_token=mfa-token-1"
+              : "",
+            url.searchParams.get("ticket") === "ST-mfa-123-garmin" ? 200 : 401,
+          ),
+        );
+      }
+
+      if (url.pathname === "/oauth-service/oauth/exchange/user/2.0") {
+        return Effect.succeed(
+          jsonResponse(request, {
+            token_type: "Bearer",
+            access_token: "mfa-access-token",
+            refresh_token: "mfa-refresh-token",
+            expires_in: 3600,
+          }),
+        );
+      }
+
+      return Effect.succeed(textResponse(request, "not found", 404));
+    }),
+  );
+
+  return { http, signinPosts, verifications };
+};
+
+const MockConnections = Layer.mock(ProviderConnectionStore, {
+  upsert: (input) =>
+    Effect.succeed({
+      id: ProviderConnectionId.make("00000000-0000-4000-8000-000000000778"),
+      userId: input.userId,
+      provider: input.provider,
+      encryptedCredentials: input.encryptedCredentials,
+      encryptionIv: input.encryptionIv,
+      keyVersion: input.keyVersion,
+      status: input.status,
+      expiresAt: input.expiresAt,
+      connectedAt: input.now,
+      updatedAt: input.now,
+      lastSyncedAt: null,
+    }),
 });
 
 describe("GarminTelemetryProvider", () => {
@@ -503,33 +608,100 @@ describe("GarminTelemetryProvider", () => {
     }),
   );
 
-  it.effect("surfaces TelemetryProviderAuthError when Garmin SSO requests MFA", () =>
-    Effect.gen(function* () {
-      const MockHttp = Layer.succeed(
-        HttpClient.HttpClient,
-        HttpClient.make((request, url) => {
-          if (url.pathname === "/sso/signin" && request.method === "GET") {
-            return Effect.succeed(
-              textResponse(
-                request,
-                '<form><input type="hidden" name="_csrf" value="csrf-mfa" /></form>',
-              ),
-            );
-          }
+  it.effect(
+    "surfaces TelemetryProviderAuthError when Garmin SSO requests MFA and no code is given",
+    () =>
+      Effect.gen(function* () {
+        const mfa = makeMfaGarmin("123456");
 
-          return Effect.succeed(textResponse(request, '<form><input name="mfa-code" /></form>'));
-        }),
+        const error = yield* connectGarminAccount(
+          alice,
+          { email: "runner@example.com", password: Redacted.make("secret-pass") },
+          testOptions,
+        ).pipe(Effect.provide(Layer.mergeAll(mfa.http, MockConnections)), Effect.flip);
+
+        assert.deepStrictEqual(
+          error,
+          new TelemetryProviderAuthError({
+            provider: "garmin",
+            reason: "Garmin account requires MFA verification",
+          }),
+        );
+        assert.deepStrictEqual(mfa.verifications, []);
+      }),
+  );
+
+  it.effect("asks for the MFA code only after Garmin's MFA page and connects with it", () =>
+    Effect.gen(function* () {
+      const now = DateTime.makeUnsafe("2026-11-10T08:00:00.000Z");
+      yield* TestClock.setTime(now.epochMilliseconds);
+
+      const mfa = makeMfaGarmin("123456");
+      const askedAfter: Array<number> = [];
+
+      const connection = yield* connectGarminAccount(
+        alice,
+        {
+          email: "runner@example.com",
+          password: Redacted.make("secret-pass"),
+          mfaCode: Effect.sync(() => {
+            askedAfter.push(mfa.signinPosts.length);
+
+            return Redacted.make(" 123456\n");
+          }),
+        },
+        testOptions,
+      ).pipe(Effect.provide(Layer.mergeAll(mfa.http, MockConnections)));
+
+      assert.deepStrictEqual(askedAfter, [1]);
+      assert.strictEqual(mfa.verifications.length, 1);
+
+      const verification = mfa.verifications[0];
+
+      assert.strictEqual(verification?.query.get("id"), "gauth-widget");
+      assert.strictEqual(verification?.query.get("service"), "https://sso.garmin.test/sso/embed");
+      assert.strictEqual(verification?.form.get("mfa-code"), "123456");
+      assert.strictEqual(verification?.form.get("embed"), "true");
+      assert.strictEqual(verification?.form.get("_csrf"), "csrf-mfa-page");
+      assert.strictEqual(verification?.form.get("fromPage"), "setupEnterMfaCode");
+      assert.include(verification?.cookie ?? "", "SESSION=signin-session");
+      assert.include(verification?.cookie ?? "", "MFA=mfa-session");
+
+      const decrypted = yield* decryptGarminCredentials(
+        connection.encryptedCredentials,
+        connection.encryptionIv,
+        encryptionKey,
+        alice,
       );
 
-      const MockConnections = Layer.mock(ProviderConnectionStore, {});
+      assert.strictEqual(decrypted.oauth1.oauthToken, "oauth1-mfa-token");
+      assert.strictEqual(decrypted.oauth1.mfaToken, "mfa-token-1");
+      assert.strictEqual(decrypted.oauth2.accessToken, "mfa-access-token");
+    }),
+  );
+
+  it.effect("fails with TelemetryProviderAuthError when Garmin rejects the MFA code", () =>
+    Effect.gen(function* () {
+      const mfa = makeMfaGarmin("123456");
 
       const error = yield* connectGarminAccount(
         alice,
-        { email: "runner@example.com", password: Redacted.make("secret-pass") },
+        {
+          email: "runner@example.com",
+          password: Redacted.make("secret-pass"),
+          mfaCode: Effect.succeed(Redacted.make("000000")),
+        },
         testOptions,
-      ).pipe(Effect.provide(Layer.mergeAll(MockHttp, MockConnections)), Effect.flip);
+      ).pipe(Effect.provide(Layer.mergeAll(mfa.http, MockConnections)), Effect.flip);
 
-      assert.strictEqual(error._tag, "TelemetryProviderAuthError");
+      assert.deepStrictEqual(
+        error,
+        new TelemetryProviderAuthError({
+          provider: "garmin",
+          reason: "Garmin rejected the MFA verification code",
+        }),
+      );
+      assert.strictEqual(mfa.verifications.length, 1);
     }),
   );
 

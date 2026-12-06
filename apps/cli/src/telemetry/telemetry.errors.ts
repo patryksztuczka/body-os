@@ -12,3 +12,8 @@ export class TelemetryCommandFailedError extends Schema.TaggedError<
     return this.reason;
   }
 }
+
+export class GarminMfaCodeMissingError extends Schema.TaggedError<
+  GarminMfaCodeMissingError,
+  { readonly brand: unique symbol }
+>()("GarminMfaCodeMissingError", { path: Schema.String }) {}

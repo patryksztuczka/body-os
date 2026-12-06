@@ -54,6 +54,9 @@ export interface GarminAuthOptions {
 export interface GarminLoginCredentials {
   readonly email: string;
   readonly password: Redacted.Redacted<string>;
+  readonly mfaCode?:
+    | Effect.Effect<Redacted.Redacted<string>, TelemetryProviderAuthError>
+    | undefined;
 }
 
 export type GarminAuthError =
@@ -72,8 +75,95 @@ const parseRetryAfterSeconds = (response: HttpClientResponse.HttpClientResponse)
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 };
 
-const extractCookieHeader = (response: HttpClientResponse.HttpClientResponse): string =>
-  Cookies.toCookieHeader(response.cookies);
+const withCookies = (
+  request: HttpClientRequest.HttpClientRequest,
+  cookies: Cookies.Cookies,
+): HttpClientRequest.HttpClientRequest => {
+  const header = Cookies.toCookieHeader(cookies);
+
+  return header.length > 0 ? HttpClientRequest.setHeader(request, "Cookie", header) : request;
+};
+
+const postSsoForm = (
+  client: HttpClient.HttpClient,
+  url: URL,
+  referer: URL,
+  form: URLSearchParams,
+  cookies: Cookies.Cookies,
+  operation: string,
+  timeout: Duration.Input,
+): Effect.Effect<
+  { readonly html: string; readonly cookies: Cookies.Cookies },
+  TelemetryProviderAuthError | TelemetryProviderRateLimitedError | TelemetryProviderUnavailableError
+> =>
+  Effect.gen(function* () {
+    const request = HttpClientRequest.post(url).pipe(
+      HttpClientRequest.setHeaders({
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": GARMIN_USER_AGENT,
+        Referer: referer.toString(),
+      }),
+      HttpClientRequest.bodyText(form.toString(), "application/x-www-form-urlencoded"),
+      (request) => withCookies(request, cookies),
+    );
+
+    const response = yield* executeWithTimeout(client, request, operation, timeout);
+
+    yield* ensureOkStatus(response, operation);
+
+    const html = yield* readResponseText(response, operation);
+
+    return { html, cookies: Cookies.merge(cookies, response.cookies) };
+  });
+
+const submitMfaCode = (
+  client: HttpClient.HttpClient,
+  mfaPage: { readonly html: string; readonly cookies: Cookies.Cookies },
+  mfaCode: Effect.Effect<Redacted.Redacted<string>, TelemetryProviderAuthError>,
+  options: { readonly ssoBaseUrl: URL; readonly signinUrl: URL; readonly timeout: Duration.Input },
+): Effect.Effect<
+  string,
+  TelemetryProviderAuthError | TelemetryProviderRateLimitedError | TelemetryProviderUnavailableError
+> =>
+  Effect.gen(function* () {
+    const csrfToken = CSRF_TOKEN_PATTERN.exec(mfaPage.html)?.[1];
+
+    if (csrfToken === undefined) {
+      return yield* new TelemetryProviderAuthError({
+        provider: "garmin",
+        reason: "Garmin MFA page did not include a CSRF token",
+      });
+    }
+
+    const code = yield* mfaCode;
+    const verifyUrl = new URL("/sso/verifyMFA/loginEnterMfaCode", options.ssoBaseUrl);
+    verifyUrl.search = options.signinUrl.search;
+
+    const form = new URLSearchParams();
+    form.set("mfa-code", Redacted.value(code).trim());
+    form.set("embed", "true");
+    form.set("_csrf", csrfToken);
+    form.set("fromPage", "setupEnterMfaCode");
+
+    const verified = yield* postSsoForm(
+      client,
+      verifyUrl,
+      options.signinUrl,
+      form,
+      mfaPage.cookies,
+      "garminSsoVerifyMfa",
+      options.timeout,
+    );
+
+    if (!SERVICE_TICKET_PATTERN.test(verified.html) && MFA_INDICATOR_PATTERN.test(verified.html)) {
+      return yield* new TelemetryProviderAuthError({
+        provider: "garmin",
+        reason: "Garmin rejected the MFA verification code",
+      });
+    }
+
+    return verified.html;
+  });
 
 const executeWithTimeout = (
   client: HttpClient.HttpClient,
@@ -344,44 +434,39 @@ export const authenticateWithGarminSso = (
       });
     }
 
-    const cookieHeader = extractCookieHeader(getResponse);
     const form = new URLSearchParams();
     form.set("username", login.email);
     form.set("password", Redacted.value(login.password));
     form.set("embed", "true");
     form.set("_csrf", csrfToken);
 
-    const basePostRequest = HttpClientRequest.post(signinUrl).pipe(
-      HttpClientRequest.setHeaders({
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": GARMIN_USER_AGENT,
-        Referer: signinUrl.toString(),
-      }),
-      HttpClientRequest.bodyText(form.toString(), "application/x-www-form-urlencoded"),
-    );
-
-    const postRequest =
-      cookieHeader.length > 0
-        ? HttpClientRequest.setHeader(basePostRequest, "Cookie", cookieHeader)
-        : basePostRequest;
-
-    const postResponse = yield* executeWithTimeout(
+    const submitted = yield* postSsoForm(
       client,
-      postRequest,
+      signinUrl,
+      signinUrl,
+      form,
+      getResponse.cookies,
       "garminSsoSubmit",
       requestTimeout,
     );
 
-    yield* ensureOkStatus(postResponse, "garminSsoSubmit");
+    const mfaRequired = MFA_INDICATOR_PATTERN.test(submitted.html);
 
-    const postHtml = yield* readResponseText(postResponse, "garminSsoSubmit");
-
-    if (MFA_INDICATOR_PATTERN.test(postHtml)) {
+    if (mfaRequired && login.mfaCode === undefined) {
       return yield* new TelemetryProviderAuthError({
         provider: "garmin",
         reason: "Garmin account requires MFA verification",
       });
     }
+
+    const postHtml =
+      mfaRequired && login.mfaCode !== undefined
+        ? yield* submitMfaCode(client, submitted, login.mfaCode, {
+            ssoBaseUrl,
+            signinUrl,
+            timeout: requestTimeout,
+          })
+        : submitted.html;
 
     const ticketMatch = SERVICE_TICKET_PATTERN.exec(postHtml);
     const ticket = ticketMatch?.[1];
