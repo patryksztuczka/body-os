@@ -1,13 +1,28 @@
-# Home
+# Tabs
 
 ## What exists
 
-After sign-in the app shows the Home screen (`testID="home-screen"`): the app name, who is signed in and a note that the daily overview comes later. "Wyloguj się" (sign out) sits in the header (`id="sign-out"`).
+After sign-in the app opens on four tabs over Gestalt haze backgrounds ([design-system.md](../../../../docs/product/design-system.md)). The floating island at the bottom switches them; the active tab writes out its label.
 
-Code: `apps/mobile/src/features/home/`, `apps/mobile/src/features/auth/`.
+| Tab     | Tab button          | Screen                 | Haze   |
+| ------- | ------------------- | ---------------------- | ------ |
+| Dziś    | `id="tab-today"`    | `id="today-screen"`    | `dawn` |
+| Analiza | `id="tab-analysis"` | `id="analysis-screen"` | `mist` |
+| Ciało   | `id="tab-body"`     | `id="body-screen"`     | `mist` |
+| Trening | `id="tab-training"` | `id="training-screen"` | `dusk` |
+
+Dziś shows the last seven days (`id="today-day-<YYYY-MM-DD>"`), the day card (`id="today-hero"`) and a prompt to connect an AI assistant (`id="today-assistant-action"`, opens `/mcp` on the web app). Analiza and Ciało each switch two views with a glass control (`id="analysis-view-patterns"`, `id="analysis-view-experiment"`, `id="body-view-measurements"`, `id="body-view-labs"`). Until data arrives every screen shows an empty state with dashes, never numbers.
+
+The account orb in the top right (`id="account-open"`) opens the Konto sheet (`id="account-screen"`) with who is signed in and "Wyloguj się" (`id="sign-out"`).
+
+Code: `apps/mobile/src/app/signed-in-tabs.tsx`, `apps/mobile/src/features/{today,analysis,body,training,auth}/`, `apps/mobile/src/shared/ui/`.
 
 ## Drive
 
-1. Sign in as the demo user (the launch steps in the skill). Home names the demo user.
-2. Relaunch the app. It opens on Home again: the session survived in the keychain.
-3. Tap "Wyloguj się". The sign-in screen appears.
+1. Sign in as the demo user (the launch steps in the skill). Dziś opens with "Dzień dobry" or "Dobry wieczór" and today selected in the strip.
+2. Tap the first day in the strip. The day card's date changes to that day.
+3. Tap each tab in turn. Its screen appears, the island writes out its label and the haze changes colour on Trening. Screenshot each tab.
+4. On Analiza tap "Eksperyment", on Ciało tap "Krew". The card below changes.
+5. Tap the account orb. The Konto sheet names the demo user.
+6. Relaunch the app. It opens on Dziś again: the session survived in the keychain.
+7. Open the account orb and tap "Wyloguj się". The sign-in screen appears.
