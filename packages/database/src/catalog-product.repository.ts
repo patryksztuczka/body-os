@@ -5,13 +5,12 @@ import { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutri
 import { Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-const SIMILAR_WORD_THRESHOLD = 0.4;
-
-const WORD_START = "(^|[^[:alnum:]])";
-
-const WORD_END = "([^[:alnum:]]|$)";
-
-const ESCAPED_CHARACTER = String.raw`\\\1`;
+import {
+  ESCAPED_CHARACTER,
+  SIMILAR_WORD_THRESHOLD,
+  WORD_END,
+  WORD_START,
+} from "./product-search.ts";
 
 const NullableNumber = Schema.NullOr(Schema.Finite);
 

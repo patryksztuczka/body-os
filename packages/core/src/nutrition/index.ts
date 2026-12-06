@@ -23,6 +23,24 @@ export { catalogServings, toCatalogProduct } from "./catalog-product.ts";
 
 export type { CatalogImportSkip } from "./open-food-facts.ts";
 
+export { FavouriteStore } from "./favourite.store.ts";
+
+export type { FavouriteStoreApi } from "./favourite.store.ts";
+
+export { NutritionStorageError } from "./nutrition.errors.ts";
+
+export { PersonalProductStore } from "./personal-product.store.ts";
+
+export type {
+  PersonalProductMatches,
+  PersonalProductRecord,
+  PersonalProductStoreApi,
+} from "./personal-product.store.ts";
+
 export { ProductsService } from "./products.service.ts";
 
 export { searchWords } from "./search-words.ts";
+
+export { ServingStore } from "./serving.store.ts";
+
+export type { CatalogProductServing, ServingStoreApi } from "./serving.store.ts";

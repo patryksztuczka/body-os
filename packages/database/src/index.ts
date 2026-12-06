@@ -10,6 +10,12 @@ export { DiagnosticsRepository } from "./diagnostics.repository.ts";
 
 export { ExperimentRepository } from "./experiment.repository.ts";
 
+export { FavouriteRepository } from "./favourite.repository.ts";
+
+export { PersonalProductRepository } from "./personal-product.repository.ts";
+
+export { ServingRepository } from "./serving.repository.ts";
+
 export { sqlFileMigrations } from "./sql-file-migrations.ts";
 
 export {
