@@ -9,7 +9,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { clientLayer } from "../atom-runtime/index.ts";
 import { BodyClient } from "../body/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
-import { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
+import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { checkIn, logCheckIn, tags } from "./check-ins.atoms.ts";
 import { CheckIns } from "./check-ins.ts";
@@ -64,7 +64,6 @@ const checkInsInMemory = (stored: Ref.Ref<ReadonlyMap<Day, CheckIn>>) =>
     Layer.mock(DiagnosticsClient, {}),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
-    Layer.mock(Consents, {}),
     Layer.mock(TrainingClient, {}),
   );
 
@@ -75,7 +74,6 @@ const registryWith = (
     | DiagnosticsClient
     | SignInMethodsClient
     | McpClientDirectory
-    | Consents
     | TrainingClient
   >,
 ) =>
@@ -148,7 +146,6 @@ describe("check-in atoms", () => {
           Layer.mock(CheckIns, { log: () => Effect.fail(new UnauthorizedError()) }),
           Layer.mock(SignInMethodsClient, {}),
           Layer.mock(McpClientDirectory, {}),
-          Layer.mock(Consents, {}),
           Layer.mock(TrainingClient, {}),
         ),
       );

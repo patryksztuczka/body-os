@@ -2,7 +2,7 @@ import { RegistryProvider } from "@effect/atom-react";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import "../../global.css";
@@ -17,24 +17,26 @@ import { Navigation } from "./navigation.tsx";
 
 void SplashScreen.preventAutoHideAsync();
 
+SplashScreen.setOptions({ fade: true, duration: 350 });
+
 const Root = () => {
   const sessionLoading = useSessionLoading();
   const [fontsLoaded, fontError] = useFonts(gestaltFonts);
   const theme = useNavigationTheme();
   const ready = !sessionLoading && (fontsLoaded || fontError !== null);
 
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
-
-  return ready ? <Navigation theme={theme} /> : undefined;
+  return ready ? (
+    <View className="flex-1" onLayout={() => SplashScreen.hide()}>
+      <Navigation theme={theme} />
+    </View>
+  ) : undefined;
 };
 
 export const App = () => (
   <SafeAreaProvider>
     <RegistryProvider initialValues={clientAtoms}>
       <HapticsProvider value={deviceHaptics}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Root />
       </HapticsProvider>
     </RegistryProvider>

@@ -7,10 +7,17 @@ import { DbCommand } from "./commands/db.ts";
 import { HealthCommand } from "./commands/health.ts";
 import { OpenApiCommand } from "./commands/openapi.ts";
 import { TelemetryCommand } from "./commands/telemetry.ts";
+import { UserCommand } from "./commands/user.ts";
 
 Command.make("body-os").pipe(
   Command.withDescription("body-os command line"),
-  Command.withSubcommands([DbCommand, OpenApiCommand, HealthCommand, TelemetryCommand]),
+  Command.withSubcommands([
+    DbCommand,
+    OpenApiCommand,
+    HealthCommand,
+    TelemetryCommand,
+    UserCommand,
+  ]),
   Command.run({ version: "0.0.0" }),
   Effect.provide(NodeServices.layer),
   NodeRuntime.runMain,

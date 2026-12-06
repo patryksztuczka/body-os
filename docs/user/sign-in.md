@@ -1,33 +1,14 @@
 # Logowanie
 
-Konto jest potrzebne, żeby połączyć asystenta AI z body-os. Zaloguj się e-mailem i hasłem albo przez GitHub lub Google, jeśli aplikacja je oferuje.
-
-## Załóż konto
-
-1. Wybierz **Załóż konto**.
-2. Podaj imię, e-mail i hasło o długości co najmniej 8 znaków.
-3. Otwórz link, który wyślemy. Potwierdza e-mail i od razu Cię loguje.
-
-Link działa przez 24 godziny. Jeśli wygasł, i tak go otwórz: strona pozwoli poprosić o nowy. Nic nie przyszło? Zajrzyj do spamu albo wybierz **Wyślij link ponownie**.
+BodyOS ma jedno konto, Twoje. W przeglądarce logujesz się tylko wtedy, gdy łączysz asystenta AI: asystent sam otwiera stronę logowania ([Łączenie asystenta AI](ai-assistants.md)). Aplikacja na iPhone'a loguje się tym samym kontem.
 
 ## Zaloguj się
 
-Podaj e-mail i hasło z rejestracji. Jeśli e-mail nie jest jeszcze potwierdzony, logowanie się zatrzyma, a my wyślemy nowy link.
+Podaj e-mail i hasło swojego konta albo wybierz **Google** lub **GitHub**. Te dwa przyciski pojawiają się tylko wtedy, gdy BodyOS jest do nich skonfigurowany.
 
-Po zalogowaniu wrócisz na stronę, którą chciałeś otworzyć, albo do listy asystentów AI.
+Nad formularzem widać, że asystent prosi o dostęp. Po zalogowaniu BodyOS od razu pyta o zgodę dla tego asystenta.
 
-**Kontynuuj przez GitHub** i **Kontynuuj przez Google** pojawiają się tylko wtedy, gdy aplikacja jest do nich skonfigurowana.
+## Warto wiedzieć
 
-## Nie pamiętasz hasła
-
-1. Na stronie logowania wybierz **Nie pamiętasz hasła?**.
-2. Podaj e-mail. Jeśli istnieje dla niego konto, wyślemy link.
-3. Otwórz link i dwa razy wpisz nowe hasło.
-
-Link działa przez godzinę i tylko raz. Stare hasło działa, dopóki nie zapiszesz nowego.
-
-## Wyloguj się
-
-Wybierz **Wyloguj się** u góry dowolnej strony.
-
-Sesja nie trwa wiecznie. Gdy wygaśnie, aplikacja poprosi o ponowne logowanie i wróci na stronę, na której byłeś.
+- W BodyOS nie założysz nowego konta ani nie zresetujesz hasła w przeglądarce. Konto i nowe hasło ustawia się poleceniem `pnpm cli user create` albo `pnpm cli user set-password` ([development](../operations/development.md#users)).
+- Sesja nie trwa wiecznie. Gdy wygaśnie w trakcie łączenia, BodyOS poprosi o ponowne logowanie i wróci tam, gdzie było.

@@ -8,9 +8,11 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { m } from "../../../paraglide/messages.js";
-import { BrandMark } from "../../../shared/brand/wordmark.tsx";
+import { BrandMark } from "../../../shared/brand/brand-mark.tsx";
+import { PRIMARY_ACTION, SECONDARY_ACTION } from "../../../shared/ui/action.ts";
 import { useAuthGateway } from "../api/auth-gateway-context.tsx";
-import { AuthPage, Notice } from "../components/auth-page.tsx";
+import { AuthLayout } from "../components/auth-layout.tsx";
+import { AuthHeading, ClientInitial, Notice } from "../components/auth-page.tsx";
 import { isMcpRequestExpired, mcpClientRequest } from "../mcp-client-request.ts";
 import type { McpClientRequest } from "../mcp-client-request.ts";
 
@@ -25,20 +27,20 @@ const scopeLabel = (scope: string) =>
   SCOPE_LABELS.get(scope)?.() ?? m.auth_consent_scope_other({ scope });
 
 const InvalidRequest = () => (
-  <AuthPage title={m.auth_consent_invalid_title()} description={m.auth_consent_invalid_body()} />
+  <AuthHeading title={m.auth_consent_invalid_title()} description={m.auth_consent_invalid_body()} />
 );
 
-const ClientMeetsBrand = ({ client }: { readonly client: string }) => (
+const Handshake = ({ client }: { readonly client: string }) => (
   <div aria-hidden="true" className="flex items-center gap-3">
-    <span className="flex size-14 items-center justify-center rounded-[18px] bg-linear-to-b from-white to-[#eff1fa] font-serif text-[26px] leading-7 font-medium text-ink-primary shadow-[inset_0_1px_0_#fff,inset_0_-3px_0_rgba(67,85,199,0.09),0_0_0_1px_rgba(27,34,54,0.06),0_8px_14px_-8px_rgba(28,42,110,0.32)]">
-      {client.slice(0, 1).toUpperCase()}
-    </span>
+    <ClientInitial name={client} size="large" />
     <span className="flex gap-1">
-      <span className="size-1 rounded-full bg-[#b9bed3]" />
-      <span className="size-1 rounded-full bg-ink-tertiary" />
-      <span className="size-1 rounded-full bg-tint-primary" />
+      <span className="size-1 rounded-[2px] bg-[#B9BED3]" />
+      <span className="size-1 rounded-[2px] bg-ink-tertiary" />
+      <span className="size-1 rounded-[2px] bg-tint-primary" />
     </span>
-    <BrandMark className="size-14 rounded-[14px] shadow-[0_8px_14px_-8px_rgba(20,30,90,0.55)]" />
+    <span className="flex rounded-[14px] shadow-[0_8px_14px_-8px_#141E5A8C]">
+      <BrandMark className="size-14" />
+    </span>
   </div>
 );
 
@@ -75,34 +77,37 @@ const ConsentForm = ({
   if (decision.kind === "expired") return <InvalidRequest />;
 
   return (
-    <AuthPage
-      lead={<ClientMeetsBrand client={client} />}
-      title={m.auth_consent_title({ client })}
-      description={m.auth_consent_description({ client })}
-    >
-      <ul className="flex flex-col rounded-panel border border-surface-divider bg-surface-card px-[18px] py-1.5 shadow-control">
+    <>
+      <Handshake client={client} />
+      <AuthHeading
+        title={m.auth_consent_title({ client })}
+        description={m.auth_consent_description({ client })}
+      />
+      <ul className="flex flex-col divide-y divide-surface-divider rounded-[22px] border border-[#1B223614] bg-white px-[18px] py-1.5 shadow-quiet">
         {request.scopes.map((scope) => (
           <li
             key={scope}
-            className="flex items-center gap-3 border-b border-surface-divider py-3 text-[15px] leading-5 text-ink-primary last:border-b-0"
+            className="flex items-center gap-3 py-3 text-[15px] leading-5 text-ink-primary"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-tint-soft">
-              <CheckIcon
-                aria-hidden="true"
-                strokeWidth={2.6}
-                className="size-3.5 text-tint-primary"
-              />
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-[12px] bg-tint-soft"
+            >
+              <CheckIcon className="size-3.5 text-tint-primary" strokeWidth={2.6} />
             </span>
             {scopeLabel(scope)}
           </li>
         ))}
       </ul>
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-2.5">
+      {decision.kind === "failed" ? (
+        <Notice tone="error">{m.auth_failed({ reason: decision.reason })}</Notice>
+      ) : undefined}
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex gap-2.5 self-stretch">
           <Button
             type="button"
             variant="outline"
-            className="flex-1"
+            className={`${SECONDARY_ACTION} flex-1`}
             disabled={decision.kind === "sending"}
             onClick={() => answer(false)}
           >
@@ -110,7 +115,7 @@ const ConsentForm = ({
           </Button>
           <Button
             type="button"
-            className="flex-1"
+            className={`${PRIMARY_ACTION} flex-1`}
             disabled={decision.kind === "sending"}
             onClick={() => answer(true)}
           >
@@ -119,14 +124,12 @@ const ConsentForm = ({
         </div>
         {request.returnsTo === undefined ? undefined : (
           <p className="text-center text-[13px] leading-[18px] text-ink-tertiary">
-            {m.auth_consent_returns_to({ host: request.returnsTo })}
+            {m.auth_consent_returns_to()}{" "}
+            <span className="font-medium text-ink-secondary">{request.returnsTo}</span>
           </p>
         )}
-        {decision.kind === "failed" ? (
-          <Notice tone="error">{m.auth_failed({ reason: decision.reason })}</Notice>
-        ) : undefined}
       </div>
-    </AuthPage>
+    </>
   );
 };
 
@@ -137,12 +140,13 @@ const ProfileUnavailable = ({
   readonly reason: string;
   readonly onRetry: () => void;
 }) => (
-  <AuthPage title={m.auth_consent_unavailable_title()}>
+  <>
+    <AuthHeading title={m.auth_consent_unavailable_title()} />
     <Notice tone="error">{m.auth_failed({ reason })}</Notice>
-    <Button type="button" variant="outline" className="w-full" onClick={onRetry}>
+    <Button type="button" variant="outline" className={SECONDARY_ACTION} onClick={onRetry}>
       {m.auth_consent_retry()}
     </Button>
-  </AuthPage>
+  </>
 );
 
 const Consent = ({ request }: { readonly request: McpClientRequest }) => {
@@ -169,7 +173,9 @@ export const ConsentPage = () => {
   const [searchParams] = useSearchParams();
   const request = mcpClientRequest(searchParams);
 
-  if (request === undefined) return <InvalidRequest />;
-
-  return <Consent request={request} />;
+  return (
+    <AuthLayout>
+      {request === undefined ? <InvalidRequest /> : <Consent request={request} />}
+    </AuthLayout>
+  );
 };

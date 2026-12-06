@@ -10,15 +10,11 @@ import {
 import { layerWorkerLoader, Sandbox, SandboxError } from "@body-os/capability/code-mode";
 import type { WorkerLoaderBinding } from "@body-os/capability/code-mode";
 import { FitArchiveStore, TelemetryStorageError } from "@body-os/core/telemetry";
-import { CloudflareEmailBinding } from "@body-os/mail";
-import type { CloudflareEmailMessage } from "@body-os/mail";
 import * as Alchemy from "alchemy";
 import * as Http from "alchemy/Http";
 import { Config, Effect, Layer, Option, Predicate, Redacted, Schedule } from "effect";
 
 const CODE_SANDBOX = "CODE_SANDBOX";
-
-const MAIL = "MAIL";
 
 const DIAGNOSTICS_NIGHTLY_CRON = "0 3 * * *";
 
@@ -60,23 +56,6 @@ const Database = Effect.gen(function* () {
   });
 });
 
-type SendEmailBinding = Effect.Success<Cloudflare.Email.SendClient["raw"]>;
-
-const WorkerMailLayer = Layer.effect(
-  CloudflareEmailBinding,
-  Effect.gen(function* () {
-    yield* Cloudflare.Email.Send(yield* Cloudflare.Email.SendEmail(MAIL));
-
-    const environment = yield* Cloudflare.WorkerEnvironment;
-
-    return {
-      send: (message: CloudflareEmailMessage) =>
-        // SAFETY: `Cloudflare.Email.Send` above declares this `send_email` binding; Alchemy types the Worker environment as a dictionary it fills in at runtime.
-        (environment as Readonly<Record<typeof MAIL, SendEmailBinding>>)[MAIL].send(message),
-    };
-  }),
-).pipe(Layer.provide(Cloudflare.Email.SendBinding));
-
 const Archives = Cloudflare.R2.Bucket("Archives", { locationHint: "weur" });
 
 const SandboxDisabledLayer = Layer.succeed(Sandbox, {
@@ -93,7 +72,7 @@ const SandboxDisabledLayer = Layer.succeed(Sandbox, {
 
 const WorkerAuthLayer = Layer.unwrap(
   Effect.map(Database, (connection) => AuthLayer(CloudflareHyperdrive(connection))),
-).pipe(Layer.provide(WorkerMailLayer));
+);
 
 export default class Api extends Cloudflare.Worker<Api>()(
   "Api",

@@ -44,11 +44,11 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts Postgres and Mailpit in Docker, the api and the web app. `pnpm dev:doctor` creates the demo user `demo@example.com` / `demo12345`. [Local development](docs/operations/development.md) covers what to install first, ports, mail, environment variables and social sign-in, and [Mobile app](docs/operations/mobile.md) runs the iOS app against it.
+`pnpm dev` starts Postgres in Docker, the api and the web app. `pnpm dev:doctor` creates the demo user `demo@example.com` / `demo12345`. There is no Sign-up page: `pnpm cli user create` adds a User. [Local development](docs/operations/development.md) covers what to install first, ports, Users, environment variables and social sign-in, and [Mobile app](docs/operations/mobile.md) runs the iOS app against it.
 
 ## Deploy
 
-The api deploys as one Cloudflare Worker that also serves the web app (`pnpm run deploy`). It sends mail through Cloudflare Email Service and refuses to start without `MAIL_TRANSPORT`. [Deploy](docs/operations/deploy.md) has the steps.
+The api deploys as one Cloudflare Worker that also serves the web app (`pnpm run deploy`). It sends no mail; after the first deploy you add your User from the command line. [Deploy](docs/operations/deploy.md) has the steps.
 
 ## Thanks
 

@@ -1,6 +1,7 @@
 export const palette = {
   inkPrimary: "#1b2236",
   inkSecondary: "#687190",
+  inkTertiary: "#8a91ab",
   inkOnHaze: "#ffffff",
   surfaceCard: "#fdfdff",
   surfaceQuiet: "#edeff8",

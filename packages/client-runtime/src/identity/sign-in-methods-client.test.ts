@@ -17,10 +17,10 @@ describe("SignInMethodsHttpClientLayer", () => {
             Effect.as(
               HttpClientResponse.fromWeb(
                 request,
-                new Response(
-                  JSON.stringify({ emailVerificationRequired: true, socialProviders: ["github"] }),
-                  { status: 200, headers: { "content-type": "application/json" } },
-                ),
+                new Response(JSON.stringify({ socialProviders: ["github"] }), {
+                  status: 200,
+                  headers: { "content-type": "application/json" },
+                }),
               ),
             ),
           ),

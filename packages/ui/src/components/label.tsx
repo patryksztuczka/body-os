@@ -7,7 +7,7 @@ export const Label = ({ className, ...props }: ComponentProps<typeof LabelPrimit
   <LabelPrimitive.Root
     data-slot="label"
     className={cn(
-      "flex items-center gap-2 pl-1 font-sans text-[13px] leading-[17px] font-medium text-ink-secondary select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
+      "flex items-center gap-2 text-sm leading-none font-medium select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
       className,
     )}
     {...props}

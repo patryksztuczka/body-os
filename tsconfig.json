@@ -23,9 +23,6 @@
       "path": "packages/garmin"
     },
     {
-      "path": "packages/mail"
-    },
-    {
       "path": "packages/ui"
     },
     {

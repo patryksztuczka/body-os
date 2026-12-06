@@ -33,9 +33,10 @@ Then the [Context Map](../CONTEXT-MAP.md): it names the bounded contexts, how th
 - [Telemetry](internals/telemetry/GLOSSARY.md): what the watch measured, synced from Garmin Connect
 - [Body](internals/body/GLOSSARY.md) and its [ADRs](internals/body/adr): weight and its trend, circumferences, blood test results
 - [Context](internals/context/GLOSSARY.md): the daily Check-in
-- [Diagnostics](internals/diagnostics/GLOSSARY.md): Baselines, Diagnostic Rules, Tag Correlations, Experiments
-- [Training](internals/training/GLOSSARY.md): Exercises, Templates, Strength Sessions, e1RM and Weekly Volume
-- [System-wide ADRs](internals/system/adr): the monorepo, Effect, the Cloudflare Worker host and Postgres, SQL and tests, comments, migrations, the shared contract, mail, packages, the mobile app, client state in Effect atoms, MCP
+- [Diagnostics](internals/diagnostics/GLOSSARY.md) and its [ADRs](internals/diagnostics/adr): Baselines, Diagnostic Rules, Tag Correlations, Experiments, Energy Expenditure
+- [Training](internals/training/GLOSSARY.md) and its [ADRs](internals/training/adr): Exercises, Templates, Strength Sessions, e1RM and Weekly Volume
+- [Nutrition](internals/nutrition/GLOSSARY.md) and its [ADRs](internals/nutrition/adr): the Open Food Facts Catalog, Products and Servings, Recipes, Food Entries and Meals, the Nutrition Goal and Full Days
+- [System-wide ADRs](internals/system/adr): the monorepo, Effect, the Cloudflare Worker host and Postgres, SQL and tests, comments, migrations, the shared contract, no mail and the User added from the CLI, packages, the mobile app, client state in Effect atoms, MCP
 - [ADR template](internals/adr-template.md)
 
 How Effect code is written is in the [`effect-best-practices` skill](../.agents/skills/effect-best-practices/SKILL.md). Code carries no comments except `VENDOR:` notes about defects in software we do not own ([root ADR 0004](internals/system/adr/0004-keep-only-comments-about-other-peoples-defects.md)).

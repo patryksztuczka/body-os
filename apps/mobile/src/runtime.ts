@@ -5,7 +5,6 @@ import { BodyHttpClientLayer } from "@body-os/client-runtime/body";
 import { CheckInsHttpLayer } from "@body-os/client-runtime/context";
 import { DiagnosticsHttpClientLayer } from "@body-os/client-runtime/diagnostics";
 import {
-  ConsentsHttpLayer,
   McpClientDirectoryHttpLayer,
   SignInMethodsHttpClientLayer,
 } from "@body-os/client-runtime/identity";
@@ -28,7 +27,6 @@ const SessionFetchLayer = Layer.effect(
 const MobileClientLayer: ClientLayer = Layer.mergeAll(
   SignInMethodsHttpClientLayer,
   McpClientDirectoryHttpLayer,
-  ConsentsHttpLayer,
   BodyHttpClientLayer,
   CheckInsHttpLayer,
   DiagnosticsHttpClientLayer,

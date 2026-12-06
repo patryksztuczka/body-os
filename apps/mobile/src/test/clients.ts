@@ -4,11 +4,7 @@ import { CheckIns } from "@body-os/client-runtime/context";
 import type { CheckInsApi } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
-import {
-  Consents,
-  McpClientDirectory,
-  SignInMethodsClient,
-} from "@body-os/client-runtime/identity";
+import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
 import { TrainingClient, TrainingUnavailableError } from "@body-os/client-runtime/training";
 import type { TrainingClientApi } from "@body-os/client-runtime/training";
 import {
@@ -73,7 +69,6 @@ export const clientsWith = (
     Layer.mock(DiagnosticsClient, diagnostics),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
-    Layer.mock(Consents, {}),
     Layer.mock(TrainingClient, training),
   );
 

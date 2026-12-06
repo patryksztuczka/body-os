@@ -11,7 +11,7 @@ export const Checkbox = ({
   <CheckboxPrimitive.Root
     data-slot="checkbox"
     className={cn(
-      "peer size-5 shrink-0 rounded-[6px] border border-border bg-surface-card shadow-control transition-shadow outline-none focus-visible:border-tint-primary focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-tint-primary data-[state=checked]:bg-tint-primary data-[state=checked]:text-ink-on-haze",
+      "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
       className,
     )}
     {...props}

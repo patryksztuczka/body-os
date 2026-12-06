@@ -1,11 +1,13 @@
 import type { SocialProvider } from "@body-os/domain/identity/sign-in-methods";
 import { Button } from "@body-os/ui/components/button";
+import { useState } from "react";
 
 import { m } from "../../../paraglide/messages.js";
+import { SECONDARY_ACTION } from "../../../shared/ui/action.ts";
 import { useAuthGateway } from "../api/auth-gateway-context.tsx";
 import { useSocialProviders } from "../api/sign-in-methods.ts";
 import { absoluteUrl } from "../redirect-to.ts";
-import { Divider } from "./auth-page.tsx";
+import { Divider, Notice } from "./auth-page.tsx";
 
 const PROVIDER_NAMES = { github: "GitHub", google: "Google" } satisfies Record<
   SocialProvider,
@@ -44,53 +46,42 @@ const MARKS = { github: GitHubMark, google: GoogleMark } satisfies Record<
   () => React.JSX.Element
 >;
 
-export const SocialButtons = ({
-  redirectTo,
-  onFailure,
-}: {
-  readonly redirectTo: string;
-  readonly onFailure: (reason: string) => void;
-}) => {
+export const SocialButtons = ({ redirectTo }: { readonly redirectTo: string }) => {
   const providers = useSocialProviders();
   const gateway = useAuthGateway();
+  const [failure, setFailure] = useState<string | undefined>(undefined);
 
-  if (providers?.length === 0) return undefined;
+  if (providers.length === 0) return undefined;
 
   const continueWith = async (provider: SocialProvider) => {
     const result = await gateway.signInSocial(provider, absoluteUrl(redirectTo));
 
-    if (!result.ok) onFailure(result.message);
+    if (!result.ok) setFailure(m.auth_failed({ reason: result.message }));
     else if (result.url !== undefined) gateway.followRedirect(result.url);
   };
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex gap-2.5" aria-busy={providers === undefined}>
-        {providers === undefined ? (
-          <span
-            aria-hidden="true"
-            className="h-11 flex-1 animate-pulse rounded-full bg-surface-quiet"
-          />
-        ) : (
-          providers.map((provider) => {
-            const Mark = MARKS[provider];
+      <div className="flex gap-2.5">
+        {providers.map((provider) => {
+          const Mark = MARKS[provider];
 
-            return (
-              <Button
-                key={provider}
-                type="button"
-                variant="outline"
-                className="flex-1"
-                aria-label={m.auth_continue_with({ provider: PROVIDER_NAMES[provider] })}
-                onClick={() => continueWith(provider)}
-              >
-                <Mark />
-                {PROVIDER_NAMES[provider]}
-              </Button>
-            );
-          })
-        )}
+          return (
+            <Button
+              key={provider}
+              type="button"
+              variant="outline"
+              aria-label={m.auth_continue_with({ provider: PROVIDER_NAMES[provider] })}
+              className={`${SECONDARY_ACTION} h-12 flex-1 gap-2.5 rounded-[16px] text-[15px] font-medium`}
+              onClick={() => continueWith(provider)}
+            >
+              <Mark />
+              {PROVIDER_NAMES[provider]}
+            </Button>
+          );
+        })}
       </div>
+      {failure === undefined ? undefined : <Notice tone="error">{failure}</Notice>}
       <Divider label={m.auth_or()} />
     </div>
   );

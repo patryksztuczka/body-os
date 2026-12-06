@@ -1,4 +1,6 @@
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
 import "@fontsource-variable/jetbrains-mono";
 import "@body-os/ui/globals.css";
 import { RegistryProvider } from "@effect/atom-react";

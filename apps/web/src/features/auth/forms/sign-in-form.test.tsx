@@ -1,5 +1,11 @@
+import {
+  McpClientDirectoryUnavailableError,
+  McpClientProfile,
+} from "@body-os/client-runtime/identity";
+import { McpClientId } from "@body-os/domain/identity/mcp-client";
 import { screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { Effect, Option } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { AuthGateway } from "../api/auth-client.ts";
@@ -24,19 +30,23 @@ const fillAndSubmit = async () => {
 
 describe("SignInPage", () => {
   it("returns to the page the user wanted after signing in", async () => {
-    const router = renderAuthPage(<SignInPage />, { path: "/sign-in?redirectTo=%2Fmcp%3Fx%3D1" });
+    const router = renderAuthPage(<SignInPage />, {
+      path: "/sign-in?redirectTo=%2Foauth%2Fconsent%3Fx%3D1",
+    });
 
     await fillAndSubmit();
 
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
-    expect(`${router.state.location.pathname}${router.state.location.search}`).toBe("/mcp?x=1");
+    expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
+      "/oauth/consent?x=1",
+    );
   });
 
-  it("stays in the app after a normal Sign-in even when the server names a URL", async () => {
+  it("goes to the start page after a normal Sign-in even when the server names a URL", async () => {
     const followRedirect = vi.fn<AuthGateway["followRedirect"]>();
 
     const gateway = fakeAuthGateway({
-      signInEmail: () => Promise.resolve({ ok: true, url: "http://localhost/mcp" }),
+      signInEmail: () => Promise.resolve({ ok: true, url: "http://localhost/elsewhere" }),
       followRedirect,
     });
 
@@ -45,7 +55,7 @@ describe("SignInPage", () => {
     await fillAndSubmit();
 
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/mcp");
+    expect(router.state.location.pathname).toBe("/");
     expect(followRedirect).not.toHaveBeenCalled();
   });
 
@@ -91,35 +101,6 @@ describe("SignInPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks to confirm the email when the account is not verified yet", async () => {
-    const signInEmail = vi.fn<AuthGateway["signInEmail"]>(() =>
-      Promise.resolve({
-        ok: false,
-        status: 403,
-        code: "EMAIL_NOT_VERIFIED",
-        message: "Email not verified",
-      }),
-    );
-
-    const gateway = fakeAuthGateway({ signInEmail });
-
-    renderAuthPage(<SignInPage />, { path: "/sign-in?redirectTo=%2Fmcp%3Fx%3D1", gateway });
-
-    await fillAndSubmit();
-
-    expect(
-      await screen.findByText(
-        "Najpierw potwierdź e-mail. Właśnie wysłaliśmy nowy link na ana@example.com.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Wyślij link ponownie" })).toBeInTheDocument();
-    expect(signInEmail).toHaveBeenCalledWith(
-      "ana@example.com",
-      "correct-horse",
-      `${globalThis.location.origin}/mcp?x=1`,
-    );
-  });
-
   it("hides social sign-in when the server enables no provider", () => {
     renderAuthPage(<SignInPage />, { path: "/sign-in", providers: [] });
 
@@ -136,14 +117,17 @@ describe("SignInPage", () => {
     const followRedirect = vi.fn<AuthGateway["followRedirect"]>();
 
     renderAuthPage(<SignInPage />, {
-      path: "/sign-in?redirectTo=%2Fmcp",
+      path: "/sign-in?redirectTo=%2Foauth%2Fconsent",
       providers: ["github"],
       gateway: fakeAuthGateway({ signInSocial, followRedirect }),
     });
 
     await userEvent.click(screen.getByRole("button", { name: "Kontynuuj przez GitHub" }));
 
-    expect(signInSocial).toHaveBeenCalledWith("github", `${globalThis.location.origin}/mcp`);
+    expect(signInSocial).toHaveBeenCalledWith(
+      "github",
+      `${globalThis.location.origin}/oauth/consent`,
+    );
     expect(followRedirect).toHaveBeenCalledWith(providerPage);
   });
 
@@ -154,5 +138,59 @@ describe("SignInPage", () => {
     expect(
       screen.queryByRole("button", { name: "Kontynuuj przez Google" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("names the MCP client that asks for access", async () => {
+    renderAuthPage(<SignInPage />, {
+      path: `/sign-in?${MCP_CLIENT_REQUEST}`,
+      mcpClientsBeforeSignIn: (signedQuery) => {
+        expect(new URLSearchParams(signedQuery).get("sig")).not.toBeNull();
+
+        return Effect.succeed(
+          new McpClientProfile({
+            clientId: McpClientId.make("client-1"),
+            name: Option.some("Claude"),
+          }),
+        );
+      },
+    });
+
+    expect(await screen.findByText("Claude prosi o dostęp")).toBeInTheDocument();
+  });
+
+  it("speaks of an AI assistant when the MCP client's name cannot be read yet", async () => {
+    renderAuthPage(<SignInPage />, {
+      path: `/sign-in?${MCP_CLIENT_REQUEST}`,
+      mcpClientsBeforeSignIn: () =>
+        Effect.fail(new McpClientDirectoryUnavailableError({ reason: "invalid_signature" })),
+    });
+
+    expect(await screen.findByText("Asystent AI prosi o dostęp")).toBeInTheDocument();
+  });
+
+  it("shows no MCP client when nobody asked for access", () => {
+    renderAuthPage(<SignInPage />, { path: "/sign-in" });
+
+    expect(screen.getByRole("heading", { name: "Witaj z powrotem" })).toBeInTheDocument();
+    expect(screen.queryByText(/prosi o dostęp/)).not.toBeInTheDocument();
+  });
+
+  it("offers no way to create an account or reset a password", () => {
+    renderAuthPage(<SignInPage />, { path: "/sign-in" });
+
+    expect(screen.queryAllByRole("link")).toEqual([]);
+  });
+
+  it("shows the password on request", async () => {
+    renderAuthPage(<SignInPage />, { path: "/sign-in" });
+
+    await userEvent.type(screen.getByLabelText("Hasło"), "correct-horse");
+    await userEvent.click(screen.getByRole("button", { name: "Pokaż hasło" }));
+
+    expect(screen.getByLabelText("Hasło")).toHaveAttribute("type", "text");
+    expect(screen.getByRole("button", { name: "Pokaż hasło" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });

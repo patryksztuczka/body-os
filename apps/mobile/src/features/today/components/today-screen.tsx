@@ -186,7 +186,7 @@ export const TodayScreen = () => {
         title={m.today_assistant_title()}
         body={m.today_assistant_body()}
         actionLabel={m.today_assistant_action()}
-        onAction={() => void Linking.openURL(`${API_ORIGIN}/mcp`)}
+        onAction={() => void Linking.openURL(API_ORIGIN)}
         testID="today-assistant"
       />
     </View>

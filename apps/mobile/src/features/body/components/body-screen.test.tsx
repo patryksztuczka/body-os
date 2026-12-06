@@ -3,11 +3,7 @@ import { BodyClient, BodyUnavailableError } from "@body-os/client-runtime/body";
 import type { BodyClientApi, BodyMeasurementsInput } from "@body-os/client-runtime/body";
 import { CheckIns } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
-import {
-  Consents,
-  McpClientDirectory,
-  SignInMethodsClient,
-} from "@body-os/client-runtime/identity";
+import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
 import { TrainingClient } from "@body-os/client-runtime/training";
 import {
   BodyAndLabs,
@@ -171,7 +167,6 @@ const renderBody = (
             Layer.mock(TrainingClient, {}),
             Layer.mock(SignInMethodsClient, {}),
             Layer.mock(McpClientDirectory, {}),
-            Layer.mock(Consents, {}),
           ),
         ),
         Atom.initialValue(appleHealthLayer, appleHealth),

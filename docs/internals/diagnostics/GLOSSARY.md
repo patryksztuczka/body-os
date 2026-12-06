@@ -7,7 +7,7 @@ What the numbers mean. Diagnostics reads the other contexts, compares each Signa
 ### Baselines
 
 **Signal**:
-A series of values over Days that Diagnostics compares with a Baseline. It is a Core Metric from [Telemetry](../telemetry/GLOSSARY.md), the Weight Trend or Waist from [Body](../body/GLOSSARY.md), Energy or Soreness from [Context](../context/GLOSSARY.md), or e1RM from [Training](../training/GLOSSARY.md).
+A series of values over Days that Diagnostics compares with a Baseline. It is a Core Metric from [Telemetry](../telemetry/GLOSSARY.md), the Weight Trend or Waist from [Body](../body/GLOSSARY.md), Energy or Soreness from [Context](../context/GLOSSARY.md), e1RM from [Training](../training/GLOSSARY.md), or Intake from [Nutrition](../nutrition/GLOSSARY.md).
 _Avoid_: Metric (Telemetry's word), indicator, KPI, data series
 
 **Baseline**:
@@ -20,7 +20,7 @@ How far one value of a Signal is from its Baseline, in standard deviations of th
 _Avoid_: Anomaly, outlier, z-score (in names), variance
 
 **Minimum Sample**:
-The fewest observations a Baseline, a Tag Correlation or an Experiment needs before Diagnostics draws a conclusion from it. Below it the answer is "not enough data yet", never a guess.
+The fewest observations a Baseline, a Tag Correlation, an Experiment or Energy Expenditure needs before Diagnostics draws a conclusion from it. Below it the answer is "not enough data yet", never a guess.
 _Avoid_: Threshold, min n, confidence
 _Polski_: Za mało danych
 
@@ -33,6 +33,23 @@ _Polski_: Trend
 The state the body woke up in, judged from HRV, Resting Heart Rate and Night Stress against their Baselines.
 _Avoid_: Readiness, Body Battery (a Secondary Metric), recharge, regeneration
 _Polski_: Regeneracja
+
+### Energy
+
+**Energy Expenditure**:
+How many Calories the User burns a day, worked out from their [Intake](../nutrition/GLOSSARY.md#the-day) on [Full Days](../nutrition/GLOSSARY.md#the-day) and how their Weight Trend moved over the same Days (Diagnostics ADR 0001). The watch's calorie estimate plays no part in it.
+_Avoid_: TDEE, BMR, burn, calories out, maintenance calories, active calories
+_Polski_: Wydatek; Spalasz dziennie około
+
+**Energy Balance**:
+Diagnostics' answer about eating against burning over a recent window: Intake per Day with whether it was a Full Day and the Nutrition Goal in force, the average Intake, the Weight Trend change, and the Energy Expenditure or how far the User is from its Minimum Sample.
+_Avoid_: Calorie balance, deficit report, TDEE report
+_Polski_: Wydatek i cel; Zbieram dane do wydatku
+
+**Goal Proposal**:
+The [Nutrition Goal](../nutrition/GLOSSARY.md#goal) Diagnostics suggests for one [Pace](../nutrition/GLOSSARY.md#goal): Calories from the Energy Expenditure less the Pace's daily deficit, and the Protein Target at the current Weight Trend. Before the Minimum Sample, Diagnostics suggests a Starting Goal from the Weight Trend alone instead.
+_Avoid_: Recommended goal, plan, Recommendation (a Finding's)
+_Polski_: Cel na dzień; Ustaw cel; "przy 82 kg zwykle ok. 2 450"
 
 ### Rules and findings
 
@@ -75,6 +92,16 @@ The Sleep the User fell short of their Sleep Baseline, summed over recent Nights
 _Avoid_: Sleep deficit, missing sleep
 _Polski_: Dług senny
 
+**Late Meal**:
+The last Food Entry of a Day when the User ate it less than three hours before the Sleep Onset of the Night that follows. Its time comes from Eaten At, so the `późna kolacja` Tag matters only on Days without Food Entries.
+_Avoid_: Late dinner (the Tag's word), late eating, night snack
+_Polski_: Późny posiłek
+
+**Meal Cutoff**:
+The latest time to finish eating on a Day: the User's Sleep Onset Baseline less three hours.
+_Avoid_: Eating window, curfew, last call
+_Polski_: "Do 20:10 · 3 h przed snem"
+
 ### Correlations and experiments
 
 **Tag Correlation**:
@@ -112,6 +139,11 @@ _Avoid_: Range, window, timeframe
 Diagnostics' answer for one Day: how the body stands today, the Findings that matter, and which data is missing.
 _Avoid_: Dashboard, daily summary, readiness score, overview
 _Polski_: Dziś
+
+**Food Day Guidance**:
+Diagnostics' one-sentence hints for a [Food Day](../nutrition/GLOSSARY.md#the-day), picked by fixed rules: the Meal Cutoff, how much protein is missing and which Recent Foods would close it, and what to do the day after going over the goal.
+_Avoid_: Tip, coaching, AI advice, Recommendation (a Finding's)
+_Polski_: Podpowiedź
 
 **Period Diagnosis**:
 Diagnostics' answer for a Period in one result: the Trends, Deviations, Findings and Tag Correlations, with the training around them.

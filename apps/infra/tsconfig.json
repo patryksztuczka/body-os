@@ -12,9 +12,6 @@
     },
     {
       "path": "../../packages/capability"
-    },
-    {
-      "path": "../../packages/mail"
     }
   ]
 }

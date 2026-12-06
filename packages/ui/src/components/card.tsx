@@ -6,7 +6,7 @@ export const Card = ({ className, ...props }: ComponentProps<"div">) => (
   <div
     data-slot="card"
     className={cn(
-      "flex flex-col gap-5 rounded-card bg-card p-5 text-card-foreground shadow-card",
+      "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
       className,
     )}
     {...props}
@@ -14,25 +14,21 @@ export const Card = ({ className, ...props }: ComponentProps<"div">) => (
 );
 
 export const CardHeader = ({ className, ...props }: ComponentProps<"div">) => (
-  <div data-slot="card-header" className={cn("grid gap-1.5", className)} {...props} />
+  <div data-slot="card-header" className={cn("grid gap-1.5 px-6", className)} {...props} />
 );
 
 export const CardTitle = ({ className, ...props }: ComponentProps<"div">) => (
-  <div
-    data-slot="card-title"
-    className={cn("font-serif text-[22px] leading-[26px] font-medium text-ink-primary", className)}
-    {...props}
-  />
+  <div data-slot="card-title" className={cn("leading-none font-semibold", className)} {...props} />
 );
 
 export const CardDescription = ({ className, ...props }: ComponentProps<"div">) => (
   <div
     data-slot="card-description"
-    className={cn("text-[15px] leading-[22px] text-ink-secondary", className)}
+    className={cn("text-sm text-muted-foreground", className)}
     {...props}
   />
 );
 
 export const CardContent = ({ className, ...props }: ComponentProps<"div">) => (
-  <div data-slot="card-content" className={className} {...props} />
+  <div data-slot="card-content" className={cn("px-6", className)} {...props} />
 );

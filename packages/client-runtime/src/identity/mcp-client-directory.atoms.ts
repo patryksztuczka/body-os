@@ -7,3 +7,9 @@ import { McpClientDirectory } from "./mcp-client-directory.ts";
 export const mcpClientProfile = Atom.family((clientId: McpClientId) =>
   clientRuntime.atom(McpClientDirectory.use((directory) => directory.profileOf(clientId))),
 );
+
+export const mcpClientProfileBeforeSignIn = Atom.family((signedQuery: string) =>
+  clientRuntime.atom(
+    McpClientDirectory.use((directory) => directory.profileBeforeSignIn(signedQuery)),
+  ),
+);

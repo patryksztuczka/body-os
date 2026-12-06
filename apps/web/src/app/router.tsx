@@ -1,52 +1,29 @@
-import { createBrowserRouter, redirect } from "react-router";
+import { createBrowserRouter } from "react-router";
 import type { RouteObject } from "react-router";
 
 import {
-  CheckEmailPage,
   ConsentPage,
-  EmailVerifiedPage,
-  ForgotPasswordPage,
   redirectSignedIn,
   requireSession,
-  ResetPasswordPage,
   SignInPage,
-  SignUpPage,
 } from "../features/auth/index.ts";
-import { McpPage } from "../features/mcp/index.ts";
-import { AppLayout } from "./app-layout.tsx";
+import { McpGuidePage } from "../features/mcp-guide/index.ts";
 import { NotFoundPage, RouteError } from "./route-error.tsx";
 import { SignedInLayout } from "./signed-in-layout.tsx";
 
-export const privateRoutes: Array<RouteObject> = [
-  {
-    path: "mcp",
-    element: <McpPage />,
-  },
-  {
-    path: "oauth/consent",
-    element: <ConsentPage />,
-  },
-];
-
 export const routes: Array<RouteObject> = [
   {
-    element: <AppLayout />,
     hydrateFallbackElement: <div className="min-h-svh" />,
     errorElement: <RouteError />,
     children: [
+      { index: true, element: <McpGuidePage /> },
+      { path: "sign-in", loader: redirectSignedIn, element: <SignInPage /> },
       {
-        children: [
-          { index: true, loader: () => redirect("/mcp") },
-          { path: "sign-in", loader: redirectSignedIn, element: <SignInPage /> },
-          { path: "sign-up", loader: redirectSignedIn, element: <SignUpPage /> },
-          { path: "check-email", element: <CheckEmailPage /> },
-          { path: "email-verified", element: <EmailVerifiedPage /> },
-          { path: "forgot-password", element: <ForgotPasswordPage /> },
-          { path: "reset-password", element: <ResetPasswordPage /> },
-          { middleware: [requireSession], element: <SignedInLayout />, children: privateRoutes },
-          { path: "*", element: <NotFoundPage /> },
-        ],
+        middleware: [requireSession],
+        element: <SignedInLayout />,
+        children: [{ path: "oauth/consent", element: <ConsentPage /> }],
       },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ];

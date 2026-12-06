@@ -10,6 +10,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@body-os/auth": "workspace:*",
     "@body-os/core": "workspace:*",
     "@body-os/database": "workspace:*",
     "@body-os/domain": "workspace:*",

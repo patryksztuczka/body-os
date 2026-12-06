@@ -17,7 +17,6 @@
     "@body-os/database": "workspace:*",
     "@body-os/domain": "workspace:*",
     "@body-os/garmin": "workspace:*",
-    "@body-os/mail": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
