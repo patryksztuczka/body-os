@@ -9,7 +9,7 @@ The program runs outside the api process. On the Node host it is a child `node` 
 ## Consequences
 
 - The direct tools stay next to `search` and `execute`. When the catalog grows past what a model reads comfortably, drop the direct `Toolkit` from `apps/api/src/mcp/mcp.layer.ts` and keep code mode.
-- Code mode is MCP only; HttpApi and RPC do not serve `execute`.
+- Code mode is MCP only; HttpApi does not serve `execute`.
 - Every `execute` starts a process on the Node host. Nothing limits how often a signed-in user calls it yet; add a rate limit before the api serves untrusted users at scale.
 - A program can do no more than its user could through the direct tools, because every call goes through a capability and the Current User. The `vm` context is not the boundary; the process (Node) or the isolate (Cloudflare) is.
 - A program that calls `import()` on Node 26 waits out the deadline instead of failing at once.

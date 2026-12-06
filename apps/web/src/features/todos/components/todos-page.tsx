@@ -1,18 +1,11 @@
 import { createTodo, todos } from "@body-os/client-runtime/todos";
 import { Button } from "@body-os/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@body-os/ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@body-os/ui/components/card";
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
 import { m } from "../../../paraglide/messages.js";
-import { TODOS_TRANSPORT } from "../../../runtime.ts";
 import { NewTodoForm } from "../forms/new-todo-form.tsx";
 import { failureMessage } from "./todo-failure.ts";
 import { TodoItem } from "./todo-item.tsx";
@@ -29,9 +22,6 @@ export const TodosPage = () => {
     <Card>
       <CardHeader>
         <CardTitle>{m.todos_title()}</CardTitle>
-        <CardDescription>
-          {m.todos_transport({ transport: TODOS_TRANSPORT === "rpc" ? "Effect RPC" : "HttpApi" })}
-        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4" aria-busy={list.waiting}>
         <NewTodoForm onCreate={async (input) => Exit.isSuccess(await create(input))} />

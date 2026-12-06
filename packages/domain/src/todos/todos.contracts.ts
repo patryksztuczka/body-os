@@ -1,8 +1,8 @@
-import { defineContract, toHttpApiGroup, toRpcGroup, toToolkit } from "@body-os/capability";
+import { defineContract, toHttpApiGroup, toToolkit } from "@body-os/capability";
 import { Schema } from "effect";
 import { OpenApi } from "effect/http-api";
 
-import { HttpAuthentication, RpcAuthentication } from "../identity/authentication.ts";
+import { HttpAuthentication } from "../identity/authentication.ts";
 import { TodoNotFoundError } from "./todo.errors.ts";
 import { NewTodo, Todo, TodoId, TodoPatch } from "./todo.ts";
 
@@ -55,7 +55,5 @@ export class TodosHttpApi extends toHttpApiGroup("todos", TodosContracts)
   .middleware(HttpAuthentication)
   .prefix("/api/todos")
   .annotateMerge(OpenApi.annotations({ title: "Todos" })) {}
-
-export class TodosRpcs extends toRpcGroup(TodosContracts).middleware(RpcAuthentication) {}
 
 export const TodosToolkit = toToolkit(TodosContracts);
