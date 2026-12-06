@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { Tag } from "../context/check-in.ts";
 import { Day } from "../telemetry/day.ts";
+import { ExerciseId, ExerciseName } from "../training/exercise.ts";
 import { Completeness, DayStatus, SignalDirection } from "./daily-cockpit.ts";
 import {
   BaselineSignal,
@@ -84,6 +85,36 @@ export const PeriodContext = Schema.Struct({
 
 export type PeriodContext = typeof PeriodContext.Type;
 
+export const PeriodBodySummary = Schema.Struct({
+  weighInCount: Schema.Int,
+  latestWeightTrendKg: Schema.NullOr(Schema.Finite),
+  weeklyChangeKg: Schema.NullOr(Schema.Finite),
+  waistMeasurementCount: Schema.Int,
+  latestWaistCm: Schema.NullOr(Schema.Finite),
+  waistDeltaCm: Schema.NullOr(Schema.Finite),
+});
+
+export type PeriodBodySummary = typeof PeriodBodySummary.Type;
+
+export const PeriodExerciseProgress = Schema.Struct({
+  exerciseId: ExerciseId,
+  exerciseName: ExerciseName,
+  sessionCount: Schema.Int,
+  latestE1rm: Schema.NullOr(Schema.Finite),
+  e1rmDelta: Schema.NullOr(Schema.Finite),
+  averageRir: Schema.NullOr(Schema.Finite),
+});
+
+export type PeriodExerciseProgress = typeof PeriodExerciseProgress.Type;
+
+export const PeriodTrainingSummary = Schema.Struct({
+  strengthSessionCount: Schema.Int,
+  workingSetCount: Schema.Int,
+  exercises: Schema.Array(PeriodExerciseProgress),
+});
+
+export type PeriodTrainingSummary = typeof PeriodTrainingSummary.Type;
+
 export class PeriodDiagnosis extends Schema.Class<
   PeriodDiagnosis,
   { readonly brand: unique symbol }
@@ -101,6 +132,8 @@ export class PeriodDiagnosis extends Schema.Class<
   findings: Schema.Array(PeriodFinding),
   tagCorrelations: PeriodTagCorrelations,
   context: PeriodContext,
+  body: PeriodBodySummary,
+  training: PeriodTrainingSummary,
   experiments: Schema.Array(ExperimentReport),
   computedAt: Schema.DateTimeUtcFromString,
 }) {}

@@ -40,6 +40,12 @@ export const SIGNAL_METADATA: Readonly<Record<DiagnosticSignal, SignalMetadata>>
   training_load: { unit: "load", label: "Obciążenie treningowe" },
   social_jetlag: { unit: "min", label: "Social jetlag" },
   sleep_debt_7d: { unit: "min", label: "Dług senny (7 dni)" },
+  recovery_drop_streak: { unit: "days", label: "Dni spadku regeneracji z rzędu" },
+  e1rm: { unit: "kg", label: "e1RM" },
+  rir: { unit: "rir", label: "RIR serii roboczych" },
+  weight_weekly_change: { unit: "kg/week", label: "Zmiana tygodniowa trendu wagi" },
+  waist_circumference: { unit: "cm", label: "Obwód talii" },
+  neat_drop_percent: { unit: "%", label: "Spadek kroków (NEAT) po treningu" },
 };
 
 export interface TimedValue {

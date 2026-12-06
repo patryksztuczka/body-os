@@ -13,3 +13,5 @@ export type {
 export { TrainingService } from "./training.service.ts";
 
 export type { TrainingServiceApi } from "./training.service.ts";
+
+export { topE1rm } from "./e1rm.ts";

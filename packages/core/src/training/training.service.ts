@@ -73,6 +73,11 @@ export interface TrainingServiceApi {
     StrengthSession,
     ExerciseNotFoundError | TemplateNotFoundError | TrainingStorageError
   >;
+  readonly listStrengthSessions: (
+    userId: UserId,
+    from: Day,
+    to: Day,
+  ) => Effect.Effect<ReadonlyArray<StrengthSession>, TrainingStorageError>;
   readonly trainingLoad: (
     userId: UserId,
     day: Day | undefined,
@@ -266,6 +271,14 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         });
       });
 
+      const listStrengthSessions = Effect.fn("TrainingService.listStrengthSessions")(function* (
+        userId: UserId,
+        from: Day,
+        to: Day,
+      ) {
+        return yield* store.listStrengthSessions(userId, from, to);
+      });
+
       const trainingLoad = Effect.fn("TrainingService.trainingLoad")(function* (
         userId: UserId,
         day: Day | undefined,
@@ -294,6 +307,7 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         previousPerformance,
         templatePreviousPerformance,
         logStrengthSession,
+        listStrengthSessions,
         trainingLoad,
       };
     }),

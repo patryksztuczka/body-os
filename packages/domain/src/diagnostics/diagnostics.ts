@@ -31,6 +31,11 @@ export const DIAGNOSTIC_RULE_IDS = {
   sleepDebt: DiagnosticRuleId.make("well_being_sleep_debt"),
   nonTrainingStress: DiagnosticRuleId.make("well_being_non_training_stress"),
   trainingStressLoad: DiagnosticRuleId.make("well_being_training_stress_load"),
+  trainingSustainedRecoveryDrop: DiagnosticRuleId.make("training_sustained_recovery_drop"),
+  trainingStrengthPlateau: DiagnosticRuleId.make("training_strength_plateau"),
+  bodyCompositionTextbookCut: DiagnosticRuleId.make("body_composition_textbook_cut"),
+  bodyCompositionExcessSurplus: DiagnosticRuleId.make("body_composition_excess_surplus"),
+  bodyCompositionNeatCompensation: DiagnosticRuleId.make("body_composition_neat_compensation"),
 } as const;
 
 export const BASELINE_SIGNALS = [
@@ -52,7 +57,17 @@ export const BaselineSignal = Schema.Literals(BASELINE_SIGNALS);
 
 export type BaselineSignal = typeof BaselineSignal.Type;
 
-export const DIAGNOSTIC_SIGNALS = [...BASELINE_SIGNALS, "social_jetlag", "sleep_debt_7d"] as const;
+export const DIAGNOSTIC_SIGNALS = [
+  ...BASELINE_SIGNALS,
+  "social_jetlag",
+  "sleep_debt_7d",
+  "recovery_drop_streak",
+  "e1rm",
+  "rir",
+  "weight_weekly_change",
+  "waist_circumference",
+  "neat_drop_percent",
+] as const;
 
 export const DiagnosticSignal = Schema.Literals(DIAGNOSTIC_SIGNALS);
 
@@ -67,6 +82,12 @@ export const SignalUnit = Schema.Literals([
   "brpm",
   "steps",
   "load",
+  "days",
+  "kg",
+  "kg/week",
+  "cm",
+  "rir",
+  "%",
 ]);
 
 export type SignalUnit = typeof SignalUnit.Type;

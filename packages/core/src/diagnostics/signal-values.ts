@@ -19,6 +19,12 @@ const UNIT_LABELS_PL: Readonly<Record<SignalUnit, string>> = {
   brpm: "odd./min",
   steps: "kroków",
   load: "pkt obciążenia",
+  days: "dni",
+  kg: "kg",
+  "kg/week": "kg/tyg",
+  cm: "cm",
+  rir: "RIR",
+  "%": "%",
 };
 
 export const telemetryDayFor = (day: Day, signal: BaselineSignal): Day =>

@@ -10,6 +10,7 @@ import {
 import { PeriodDiagnosis } from "@body-os/domain/diagnostics/period-diagnosis";
 import { TagCorrelationReport } from "@body-os/domain/diagnostics/tag-correlation";
 import { Day } from "@body-os/domain/telemetry/telemetry";
+import { Exercise } from "@body-os/domain/training/exercise";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Layer, Schema, Struct } from "effect";
 
@@ -30,37 +31,56 @@ const TAGGED_DAYS: ReadonlySet<string> = new Set([
 
 const FEVER_DAY = "2026-09-15";
 
-const providerDay = (day: Day): ProviderDailyTelemetry => ({
-  day,
-  payloadHash: `hash-${day}`,
-  coreMetrics: {
-    hrvAverage: day >= "2026-06-02" && day <= "2026-06-15" ? 70 : 60,
-    hrvSamples: [],
-    restingHeartRate: day === FEVER_DAY ? 56 : 50,
-    firstHalfNightHeartRate: 52,
-    allDayStress: 25,
-    nightStress: TAGGED_DAYS.has(addDays(day, -1)) ? 22 : 14,
-    firstHalfNightStress: 16,
-    sleepDurationSeconds: 27_000,
-    sleepOnsetAt: null,
-    wakeAt: null,
-    skinTemperatureDeviationCelsius: day === FEVER_DAY ? 0.8 : 0,
-    respirationRate: 14,
-    steps: 9_000,
-    trainingLoad: null,
-  },
-  secondaryMetrics: {
-    deepSleepSeconds: null,
-    lightSleepSeconds: null,
-    remSleepSeconds: null,
-    awakeSleepSeconds: null,
-    bodyBatteryHigh: null,
-    bodyBatteryLow: null,
-    bodyBatteryCharged: null,
-    bodyBatteryDrained: null,
-    sleepScore: null,
-  },
-});
+const CROSS_CUTTING_DROP_DAYS: ReadonlySet<string> = new Set([
+  "2026-03-11",
+  "2026-03-12",
+  "2026-03-13",
+]);
+
+const CROSS_CUTTING_NEAT_DAY = "2026-03-13";
+
+const providerDay = (day: Day): ProviderDailyTelemetry => {
+  const inCrossCuttingRange = day >= "2026-01-01" && day <= "2026-03-20";
+  const inDrop = CROSS_CUTTING_DROP_DAYS.has(day);
+
+  return {
+    day,
+    payloadHash: `hash-${day}`,
+    coreMetrics: {
+      hrvAverage: inDrop
+        ? 52
+        : inCrossCuttingRange
+          ? 66
+          : day >= "2026-06-02" && day <= "2026-06-15"
+            ? 70
+            : 60,
+      hrvSamples: [],
+      restingHeartRate: inDrop || day === FEVER_DAY ? 56 : 50,
+      firstHalfNightHeartRate: inDrop ? 58 : 52,
+      allDayStress: 25,
+      nightStress: inDrop || TAGGED_DAYS.has(addDays(day, -1)) ? 22 : 14,
+      firstHalfNightStress: inDrop ? 23 : 16,
+      sleepDurationSeconds: 27_000,
+      sleepOnsetAt: null,
+      wakeAt: null,
+      skinTemperatureDeviationCelsius: day === FEVER_DAY ? 0.8 : 0,
+      respirationRate: 14,
+      steps: day === CROSS_CUTTING_NEAT_DAY ? 7_500 : inCrossCuttingRange ? 10_000 : 9_000,
+      trainingLoad: inCrossCuttingRange ? 25 : null,
+    },
+    secondaryMetrics: {
+      deepSleepSeconds: null,
+      lightSleepSeconds: null,
+      remSleepSeconds: null,
+      awakeSleepSeconds: null,
+      bodyBatteryHigh: null,
+      bodyBatteryLow: null,
+      bodyBatteryCharged: null,
+      bodyBatteryDrained: null,
+      sleepScore: null,
+    },
+  };
+};
 
 const GarminFake = Layer.mock(TelemetryProvider)({
   kind: "garmin",
@@ -558,7 +578,11 @@ describe("Diagnostics capabilities on Postgres", () => {
         assert.strictEqual(restingHeartRate?.baselineMean, 50);
         assert.strictEqual(restingHeartRate?.latestValue, 56);
         assert.strictEqual(restingHeartRate?.sampleCount, 14);
-        assert.deepStrictEqual(overHttp.pillarsNotAssessed, ["training", "body_composition"]);
+        assert.deepStrictEqual(overHttp.pillarsNotAssessed, []);
+        assert.deepStrictEqual(
+          overHttp.pillars.map((pillar) => pillar.pillar),
+          ["health", "well_being", "training", "body_composition"],
+        );
         assert.strictEqual(overHttp.context.checkInDays, 1);
         assert.deepStrictEqual(overHttp.context.topTags, [{ tag: Tag.make("sauna"), days: 1 }]);
         assert.deepStrictEqual(overHttp.tagCorrelations.collecting, [
@@ -584,6 +608,206 @@ describe("Diagnostics capabilities on Postgres", () => {
           "DiagnosticsPeriodInvalidError",
         );
       }),
+    );
+
+    it.effect(
+      "returns cross-cutting Training and Body Composition findings with source numbers over HttpApi and MCP",
+      () =>
+        Effect.gen(function* () {
+          const handler = yield* serve;
+
+          assert.strictEqual((yield* sync(handler, "2026-01-10", "2026-02-09")).status, 200);
+          assert.strictEqual((yield* sync(handler, "2026-02-10", "2026-03-09")).status, 200);
+          assert.strictEqual((yield* sync(handler, "2026-03-10", "2026-03-13")).status, 200);
+
+          const createdExercise = yield* json(
+            Exercise,
+            yield* send(
+              handler,
+              request("session=alice", "POST", "/training/exercises", {
+                name: "Przysiad bułgarski",
+                primaryMuscleGroup: "quadriceps",
+                secondaryMuscleGroups: ["glutes"],
+                equipment: "dumbbell",
+              }),
+            ),
+          );
+
+          for (const sessionDay of ["2026-02-26", "2026-03-05", "2026-03-12"]) {
+            const sessionResponse = yield* send(
+              handler,
+              request("session=alice", "POST", "/training/strength-sessions", {
+                day: sessionDay,
+                exercises: [
+                  {
+                    exerciseId: createdExercise.id,
+                    sets: [{ kind: "working", load: 100, reps: 5, rir: 1.5 }],
+                  },
+                ],
+              }),
+            );
+
+            assert.strictEqual(sessionResponse.status, 201);
+          }
+
+          const weighIns = enumerateDays({
+            from: Day.make("2026-02-20"),
+            to: Day.make("2026-03-13"),
+          }).map((day, index) => ({
+            takenAt: `${day}T07:00:00.000Z`,
+            weightKg: Number((84 - index * 0.065).toFixed(2)),
+            source: "apple-health",
+          }));
+
+          const bodyResponse = yield* send(
+            handler,
+            request("session=alice", "POST", "/body/measurements", {
+              weighIns,
+              circumferences: [
+                { day: "2026-03-05", site: "waist", centimetres: 86 },
+                { day: "2026-03-12", site: "waist", centimetres: 85 },
+              ],
+            }),
+          );
+
+          assert.strictEqual(bodyResponse.status, 200);
+
+          const cockpitHttp = yield* json(
+            DailyCockpit,
+            yield* send(
+              handler,
+              request("session=alice", "GET", "/diagnostics/cockpit?day=2026-03-13"),
+            ),
+          );
+
+          const { result: cockpitMcp } = yield* read(
+            ToolResult(DailyCockpit),
+            yield* send(
+              handler,
+              callTool(ALICE, "body_os.get_daily_cockpit", { day: "2026-03-13" }),
+            ),
+          );
+
+          const periodHttp = yield* json(
+            PeriodDiagnosis,
+            yield* send(
+              handler,
+              request(
+                "session=alice",
+                "GET",
+                "/diagnostics/period-diagnosis?from=2026-03-01&to=2026-03-13",
+              ),
+            ),
+          );
+
+          const { result: periodMcp } = yield* read(
+            ToolResult(PeriodDiagnosis),
+            yield* send(
+              handler,
+              callTool(ALICE, "body_os.diagnose_period", {
+                from: "2026-03-01",
+                to: "2026-03-13",
+              }),
+            ),
+          );
+
+          assert.deepStrictEqual(cockpitHttp.pillarsNotAssessed, []);
+          assert.deepStrictEqual(
+            cockpitHttp.pillars.map((pillar) => pillar.pillar),
+            ["health", "well_being", "training", "body_composition"],
+          );
+
+          const recoveryDrop = cockpitHttp.findings.find(
+            (finding) => finding.ruleId === "training_sustained_recovery_drop",
+          );
+
+          const strengthPlateau = cockpitHttp.findings.find(
+            (finding) => finding.ruleId === "training_strength_plateau",
+          );
+
+          const neatCompensation = cockpitHttp.findings.find(
+            (finding) => finding.ruleId === "body_composition_neat_compensation",
+          );
+
+          const textbookCut = cockpitHttp.findings.find(
+            (finding) => finding.ruleId === "body_composition_textbook_cut",
+          );
+
+          assert.isDefined(recoveryDrop);
+          assert.include(
+            recoveryDrop.recommendation ?? "",
+            "Utrzymaj ciężar, zrób o 25 do 30% mniej serii roboczych",
+          );
+          assert.strictEqual(
+            recoveryDrop.evidence.find((item) => item.signal === "recovery_drop_streak")?.value,
+            3,
+          );
+
+          assert.isDefined(strengthPlateau);
+          assert.strictEqual(
+            strengthPlateau.evidence.filter((item) => item.signal === "e1rm").length,
+            3,
+          );
+          assert.strictEqual(
+            strengthPlateau.evidence.filter((item) => item.signal === "rir").length,
+            3,
+          );
+
+          assert.isDefined(neatCompensation);
+          assert.strictEqual(
+            neatCompensation.evidence.find((item) => item.signal === "neat_drop_percent")?.value,
+            25,
+          );
+          assert.strictEqual(
+            neatCompensation.evidence.find((item) => item.signal === "steps")?.value,
+            7_500,
+          );
+
+          assert.isDefined(textbookCut);
+          assert.strictEqual(textbookCut.severity, "ok");
+          assert.strictEqual(
+            textbookCut.evidence.find((item) => item.signal === "waist_circumference")?.delta,
+            -1,
+          );
+
+          assert.deepStrictEqual(
+            Struct.omit(cockpitMcp.structuredContent, ["computedAt"]),
+            Struct.omit(cockpitHttp, ["computedAt"]),
+          );
+
+          assert.deepStrictEqual(periodHttp.pillarsNotAssessed, []);
+          assert.isDefined(
+            periodHttp.findings.find(
+              (finding) => finding.ruleId === "training_sustained_recovery_drop",
+            ),
+          );
+          assert.isDefined(
+            periodHttp.findings.find((finding) => finding.ruleId === "training_strength_plateau"),
+          );
+          assert.isDefined(
+            periodHttp.findings.find(
+              (finding) => finding.ruleId === "body_composition_neat_compensation",
+            ),
+          );
+          assert.isDefined(
+            periodHttp.findings.find(
+              (finding) => finding.ruleId === "body_composition_textbook_cut",
+            ),
+          );
+          assert.strictEqual(periodHttp.body.weighInCount, 13);
+          assert.strictEqual(periodHttp.body.waistMeasurementCount, 2);
+          assert.strictEqual(periodHttp.body.latestWaistCm, 85);
+          assert.strictEqual(periodHttp.body.waistDeltaCm, -1);
+          assert.strictEqual(periodHttp.training.strengthSessionCount, 2);
+          assert.strictEqual(periodHttp.training.workingSetCount, 2);
+          assert.strictEqual(periodHttp.training.exercises[0]?.exerciseName, "Przysiad bułgarski");
+          assert.strictEqual(periodHttp.training.exercises[0]?.e1rmDelta, 0);
+          assert.strictEqual(periodHttp.training.exercises[0]?.averageRir, 1.5);
+          assert.deepStrictEqual(
+            Struct.omit(periodMcp.structuredContent, ["computedAt"]),
+            Struct.omit(periodHttp, ["computedAt"]),
+          );
+        }),
     );
 
     it.effect("lists both answers in the OpenAPI document", () =>
