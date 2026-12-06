@@ -26,6 +26,7 @@ const record = (userId: UserId, overrides: Partial<ExperimentRecord> = {}): Expe
   startDay: Day.make("2026-11-01"),
   endDay: Day.make("2026-11-14"),
   targetSignals: ["hrv", "night_stress"],
+  foodIntervention: null,
   notes: ExperimentNotes.make("Telefon zostaje w kuchni."),
   createdAt,
   ...overrides,
@@ -79,6 +80,30 @@ describe("ExperimentRepository on Postgres", () => {
         assert.strictEqual(DateTime.formatIso(inserted.updatedAt), "2026-10-31T20:00:00.000Z");
         assert.deepStrictEqual(found, Option.some(inserted));
         assert.isTrue(Option.isNone(forBob));
+      }),
+    );
+
+    it.effect("keeps the Food Intervention of an Experiment and none for any other", () =>
+      Effect.gen(function* () {
+        const alice = yield* insertUser("food-intervention-alice");
+        const store = yield* ExperimentStore;
+
+        const mealCutoff = yield* store.insert(
+          record(alice, {
+            intervention: Intervention.make("kolacja 3 h przed snem"),
+            foodIntervention: "meal_cutoff",
+          }),
+        );
+
+        const plain = yield* store.insert(record(alice));
+        const found = yield* store.find(alice, mealCutoff.id);
+
+        assert.strictEqual(mealCutoff.foodIntervention, "meal_cutoff");
+        assert.isNull(plain.foodIntervention);
+        assert.deepStrictEqual(
+          Option.map(found, (experiment) => experiment.foodIntervention).pipe(Option.getOrNull),
+          "meal_cutoff",
+        );
       }),
     );
 

@@ -6,6 +6,7 @@ import type {
   ExperimentId,
   ExperimentNotes,
   ExperimentStatus,
+  FoodIntervention,
   Hypothesis,
   Intervention,
 } from "@body-os/domain/diagnostics/experiment";
@@ -23,6 +24,7 @@ export interface ExperimentRecord {
   readonly startDay: Day;
   readonly endDay: Day;
   readonly targetSignals: ReadonlyArray<BaselineSignal>;
+  readonly foodIntervention: FoodIntervention | null;
   readonly notes: ExperimentNotes | null;
   readonly createdAt: DateTime.Utc;
 }

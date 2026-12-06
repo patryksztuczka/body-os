@@ -96,6 +96,7 @@ export class ExperimentsService extends Context.Service<
         startDay: experiment.startDay,
         endDay: experiment.endDay,
         targetSignals: [...new Set(experiment.targetSignals)],
+        foodIntervention: experiment.foodIntervention ?? null,
         notes: experiment.notes ?? null,
         createdAt,
       });

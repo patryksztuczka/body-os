@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { Day } from "../telemetry/day.ts";
 import { BaselineSignal, SignalUnit } from "./diagnostics.ts";
@@ -28,6 +28,16 @@ export type ExperimentStatus = typeof ExperimentStatus.Type;
 export const ExperimentEnding = Schema.Literals(["completed", "cancelled"]);
 
 export type ExperimentEnding = typeof ExperimentEnding.Type;
+
+export const FOOD_INTERVENTIONS = ["meal_cutoff", "protein_target"] as const;
+
+export const FoodIntervention = Schema.Literals(FOOD_INTERVENTIONS);
+
+export type FoodIntervention = typeof FoodIntervention.Type;
+
+export const AdherenceSource = Schema.Literals(["logged", "computed"]);
+
+export type AdherenceSource = typeof AdherenceSource.Type;
 
 export const Intervention = Schema.Trimmed.check(
   Schema.isNonEmpty(),
@@ -71,6 +81,9 @@ export class Experiment extends Schema.Class<Experiment, { readonly brand: uniqu
   startDay: Day,
   endDay: Day,
   targetSignals: Schema.Array(BaselineSignal),
+  foodIntervention: Schema.NullOr(FoodIntervention).pipe(
+    Schema.withConstructorDefault(Effect.succeed(null)),
+  ),
   status: ExperimentStatus,
   notes: Schema.NullOr(ExperimentNotes),
   createdAt: Schema.DateTimeUtcFromString,
@@ -83,6 +96,7 @@ export const NewExperiment = Schema.Struct({
   startDay: Day,
   endDay: Day,
   targetSignals: TargetSignals,
+  foodIntervention: Schema.optional(FoodIntervention),
   notes: Schema.optional(ExperimentNotes),
 });
 
@@ -96,6 +110,7 @@ export class ExperimentAdherence extends Schema.Class<
   day: Day,
   adhered: Schema.Boolean,
   note: Schema.NullOr(AdherenceNote),
+  source: AdherenceSource.pipe(Schema.withConstructorDefault(Effect.succeed("logged"))),
   createdAt: Schema.DateTimeUtcFromString,
   updatedAt: Schema.DateTimeUtcFromString,
 }) {}
