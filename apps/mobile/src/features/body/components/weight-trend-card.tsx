@@ -4,10 +4,10 @@ import { View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatDecimal, formatSignedDecimal } from "../../../shared/decimal.ts";
 import { HeroCard } from "../../../shared/ui/card.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { formatDecimal, formatSignedDecimal } from "../decimal.ts";
 import { weightTrendGeometry } from "../weight-trend-geometry.ts";
 
 const CHART = { width: 320, height: 120, inset: 8 };

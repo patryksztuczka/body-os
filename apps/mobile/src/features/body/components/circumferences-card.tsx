@@ -8,11 +8,11 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatDecimal, parseDecimal } from "../../../shared/decimal.ts";
 import { localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { formatDecimal, parseDecimal } from "../decimal.ts";
 import { BODY_SITES, bodySiteLabel } from "../labels.ts";
 import { NumberField } from "./number-field.tsx";
 import { SaveStatus } from "./save-status.tsx";

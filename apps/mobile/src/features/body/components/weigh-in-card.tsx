@@ -5,10 +5,10 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { parseDecimal } from "../../../shared/decimal.ts";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { parseDecimal } from "../decimal.ts";
 import { NumberField } from "./number-field.tsx";
 import { SaveStatus } from "./save-status.tsx";
 import { useSave } from "./use-save.ts";
