@@ -6,10 +6,7 @@ import { HttpApiBuilder } from "effect/http-api";
 
 export const SignInMethodsHttpLayer = Layer.unwrap(
   SocialSignIn.use((social) => {
-    const methods = new SignInMethods({
-      emailVerificationRequired: true,
-      socialProviders: enabledProviders(social),
-    });
+    const methods = new SignInMethods({ socialProviders: enabledProviders(social) });
 
     return Effect.succeed(
       HttpApiBuilder.group(Api, "signInMethods", (handlers) =>

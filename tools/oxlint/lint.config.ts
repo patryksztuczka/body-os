@@ -208,7 +208,6 @@ const lint = {
         "apps/infra/**",
         "packages/auth/**",
         "packages/database/**",
-        "packages/mail/**",
         "scripts/**",
         "tools/**",
         "*.config.ts",

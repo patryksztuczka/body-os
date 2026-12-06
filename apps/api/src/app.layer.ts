@@ -7,7 +7,6 @@ import {
   ExperimentsService,
   utcDayFromDateTime,
 } from "@body-os/core/diagnostics";
-import type { Mailer } from "@body-os/core/mail";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import {
@@ -21,9 +20,7 @@ import {
   TrainingRepository,
 } from "@body-os/database";
 import { GarminTelemetryProvider } from "@body-os/garmin";
-import { CloudflareEmailMailer, MailpitMailer } from "@body-os/mail";
-import type { CloudflareEmailBinding } from "@body-os/mail";
-import { Config, DateTime, Effect, Layer } from "effect";
+import { DateTime, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 
@@ -80,22 +77,8 @@ const isAuthPath = (pathname: string) =>
   pathname.startsWith("/.well-known/oauth-") ||
   pathname.startsWith("/.well-known/openid-configuration");
 
-const MailerLayer: Layer.Layer<Mailer, Config.ConfigError, CloudflareEmailBinding> = Layer.unwrap(
-  Effect.map(
-    Config.Literals(["mailpit", "cloudflare"], "MAIL_TRANSPORT"),
-    (transport) =>
-      ({ mailpit: MailpitMailer.layerConfig, cloudflare: CloudflareEmailMailer.layerConfig })[
-        transport
-      ],
-  ),
-);
-
 export const AuthLayer = <E, R>(database: Layer.Layer<AuthDatabase, E, R>) =>
-  Auth.layer.pipe(
-    Layer.provide(database),
-    Layer.provide(MailerLayer),
-    Layer.provide(SocialSignIn.layerConfig),
-  );
+  Auth.layer.pipe(Layer.provide(database), Layer.provide(SocialSignIn.layerConfig));
 
 export const runNightlyDiagnostics = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
   Effect.gen(function* () {
