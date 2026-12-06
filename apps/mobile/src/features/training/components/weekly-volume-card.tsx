@@ -1,6 +1,7 @@
 import type { StrengthSession } from "@body-os/domain/training/strength-session";
 import type { Template } from "@body-os/domain/training/template";
-import type { TrainingLoad } from "@body-os/domain/training/training-load";
+import type { MuscleGroupVolume, TrainingLoad } from "@body-os/domain/training/training-load";
+import { Array as Arr, Order } from "effect";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
@@ -9,6 +10,10 @@ import { Typography } from "../../../shared/ui/typography.tsx";
 import { dayLabel, muscleGroupLabel, weekdayLabel, workingSetsText } from "../labels.ts";
 
 const RECENT_SESSIONS = 5;
+
+const byWorkingSetsDescending = Order.flip(
+  Order.mapInput(Order.Number, (entry: MuscleGroupVolume) => entry.workingSets),
+);
 
 const MIN_SCALE_SETS = 10;
 
@@ -29,9 +34,10 @@ export const WeeklyVolumeCard = ({
   readonly load: TrainingLoad;
   readonly templates: ReadonlyArray<Template>;
 }) => {
-  const volume = load.weeklyVolume
-    .filter((entry) => entry.workingSets > 0)
-    .toSorted((left, right) => right.workingSets - left.workingSets);
+  const volume = Arr.sort(
+    load.weeklyVolume.filter((entry) => entry.workingSets > 0),
+    byWorkingSetsDescending,
+  );
 
   const scale = Math.max(MIN_SCALE_SETS, ...volume.map((entry) => entry.workingSets));
 
