@@ -10,6 +10,14 @@ Bez godziny wpis dostaje bieżącą chwilę. Bez posiłku posiłek wynika z godz
 
 Wpis zapamiętuje wartości odżywcze produktu z chwili zapisu. Jeśli później poprawisz albo usuniesz produkt, zapisane dni się nie zmienią.
 
+## Przepisy
+
+Danie, które gotujesz raz na kilka dni, zapisz raz jako przepis: składniki z ilościami, waga po ugotowaniu i liczba porcji. Powiedz asystentowi na przykład: „Zapisz przepis kurczak z ryżem: 480 g piersi z kurczaka, 220 g ryżu basmati, 590 g mieszanki warzyw, 30 g oliwy. Po ugotowaniu 1 260 g, 3 porcje”. Porcja to waga po ugotowaniu podzielona przez liczbę porcji, tu 420 g. Zważ gotowe danie, bo gotowanie dodaje albo odbiera wodę.
+
+Potem dodawaj przepis porcją („porcja kurczaka z ryżem na obiad”) albo w gramach („300 g kurczaka z ryżem”). Posiłek, który już zapisałeś, asystent zapisze jako przepis: składnikami są jego wpisy, waga po ugotowaniu to na początek suma składników, a porcja jest jedna. Popraw je, gdy zważysz danie.
+
+Przepisy są w Ostatnich, w Ulubionych i w wyszukiwarce, w osobnej sekcji przed Twoimi produktami. Zmiana albo usunięcie przepisu nie zmienia zapisanych wpisów. Gdy zmieniasz przepis, składniki, które już w nim były, zachowują swoje wartości.
+
 ## Popraw albo usuń wpis
 
 Asystent zmieni ilość, przeniesie wpis do innego posiłku albo na inną godzinę, przesunie cały posiłek na inną godzinę i usunie wpis. Przesunięcie posiłku zachowuje odstępy między jego wpisami.
