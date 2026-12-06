@@ -47,7 +47,7 @@ _Avoid_: Calorie balance, deficit report, TDEE report
 _Polski_: Wydatek i cel; Zbieram dane do wydatku
 
 **Goal Proposal**:
-The [Nutrition Goal](../nutrition/GLOSSARY.md#goal) Diagnostics suggests for one [Pace](../nutrition/GLOSSARY.md#goal): Calories from the Energy Expenditure less the Pace's daily deficit, and the Protein Target at the current Weight Trend. Before the Minimum Sample, Diagnostics suggests a Starting Goal from the Weight Trend alone instead.
+The [Nutrition Goal](../nutrition/GLOSSARY.md#goal) Diagnostics suggests for one [Pace](../nutrition/GLOSSARY.md#goal): Calories from the Energy Expenditure less the Pace's daily deficit, and the Protein Target at the current Weight Trend, per kilogram as in the Nutrition Goal in force or 2.0 g/kg without one. Before the Minimum Sample, Diagnostics suggests a Starting Goal from the Weight Trend alone instead.
 _Avoid_: Recommended goal, plan, Recommendation (a Finding's)
 _Polski_: Cel na dzień; Ustaw cel; "przy 82 kg zwykle ok. 2 450"
 

@@ -37,6 +37,21 @@ export { computeExperimentReport, validateExperimentPeriod } from "./experiment-
 
 export type { ExperimentReportInput } from "./experiment-report.ts";
 
+export {
+  assembleEnergyBalance,
+  energyBalanceWindow,
+  energyExpenditure,
+  goalProposal,
+  roundExpenditure,
+  startingGoal,
+} from "./energy-balance.ts";
+
+export type { EnergyBalanceInput } from "./energy-balance.ts";
+
+export { EnergyBalanceService } from "./energy-balance.service.ts";
+
+export type { EnergyBalanceRequest, EnergyBalanceServiceApi } from "./energy-balance.service.ts";
+
 export { ExperimentStore } from "./experiment.store.ts";
 
 export type { AdherenceRecord, ExperimentRecord, ExperimentStoreApi } from "./experiment.store.ts";
