@@ -1,15 +1,13 @@
 import { m } from "../paraglide/messages.js";
-import { Wordmark } from "../shared/brand/wordmark.tsx";
+import { Brand } from "../shared/brand/brand.tsx";
 import { ErrorScreen } from "./error-screen.tsx";
 
 export const AppErrorPage = ({ notFound = false }: { readonly notFound?: boolean }) => (
-  <div className="mx-auto flex min-h-svh max-w-[768px] flex-col gap-10 px-6 py-9">
+  <div className="mx-auto flex min-h-svh max-w-[768px] flex-col gap-10 px-4 py-7 sm:px-6 sm:py-9">
     <header>
-      <h1>
-        <a href="/" className="text-[30px]">
-          <Wordmark />
-        </a>
-      </h1>
+      <a href="/" className="inline-flex rounded-[10px]">
+        <Brand tone="paper" />
+      </a>
     </header>
     <main className="flex-1">
       <ErrorScreen

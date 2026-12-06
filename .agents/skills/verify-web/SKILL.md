@@ -35,7 +35,7 @@ pnpm dev    # runs until stopped, so start it as a background task
 pnpm dev:doctor
 ```
 
-It checks the launcher and its children, Postgres, that every file in `packages/database/migrations` is applied, `/api/health` on the api and through the web proxy, the HTML shell, the demo user, and an authenticated `GET /api/todos`. It creates the demo user when it is missing:
+It checks the launcher and its children, Postgres, that every file in `packages/database/migrations` is applied, `/api/health` on the api and through the web proxy, the HTML shell, the demo user, and an authenticated `GET /api/current-user`. It creates the demo user when it is missing:
 
 ```
 demo@example.com / demo12345
@@ -47,9 +47,9 @@ Every line must say `OK`. A `FAIL` names the log to read. Fix the environment be
 
 Open the feature file for what you changed and follow its "Drive" steps:
 
-- [features/auth.md](features/auth.md): sign up, sign in, sign out, redirects
+- [features/auth.md](features/auth.md): sign-in and consent, reached through an MCP client's OAuth flow
 - [features/errors.md](features/errors.md): missing URLs, render crashes and recovery
-- [features/mcp.md](features/mcp.md): the MCP server address and the allowed MCP clients
+- [features/mcp.md](features/mcp.md): the public MCP guide at `/`, its address and snippets
 
 Use the browser you have, in this order:
 
@@ -67,8 +67,8 @@ pnpm -s browser snapshot -i
 pnpm -s browser fill @e1 "demo@example.com"
 pnpm -s browser fill @e2 "demo12345"
 pnpm -s browser click @e3
-pnpm -s browser wait --url "**/mcp"
-pnpm -s browser screenshot "$EVIDENCE/mcp.png"
+pnpm -s browser wait --url "**/"
+pnpm -s browser screenshot "$EVIDENCE/guide.png"
 pnpm -s browser record stop
 pnpm -s browser errors
 pnpm -s browser console
@@ -104,7 +104,7 @@ These hold for any feature. Each feature file ends with "What usually lies" for 
 - **The second submit.** Under the React Compiler, `form.reset()` inside `handleSubmit` plus reading `form.formState` made the first submit work and every later one do nothing, and `reset()` there can leave the fields as they were. Tests that render a form once never see it. Submit twice in a row. Forms read `useFormState` and clear fields with `resetField`.
 - **Data that only lives in the cache.** A mutation that forgets its reactivity key still looks right until you reload. Reload after every write you check.
 - **The same data on two pages.** A list page with counts and a detail page that changes them: after a write on one, open the other and check it moved too.
-- **A 401 that looks like an empty list.** If a list is empty after sign-in, check `.dev/logs/api.log` and the network for `401` before you believe it.
-- **Owner isolation.** Another user must not see or change the demo user's rows. Sign up a second user in a fresh browser profile when you touch a store or the auth middleware.
+- **A 401 that looks like an empty screen.** If the consent screen stays blank after sign-in, check `.dev/logs/api.log` and the network for `401` before you believe it.
+- **Owner isolation.** Sign-up is off, so there is no second user to sign in as. When you touch a store or the auth middleware, check that a request without the demo user's Session gets `401`.
 
 When you find a new one, add it in one line with how to see it: here when it holds for any feature, in the feature file when it does not.

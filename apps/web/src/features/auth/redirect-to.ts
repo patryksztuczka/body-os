@@ -1,4 +1,4 @@
-const AFTER_SIGN_IN = "/mcp";
+const AFTER_SIGN_IN = "/";
 
 const PROBE_ORIGIN = "https://same-origin.invalid";
 

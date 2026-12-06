@@ -48,6 +48,7 @@ const mcpPlugins = (resource: string) => [
     consentPage: "/oauth/consent",
     resource,
     allowDynamicClientRegistration: true,
+    allowPublicClientPrelogin: true,
     allowUnauthenticatedClientRegistration: true,
     clientRegistrationDefaultApplicationType: "infer",
     schema: {

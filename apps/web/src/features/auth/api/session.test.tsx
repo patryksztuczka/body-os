@@ -9,7 +9,7 @@ const renderAt = (path: string, signedIn: boolean) => {
     [
       {
         middleware: [requireSessionWith({ isSignedIn: () => Promise.resolve(signedIn) })],
-        children: [{ path: "mcp", element: <p>private page</p> }],
+        children: [{ path: "oauth/consent", element: <p>private page</p> }],
       },
       { path: "sign-in", element: <p>sign in page</p> },
     ],
@@ -29,11 +29,13 @@ describe("requireSession", () => {
       [
         {
           middleware: [requireSessionWith({ isSignedIn: () => Promise.resolve(false) })],
-          children: [{ path: "mcp", loader: loadPrivateData, element: <p>private page</p> }],
+          children: [
+            { path: "oauth/consent", loader: loadPrivateData, element: <p>private page</p> },
+          ],
         },
         { path: "sign-in", element: <p>sign in page</p> },
       ],
-      { initialEntries: ["/mcp"] },
+      { initialEntries: ["/oauth/consent"] },
     );
 
     render(<RouterProvider router={router} />);
@@ -43,14 +45,14 @@ describe("requireSession", () => {
   });
 
   it("sends a visitor to sign-in and remembers where they were going", async () => {
-    const router = renderAt("/mcp?x=1", false);
+    const router = renderAt("/oauth/consent?x=1", false);
 
     expect(await screen.findByText("sign in page")).toBeInTheDocument();
-    expect(router.state.location.search).toBe("?redirectTo=%2Fmcp%3Fx%3D1");
+    expect(router.state.location.search).toBe("?redirectTo=%2Foauth%2Fconsent%3Fx%3D1");
   });
 
   it("lets a signed-in user through", async () => {
-    renderAt("/mcp", true);
+    renderAt("/oauth/consent", true);
 
     expect(await screen.findByText("private page")).toBeInTheDocument();
   });
@@ -65,7 +67,7 @@ describe("redirectSignedIn", () => {
           loader: redirectSignedInWith({ isSignedIn: () => Promise.resolve(true) }),
           element: <p>sign in page</p>,
         },
-        { path: "mcp", element: <p>private page</p> },
+        { path: "oauth/consent", element: <p>private page</p> },
       ],
       { initialEntries: [path] },
     );
@@ -76,7 +78,7 @@ describe("redirectSignedIn", () => {
   };
 
   it("sends a signed-in user on to where they were going", async () => {
-    renderSignInAt("/sign-in?redirectTo=%2Fmcp");
+    renderSignInAt("/sign-in?redirectTo=%2Foauth%2Fconsent");
 
     expect(await screen.findByText("private page")).toBeInTheDocument();
   });

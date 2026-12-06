@@ -31,6 +31,9 @@ export interface McpClientDirectoryApi {
   readonly profileOf: (
     clientId: McpClientId,
   ) => Effect.Effect<McpClientProfile, McpClientDirectoryError>;
+  readonly profileBeforeSignIn: (
+    signedQuery: string,
+  ) => Effect.Effect<McpClientProfile, McpClientNotFoundError | McpClientDirectoryUnavailableError>;
 }
 
 export class McpClientDirectory extends Context.Service<
@@ -45,6 +48,12 @@ const PublicClient = Schema.Struct({
 
 const unavailable = (error: { readonly message: string }) =>
   new McpClientDirectoryUnavailableError({ reason: error.message });
+
+const profileFrom = (client: typeof PublicClient.Type) =>
+  new McpClientProfile({
+    clientId: client.client_id,
+    name: Option.fromNullishOr(client.client_name),
+  });
 
 export const McpClientDirectoryHttpLayer = Layer.effect(
   McpClientDirectory,
@@ -76,12 +85,33 @@ export const McpClientDirectoryHttpLayer = Layer.effect(
         Effect.mapError(unavailable),
       );
 
-      return new McpClientProfile({
-        clientId: client.client_id,
-        name: Option.fromNullishOr(client.client_name),
-      });
+      return profileFrom(client);
     });
 
-    return McpClientDirectory.of({ profileOf });
+    const profileBeforeSignIn = Effect.fn("McpClientDirectory.profileBeforeSignIn")(function* (
+      signedQuery: string,
+    ) {
+      const clientId = McpClientId.make(new URLSearchParams(signedQuery).get("client_id") ?? "");
+
+      const response = yield* HttpClientRequest.post(
+        `${origin}/api/auth/oauth2/public-client-prelogin`,
+      ).pipe(
+        HttpClientRequest.acceptJson,
+        HttpClientRequest.bodyJson({ client_id: clientId, oauth_query: signedQuery }),
+        Effect.flatMap(http.execute),
+        Effect.mapError(unavailable),
+      );
+
+      if (response.status === 404) return yield* new McpClientNotFoundError({ clientId });
+
+      const client = yield* HttpClientResponse.filterStatusOk(response).pipe(
+        Effect.flatMap(HttpClientResponse.schemaBodyJson(PublicClient)),
+        Effect.mapError(unavailable),
+      );
+
+      return profileFrom(client);
+    });
+
+    return McpClientDirectory.of({ profileOf, profileBeforeSignIn });
   }),
 );

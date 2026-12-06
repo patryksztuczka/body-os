@@ -1,10 +1,7 @@
+import { cn } from "@body-os/ui/lib/utils";
 import type { ReactNode } from "react";
 
-export const PRIMARY_ACTION = "h-11 w-full rounded-[10px] text-[15px] font-semibold";
-
-export const SECONDARY_ACTION = `${PRIMARY_ACTION} border-[1.5px] border-foreground`;
-
-export const AuthPage = ({
+export const AuthHeading = ({
   title,
   description,
   children,
@@ -13,20 +10,15 @@ export const AuthPage = ({
   readonly description?: ReactNode;
   readonly children?: ReactNode;
 }) => (
-  <section className="mx-auto flex w-full max-w-sm flex-col gap-8 pt-6 sm:pt-12">
-    <div className="flex flex-col gap-3">
-      <h2 className="font-display text-[40px] leading-[42px] text-balance">
-        {title}
-        <span className="text-brand">.</span>
-      </h2>
-      {description === undefined ? undefined : (
-        <p className="text-[15px] leading-[23px] text-pretty text-muted-foreground">
-          {description}
-        </p>
-      )}
-    </div>
+  <div className="flex flex-col gap-3">
     {children}
-  </section>
+    <h1 className="font-serif text-[40px] leading-[44px] tracking-[-0.022em] text-balance text-ink-primary">
+      {title}
+    </h1>
+    {description === undefined ? undefined : (
+      <p className="text-[15px] leading-[22px] text-pretty text-ink-secondary">{description}</p>
+    )}
+  </div>
 );
 
 export const Notice = ({
@@ -38,20 +30,41 @@ export const Notice = ({
 }) => (
   <p
     role={tone === "error" ? "alert" : "status"}
-    className={
+    className={cn(
+      "rounded-[16px] px-4 py-3 text-sm leading-5",
       tone === "error"
-        ? "rounded-[10px] border-[1.5px] border-destructive/40 px-4 py-3 text-sm text-destructive"
-        : "rounded-[10px] bg-muted px-4 py-3 text-sm text-foreground"
-    }
+        ? "bg-status-alert-bg text-status-alert"
+        : "bg-surface-quiet text-ink-primary",
+    )}
   >
     {children}
   </p>
 );
 
 export const Divider = ({ label }: { readonly label: string }) => (
-  <div className="flex items-center gap-3 font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
-    <span className="h-px flex-1 bg-border" />
+  <div className="flex items-center gap-3.5 text-[13px] leading-4 text-ink-secondary">
+    <span className="h-px flex-1 bg-surface-divider" />
     {label}
-    <span className="h-px flex-1 bg-border" />
+    <span className="h-px flex-1 bg-surface-divider" />
   </div>
+);
+
+export const ClientInitial = ({
+  name,
+  size = "small",
+}: {
+  readonly name: string;
+  readonly size?: "small" | "large";
+}) => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      "flex shrink-0 items-center justify-center font-serif font-medium text-ink-primary",
+      size === "small"
+        ? "size-6 rounded-[12px] bg-white text-sm leading-4 shadow-[0_0_0_1px_#1B22360F]"
+        : "size-14 rounded-[18px] bg-tile text-[26px] leading-7 shadow-tile-lg",
+    )}
+  >
+    {name.charAt(0).toUpperCase()}
+  </span>
 );

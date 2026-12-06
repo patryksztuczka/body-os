@@ -2,31 +2,36 @@
 
 ## What exists
 
-Email and password through better-auth, mounted at `/api/auth` in the api, with verified email required: sign-up sends a Verification link, and sign-in refuses an unverified User and sends a new one. Password reset by mail. GitHub and Google sign-in when their client id and secret are set; `GET /api/sign-in-methods` tells the web which buttons to show. Pages `/sign-up`, `/sign-in`, `/check-email`, `/email-verified`, `/forgot-password`, `/reset-password`, and a "Sign out" button in the header. The api reads the session in its HttpApi middleware and answers `401` without one.
+BodyOS has one User. Sign-up, email verification and password reset are off, and the api sends no mail. The User signs in with email and password through better-auth, mounted at `/api/auth` in the api, or with GitHub and Google when their client id and secret are set; `GET /api/sign-in-methods` tells the web which buttons to show.
 
-Mail goes through the `Mailer` port; locally it lands in Mailpit, at `urls.mailpit` in `.dev/state.json` (root ADR 0006).
+The web has two auth pages, both steps of the OAuth flow an MCP client starts (better-auth MCP plugin, `loginPage: "/sign-in"`, `consentPage: "/oauth/consent"`):
 
-Code: `apps/web/src/features/auth/`, `packages/auth/`, `packages/core/src/mail/` (templates), `packages/mail/`, tables created in `packages/database/migrations/0001_init.sql`.
+- `/sign-in`: a split layout, the haze panel on the left (hidden below 1024px, replaced by a short haze header) and the form on the right. When the URL carries a signed MCP client request (`client_id` and `sig`), a chip above the title says "{client} prosi o dostęp". There is no link to sign-up or to a password reset, and no sign-out anywhere.
+- `/oauth/consent`: needs a Session. The MCP client's tile, its name, the scopes it asks for, **Odmów** and **Zezwól** side by side, and "W obu przypadkach wrócisz do {host}". Invalid, expired and unavailable requests get their own screens in the same layout.
+
+The api reads the Session in its HttpApi middleware and answers `401` without one.
+
+Code: `apps/web/src/features/auth/`, `packages/auth/`.
 
 ## How to reach it
 
-`/sign-in` and `/sign-up` while signed out. The demo user is `demo@example.com` / `demo12345`; `pnpm dev:doctor` creates and verifies it. For a new user, use a unique email such as `verify+<timestamp>@example.com`. Read mail in the Mailpit UI, or through its API: `GET <mailpit>/api/v1/search?query=to:<email>` for the newest message id, then `GET <mailpit>/api/v1/message/<id>` for its `Text` and `HTML`.
+You reach both pages through an MCP client, not from a link in the app. Point `npx @modelcontextprotocol/inspector` at `<web URL>/api/mcp` (the address `/` shows) and start its OAuth flow; it opens `/sign-in?client_id=…&sig=…`. The demo user is `demo@example.com` / `demo12345`; `pnpm dev:doctor` creates it.
+
+`/sign-in` opened directly, without a client request, shows the form without the chip and, after a successful sign-in, lands on `/`.
 
 ## Drive
 
-1. On `/sign-up`, submit the empty form. Three field errors appear: name, email, password.
-2. Sign up a new user. You land on `/check-email`, and Mailpit holds "Potwierdź swój e-mail" for that address within a second.
-3. Before confirming, sign in with that user on `/sign-in`. The page says the email is not verified and that a new link was sent; Mailpit holds a second mail.
-4. Open the link from the newest mail. After sign-up it lands on `/email-verified`; after a refused sign-in it returns to the requested page, signed in.
-5. Sign out, then on `/forgot-password` ask for a reset. Mailpit holds "Zresetuj hasło"; its link opens `/reset-password`. Set a new password and sign in with it.
-6. Sign in as the demo user. `/mcp` lists the demo user's MCP clients, not the new user's.
+1. Start the OAuth flow from the inspector. `/sign-in` shows the chip with the client's registered name, which the web reads before sign-in from `POST /api/auth/oauth2/public-client-prelogin` with the signed query. A tampered or expired `sig` makes the chip fall back to "Asystent AI prosi o dostęp".
+2. Submit the empty form. Both fields show an error and the inputs are marked invalid.
+3. Sign in as the demo user. The browser follows better-auth to `/oauth/consent`, which names the client by its registered name and lists its scopes.
+4. Choose **Odmów**. The inspector gets `error=access_denied`. Start again, sign in and choose **Zezwól**; the inspector gets a code and can call `getCurrentUser`, which answers with the demo user's email.
+5. Wait more than 10 minutes on `/sign-in` before submitting, or tamper with `sig`. The page says the request expired, with no redirect.
+6. Open `/oauth/consent` without a Session. It redirects to `/sign-in?redirectTo=…`.
+7. Repeat steps 1 and 3 at a 390px wide viewport: no horizontal scroll, the haze panel becomes a short header.
 
 ## What usually lies
 
-- **"Invalid origin" or a rejected callback URL in dev.** `pnpm dev` sets `AUTH_BASE_URL` to the web URL, so links in mail and redirects stay on the web origin, and `AUTH_TRUSTED_ORIGINS` to the api URL, because the Vite proxy rewrites `Origin` to it. If sign-in fails only in dev with `403`, or a mail link answers with an invalid-callback error, one of the two drifted. Check `.dev/logs/api.log`.
-- **A link from an old mail.** Verification links last 24 hours, reset links one hour and once. Always open the newest message for the address.
-- **Stale data after sign-out.** The private routes keep their atoms in their own registry, which sign-out disposes when it leaves them (root ADR 0010). If something moves the private atoms to the root registry, the next user briefly sees the previous user's MCP clients. Step 6 after step 4 catches it.
-- **A session cookie from an earlier run.** A reused browser profile is already signed in, so `/sign-in` jumps straight to `/mcp`. Start from a fresh profile or sign out first.
-- **Unit tests of the forms.** They never talk to better-auth or Mailpit, so a broken `/api/auth` route or a broken mail adapter passes them.
-
-- **Verification mail after a refused sign-in goes to the home page.** `signIn.email` must receive a same-origin `callbackURL` for the requested page too. better-auth reuses it in the automatically sent verification mail. Checking only the sign-up mail misses this.
+- **"Invalid origin" or a rejected callback URL in dev.** `pnpm dev` sets `AUTH_BASE_URL` to the web URL, so redirects stay on the web origin, and `AUTH_TRUSTED_ORIGINS` to the api URL, because the Vite proxy rewrites `Origin` to it. If sign-in fails only in dev with `403`, one of the two drifted. Check `.dev/logs/api.log`.
+- **A session cookie from an earlier run.** A reused browser profile is already signed in, so `/sign-in` without a client request jumps to `/`, and the OAuth flow goes straight to `/oauth/consent`. Start from a fresh profile.
+- **A request older than 10 minutes.** The inspector's authorize URL expires; a stale tab fails with an expired request that looks like a bug. Start the flow again.
+- **Unit tests of the forms.** They never talk to better-auth, so a broken `/api/auth` route passes them.

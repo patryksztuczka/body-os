@@ -7,15 +7,88 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+:root {
+  --ink-primary: #1b2236;
+  --ink-secondary: #687190;
+  --ink-tertiary: #8a91ab;
+  --surface-card: #fdfdff;
+  --surface-quiet: #edeff8;
+  --surface-divider: #1b223616;
+  --tint-primary: #4355c7;
+  --tint-soft: #4355c71c;
+  --status-ok: #1e7a56;
+  --status-alert: #c03a4b;
+  --status-alert-bg: #fdecef;
+
+  --background: var(--surface-card);
+  --foreground: var(--ink-primary);
+  --card: #ffffff;
+  --card-foreground: var(--ink-primary);
+  --primary: var(--tint-primary);
+  --primary-foreground: #ffffff;
+  --muted: var(--surface-quiet);
+  --muted-foreground: var(--ink-secondary);
+  --destructive: var(--status-alert);
+  --border: #1b22361f;
+  --input: #1b223610;
+  --ring: var(--tint-primary);
 }
 
-@utility font-display {
-  font-weight: 900;
-  font-stretch: 75%;
-  letter-spacing: -0.02em;
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+  --color-surface-card: var(--surface-card);
+  --color-surface-quiet: var(--surface-quiet);
+  --color-surface-divider: var(--surface-divider);
+  --color-tint-primary: var(--tint-primary);
+  --color-tint-soft: var(--tint-soft);
+  --color-status-ok: var(--status-ok);
+  --color-status-alert: var(--status-alert);
+  --color-status-alert-bg: var(--status-alert-bg);
+}
+
+@theme {
+  --shadow-action: inset 0 1px 0 #ffffff33, 0 12px 22px -12px #2a3a9ecc;
+  --shadow-quiet: 0 1px 2px #1c2a6e0f;
+  --shadow-float: inset 0 1px 0 #ffffff, 0 22px 40px -22px #1c2a6e6b, 0 3px 10px -3px #1c2a6e1a;
+  --shadow-step: 0 18px 34px -26px #1c2a6e59;
+  --shadow-tile:
+    inset 0 1px 0 #ffffff, inset 0 -3px 0 #4355c717, 0 0 0 1px #1b22360f, 0 5px 9px -5px #1c2a6e52;
+  --shadow-tile-lg:
+    inset 0 1px 0 #ffffff, inset 0 -3px 0 #4355c717, 0 0 0 1px #1b22360f, 0 8px 14px -8px #1c2a6e52;
+  --shadow-mark: 0 8px 16px -8px #141e5a8c, 0 0 0 1px #ffffff40;
+  --shadow-focus: 0 0 0 4px #4355c71c;
+  --text-shadow-haze: 0 2px 40px #2230745c;
+  --text-shadow-haze-soft: 0 1px 16px #22307473;
+}
+
+@utility bg-haze {
+  background-color: #6e82c8;
+  background-image:
+    linear-gradient(in oklab 180deg, #26367a42 0%, #26367a00 28%, #26367a00 72%, #26367a61 100%),
+    radial-gradient(ellipse 80% 40% at 82% 34% in oklab, #f6cce6c7 0%, #f6cce600 100%),
+    linear-gradient(in oklab 180deg, #4964a7 0%, #7f92d5 34%, #ada6e2 60%, #3d549d 96%);
+}
+
+@utility bg-haze-wide {
+  background-color: #6e82c8;
+  background-image:
+    linear-gradient(in oklab 180deg, #26367a42 0%, #26367a00 30%, #26367a00 70%, #26367a61 100%),
+    radial-gradient(ellipse 55% 50% at 80% 30% in oklab, #f6cce6c7 0%, #f6cce600 100%),
+    linear-gradient(in oklab 180deg, #4964a7 0%, #7f92d5 34%, #ada6e2 62%, #3d549d 100%);
+}
+
+@utility bg-action {
+  background-color: #4355c7;
+  background-image: linear-gradient(in oklab 180deg, #5466d6 0%, #4355c7 100%);
+}
+
+@utility bg-tile {
+  background-image: linear-gradient(in oklab 180deg, #ffffff 0%, #eff1fa 100%);
 }
 
 @layer base {
@@ -24,6 +97,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+    font-synthesis: none;
   }
 }

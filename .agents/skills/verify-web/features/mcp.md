@@ -1,23 +1,22 @@
-# MCP
+# MCP guide
 
 ## What exists
 
-The signed-in landing page at `/mcp`: the MCP server address of this origin (`<origin>/api/mcp`) with a Kopiuj (copy) button, and the list of MCP clients the User gave Consent to, by public name, with the date. The list comes from better-auth's `GET /api/auth/oauth2/get-consents`; each name from `GET /api/auth/oauth2/public-client`. The consent screen at `/oauth/consent` is in [auth.md](auth.md).
+`/` is a public page: no Session, no api call. It shows the MCP server address of this origin (`<origin>/api/mcp`) with **Kopiuj**, a segmented control of clients (Claude, Claude Code, Cursor, Inny klient) that switches three step cards and a dark block with the client's snippet, a few example questions and a footer. Every snippet uses the computed address and has its own copy button: the `claude mcp add --transport http bodyos <url>` command for Claude and Claude Code, the `mcpServers` JSON for `~/.cursor/mcp.json`, the bare address for another client.
 
-Code: `apps/web/src/features/mcp/`, the clients in `packages/client-runtime/src/identity/` (`consents.ts`, `mcp-client-directory.ts`), the MCP server in `apps/api/src/mcp/`.
+The sign-in and consent screens an MCP client opens are in [auth.md](auth.md).
 
-## How to reach it
-
-Sign in as `demo@example.com` / `demo12345` (the doctor creates the user). `/` and a successful sign-in both land on `/mcp`. Signed out, `/mcp` redirects to `/sign-in`.
+Code: `apps/web/src/features/mcp-guide/`, the MCP server in `apps/api/src/mcp/`.
 
 ## Drive
 
-1. The address field shows `<web URL>/api/mcp`. Press "Kopiuj"; the button says "Skopiowano".
-2. With no Consent yet, the list says no assistant is allowed.
-3. Give Consent from an MCP client, for example `npx @modelcontextprotocol/inspector` pointed at the address, and choose "Zezwól" on the consent screen.
-4. Reload `/mcp`. The client appears by its registered name, with today's date.
-5. Call `getCurrentUser` from the client. It answers with the demo user's email.
+1. Open `/` in a fresh profile. It renders without redirecting, and the network shows no `/api` request.
+2. The address field shows `<web URL>/api/mcp`. Press **Kopiuj**; the button says "Skopiowano" and the clipboard holds the address.
+3. Switch to each client with a click, then with the arrow keys. The steps and the dark block change; copy each snippet and paste it somewhere to check the URL inside.
+4. Paste the Claude Code command into a terminal with Claude Code, or the address into the inspector. The client opens `/sign-in` with the chip (see [auth.md](auth.md)).
+5. Check the page at a 390px wide viewport: no horizontal scroll, the tabs wrap into two rows.
 
 ## What usually lies
 
-- **An empty list after a 401.** The page treats a refused session as sign-out and sends you to `/sign-in`; an empty list with no redirect means the api answered 200. Check `.dev/logs/api.log`.
+- **The clipboard in an automated browser.** Headless Chrome may refuse `navigator.clipboard` without a permission; the button then stays on "Kopiuj". Grant the permission or read the snippet from the page.
+- **An address from the wrong origin.** The page builds it from `location.origin`, so behind the Vite proxy it is the web URL, not the api URL. That is correct: the web proxies `/api/mcp`.

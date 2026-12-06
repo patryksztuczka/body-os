@@ -11,7 +11,7 @@ import { ApiOrigin } from "../api-origin/index.ts";
 import { clientLayer } from "../atom-runtime/index.ts";
 import { BodyClient } from "../body/index.ts";
 import { CheckIns, logCheckIn } from "../context/index.ts";
-import { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
+import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { DiagnosticsClient, DiagnosticsHttpClientLayer } from "./diagnostics-client.ts";
@@ -394,7 +394,6 @@ describe("diagnostics atoms", () => {
                 Layer.mock(BodyClient, {}),
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
-                Layer.mock(Consents, {}),
                 Layer.mock(TrainingClient, {}),
               ),
             ),

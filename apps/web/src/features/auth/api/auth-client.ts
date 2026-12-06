@@ -8,16 +8,12 @@ const client = createAuthClient({
   plugins: [oauthProviderClient()],
 });
 
-export const authClient = { useSession: client.useSession, signOut: client.signOut };
-
 interface AuthFailure {
   readonly ok: false;
   readonly status: number;
   readonly code: string | undefined;
   readonly message: string;
 }
-
-export type AuthOutcome = { readonly ok: true } | AuthFailure;
 
 export type RedirectOutcome = { readonly ok: true; readonly url: string | undefined } | AuthFailure;
 
@@ -28,19 +24,10 @@ export interface AuthGateway {
     password: string,
     callbackURL: string,
   ) => Promise<RedirectOutcome>;
-  readonly signUpEmail: (
-    name: string,
-    email: string,
-    password: string,
-    callbackURL: string,
-  ) => Promise<AuthOutcome>;
   readonly signInSocial: (
     provider: SocialProvider,
     callbackURL: string,
   ) => Promise<RedirectOutcome>;
-  readonly sendVerificationEmail: (email: string, callbackURL: string) => Promise<AuthOutcome>;
-  readonly requestPasswordReset: (email: string, redirectTo: string) => Promise<AuthOutcome>;
-  readonly resetPassword: (newPassword: string, token: string) => Promise<AuthOutcome>;
   readonly answerConsent: (allow: boolean) => Promise<RedirectOutcome>;
   readonly followRedirect: (url: string) => void;
 }
@@ -66,9 +53,6 @@ const failure = (error: BetterAuthError): AuthFailure => ({
   message: error.message ?? error.error_description ?? error.statusText,
 });
 
-const outcome = (result: { readonly error: BetterAuthError | null }): AuthOutcome =>
-  result.error === null ? { ok: true } : failure(result.error);
-
 const redirectOutcome = (result: {
   readonly data: Redirect | null;
   readonly error: BetterAuthError | null;
@@ -91,16 +75,8 @@ export const betterAuthGateway: AuthGateway = {
   isSignedIn: async () => (await client.getSession()).data !== null,
   signInEmail: async (email, password, callbackURL) =>
     redirectOutcome(await client.signIn.email({ email, password, callbackURL })),
-  signUpEmail: async (name, email, password, callbackURL) =>
-    outcome(await client.signUp.email({ name, email, password, callbackURL })),
   signInSocial: async (provider, callbackURL) =>
     redirectOutcome(await client.signIn.social({ provider, callbackURL })),
-  sendVerificationEmail: async (email, callbackURL) =>
-    outcome(await client.sendVerificationEmail({ email, callbackURL })),
-  requestPasswordReset: async (email, redirectTo) =>
-    outcome(await client.requestPasswordReset({ email, redirectTo })),
-  resetPassword: async (newPassword, token) =>
-    outcome(await client.resetPassword({ newPassword, token })),
   answerConsent: async (allow) => redirectOutcome(await client.oauth2.consent({ accept: allow })),
   followRedirect,
 };

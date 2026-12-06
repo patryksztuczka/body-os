@@ -8,8 +8,11 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { m } from "../../../paraglide/messages.js";
+import { BrandMark } from "../../../shared/brand/brand-mark.tsx";
+import { PRIMARY_ACTION, SECONDARY_ACTION } from "../../../shared/ui/action.ts";
 import { useAuthGateway } from "../api/auth-gateway-context.tsx";
-import { AuthPage, Notice, PRIMARY_ACTION, SECONDARY_ACTION } from "../components/auth-page.tsx";
+import { AuthLayout } from "../components/auth-layout.tsx";
+import { AuthHeading, ClientInitial, Notice } from "../components/auth-page.tsx";
 import { isMcpRequestExpired, mcpClientRequest } from "../mcp-client-request.ts";
 import type { McpClientRequest } from "../mcp-client-request.ts";
 
@@ -24,7 +27,21 @@ const scopeLabel = (scope: string) =>
   SCOPE_LABELS.get(scope)?.() ?? m.auth_consent_scope_other({ scope });
 
 const InvalidRequest = () => (
-  <AuthPage title={m.auth_consent_invalid_title()} description={m.auth_consent_invalid_body()} />
+  <AuthHeading title={m.auth_consent_invalid_title()} description={m.auth_consent_invalid_body()} />
+);
+
+const Handshake = ({ client }: { readonly client: string }) => (
+  <div aria-hidden="true" className="flex items-center gap-3">
+    <ClientInitial name={client} size="large" />
+    <span className="flex gap-1">
+      <span className="size-1 rounded-[2px] bg-[#B9BED3]" />
+      <span className="size-1 rounded-[2px] bg-ink-tertiary" />
+      <span className="size-1 rounded-[2px] bg-tint-primary" />
+    </span>
+    <span className="flex rounded-[14px] shadow-[0_8px_14px_-8px_#141E5A8C]">
+      <BrandMark className="size-14" />
+    </span>
+  </div>
 );
 
 type Decision =
@@ -60,46 +77,59 @@ const ConsentForm = ({
   if (decision.kind === "expired") return <InvalidRequest />;
 
   return (
-    <AuthPage
-      title={m.auth_consent_title({ client })}
-      description={m.auth_consent_description({ client })}
-    >
-      <ul className="flex flex-col gap-3 rounded-[10px] bg-muted px-4 py-4 text-[15px]">
+    <>
+      <Handshake client={client} />
+      <AuthHeading
+        title={m.auth_consent_title({ client })}
+        description={m.auth_consent_description({ client })}
+      />
+      <ul className="flex flex-col divide-y divide-surface-divider rounded-[22px] border border-[#1B223614] bg-white px-[18px] py-1.5 shadow-quiet">
         {request.scopes.map((scope) => (
-          <li key={scope} className="flex items-center gap-3">
-            <CheckIcon aria-hidden="true" className="size-4 text-brand" />
+          <li
+            key={scope}
+            className="flex items-center gap-3 py-3 text-[15px] leading-5 text-ink-primary"
+          >
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-[12px] bg-tint-soft"
+            >
+              <CheckIcon className="size-3.5 text-tint-primary" strokeWidth={2.6} />
+            </span>
             {scopeLabel(scope)}
           </li>
         ))}
       </ul>
-      {request.returnsTo === undefined ? undefined : (
-        <p className="text-sm text-muted-foreground">
-          {m.auth_consent_returns_to({ host: request.returnsTo })}
-        </p>
-      )}
       {decision.kind === "failed" ? (
         <Notice tone="error">{m.auth_failed({ reason: decision.reason })}</Notice>
       ) : undefined}
-      <div className="flex flex-col gap-3">
-        <Button
-          type="button"
-          className={PRIMARY_ACTION}
-          disabled={decision.kind === "sending"}
-          onClick={() => answer(true)}
-        >
-          {m.auth_consent_allow()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={SECONDARY_ACTION}
-          disabled={decision.kind === "sending"}
-          onClick={() => answer(false)}
-        >
-          {m.auth_consent_deny()}
-        </Button>
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex gap-2.5 self-stretch">
+          <Button
+            type="button"
+            variant="outline"
+            className={`${SECONDARY_ACTION} flex-1`}
+            disabled={decision.kind === "sending"}
+            onClick={() => answer(false)}
+          >
+            {m.auth_consent_deny()}
+          </Button>
+          <Button
+            type="button"
+            className={`${PRIMARY_ACTION} flex-1`}
+            disabled={decision.kind === "sending"}
+            onClick={() => answer(true)}
+          >
+            {m.auth_consent_allow()}
+          </Button>
+        </div>
+        {request.returnsTo === undefined ? undefined : (
+          <p className="text-center text-[13px] leading-[18px] text-ink-tertiary">
+            {m.auth_consent_returns_to()}{" "}
+            <span className="font-medium text-ink-secondary">{request.returnsTo}</span>
+          </p>
+        )}
       </div>
-    </AuthPage>
+    </>
   );
 };
 
@@ -110,12 +140,13 @@ const ProfileUnavailable = ({
   readonly reason: string;
   readonly onRetry: () => void;
 }) => (
-  <AuthPage title={m.auth_consent_unavailable_title()}>
+  <>
+    <AuthHeading title={m.auth_consent_unavailable_title()} />
     <Notice tone="error">{m.auth_failed({ reason })}</Notice>
     <Button type="button" variant="outline" className={SECONDARY_ACTION} onClick={onRetry}>
       {m.auth_consent_retry()}
     </Button>
-  </AuthPage>
+  </>
 );
 
 const Consent = ({ request }: { readonly request: McpClientRequest }) => {
@@ -142,7 +173,9 @@ export const ConsentPage = () => {
   const [searchParams] = useSearchParams();
   const request = mcpClientRequest(searchParams);
 
-  if (request === undefined) return <InvalidRequest />;
-
-  return <Consent request={request} />;
+  return (
+    <AuthLayout>
+      {request === undefined ? <InvalidRequest /> : <Consent request={request} />}
+    </AuthLayout>
+  );
 };

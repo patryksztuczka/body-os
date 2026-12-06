@@ -37,7 +37,7 @@ describe("ConsentPage", () => {
   it("names the MCP client and lists what it asks for in plain words", async () => {
     renderConsent();
 
-    expect(await screen.findByRole("heading", { name: "Połącz Claude." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Połącz Claude" })).toBeInTheDocument();
     expect(
       screen.getByText(
         "Claude prosi o zgodę na działanie w Twoim imieniu. Jeśli się zgodzisz, będzie mógł:",
@@ -47,16 +47,18 @@ describe("ConsentPage", () => {
       "Potwierdzić, kim jesteś",
       "Widzieć Twoje imię i zdjęcie profilowe",
       "Widzieć Twój adres e-mail",
-      "Zachować dostęp, gdy z niego nie korzystasz",
+      "Zachować dostęp, gdy Cię nie ma",
       "Używać uprawnienia „body:read”",
     ]);
-    expect(screen.getByText("W obu przypadkach wrócisz do localhost:33418.")).toBeInTheDocument();
+    expect(screen.getByText("localhost:33418").parentElement).toHaveTextContent(
+      "W obu przypadkach wrócisz do localhost:33418",
+    );
   });
 
   it("falls back to the client id when the MCP client has no public name", async () => {
     renderAuthPage(<ConsentPage />, { path: CONSENT_PATH });
 
-    expect(await screen.findByRole("heading", { name: "Połącz client-123." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Połącz client-123" })).toBeInTheDocument();
   });
 
   it("gives Consent and follows the URL back to the MCP client", async () => {
@@ -110,7 +112,7 @@ describe("ConsentPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Zezwól" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Ta prośba jest już nieważna." }),
+      await screen.findByRole("heading", { name: "Ta prośba jest już nieważna" }),
     ).toBeInTheDocument();
     expect(followRedirect).not.toHaveBeenCalled();
   });
@@ -143,7 +145,7 @@ describe("ConsentPage", () => {
     });
 
     expect(
-      screen.getByRole("heading", { name: "Ta prośba jest już nieważna." }),
+      screen.getByRole("heading", { name: "Ta prośba jest już nieważna" }),
     ).toBeInTheDocument();
     expect(profileOf).not.toHaveBeenCalled();
   });
@@ -155,7 +157,7 @@ describe("ConsentPage", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "Ta prośba jest już nieważna." }),
+      await screen.findByRole("heading", { name: "Ta prośba jest już nieważna" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Zezwól" })).not.toBeInTheDocument();
   });
@@ -173,6 +175,6 @@ describe("ConsentPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
 
-    expect(await screen.findByRole("heading", { name: "Połącz Claude." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Połącz Claude" })).toBeInTheDocument();
   });
 });

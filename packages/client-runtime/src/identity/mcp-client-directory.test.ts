@@ -14,7 +14,7 @@ const apiAnswering = (urls: Ref.Ref<ReadonlyArray<string>>, response: () => Resp
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request, url) =>
-      Ref.update(urls, (seen) => [...seen, url.href]).pipe(
+      Ref.update(urls, (seen) => [...seen, `${request.method} ${url.href}`]).pipe(
         Effect.as(HttpClientResponse.fromWeb(request, response())),
       ),
     ),
@@ -45,6 +45,12 @@ const directory = (
 const profileOf = (clientId: string) =>
   McpClientDirectory.use((clients) => clients.profileOf(McpClientId.make(clientId)));
 
+const SIGNED_QUERY = "client_id=client-1&scope=openid&exp=1893456000&sig=signature";
+
+const profileBeforeSignIn = McpClientDirectory.use((clients) =>
+  clients.profileBeforeSignIn(SIGNED_QUERY),
+);
+
 describe("McpClientDirectoryHttpLayer", () => {
   it.effect("reads the MCP client's public name from better-auth", () =>
     Effect.gen(function* () {
@@ -61,7 +67,7 @@ describe("McpClientDirectoryHttpLayer", () => {
       );
 
       assert.deepStrictEqual(yield* Ref.get(urls), [
-        "http://api.test/api/auth/oauth2/public-client?client_id=client+1",
+        "GET http://api.test/api/auth/oauth2/public-client?client_id=client+1",
       ]);
       assert.strictEqual(profile.displayName, "Claude");
     }),
@@ -138,5 +144,49 @@ describe("McpClientDirectoryHttpLayer", () => {
       assert.strictEqual(error._tag, "McpClientDirectoryUnavailableError");
       assert.strictEqual(yield* Ref.get(expiries), 0);
     }),
+  );
+
+  it.effect("reads the MCP client's name before sign-in with the signed OAuth request", () =>
+    Effect.gen(function* () {
+      const urls = yield* Ref.make<ReadonlyArray<string>>([]);
+      const expiries = yield* Ref.make(0);
+
+      const profile = yield* profileBeforeSignIn.pipe(
+        Effect.provide(
+          directory(
+            apiAnswering(urls, () => json(200, '{"client_id":"client-1","client_name":"Claude"}')),
+            countingExpiries(expiries),
+          ),
+        ),
+      );
+
+      assert.deepStrictEqual(yield* Ref.get(urls), [
+        "POST http://api.test/api/auth/oauth2/public-client-prelogin",
+      ]);
+      assert.strictEqual(profile.displayName, "Claude");
+      assert.strictEqual(yield* Ref.get(expiries), 0);
+    }),
+  );
+
+  it.effect(
+    "fails with McpClientDirectoryUnavailableError when the signed request is refused",
+    () =>
+      Effect.gen(function* () {
+        const urls = yield* Ref.make<ReadonlyArray<string>>([]);
+        const expiries = yield* Ref.make(0);
+
+        const error = yield* profileBeforeSignIn.pipe(
+          Effect.flip,
+          Effect.provide(
+            directory(
+              apiAnswering(urls, () => json(401, '{"error":"invalid_signature"}')),
+              countingExpiries(expiries),
+            ),
+          ),
+        );
+
+        assert.strictEqual(error._tag, "McpClientDirectoryUnavailableError");
+        assert.strictEqual(yield* Ref.get(expiries), 0);
+      }),
   );
 });

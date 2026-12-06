@@ -22,15 +22,18 @@ const CONTENT_TYPES = {
 
 const SIGNED_OUT_API = new Map([
   ["/api/auth/get-session", null],
-  [
-    "/api/sign-in-methods",
-    { emailVerificationRequired: true, socialProviders: ["github", "google"] },
-  ],
+  ["/api/sign-in-methods", { socialProviders: ["github", "google"] }],
 ]);
 
 const PAGES = [
-  { path: "/", element: 'input[type="email"]', landsOn: "/sign-in?redirectTo=%2Fmcp" },
-  { path: "/mcp", element: 'input[type="email"]', landsOn: "/sign-in?redirectTo=%2Fmcp" },
+  { path: "/", element: "#mcp-server-address", landsOn: "/" },
+  { path: "/sign-in", element: 'input[type="email"]', landsOn: "/sign-in" },
+  {
+    path: "/oauth/consent",
+    element: 'input[type="email"]',
+    landsOn: "/sign-in?redirectTo=%2Foauth%2Fconsent",
+  },
+  { path: "/mcp", element: 'main a[href="/"]', landsOn: "/mcp" },
   { path: "/no-such-page", element: 'main a[href="/"]', landsOn: "/no-such-page" },
 ];
 
