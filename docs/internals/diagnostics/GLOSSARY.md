@@ -98,7 +98,7 @@ _Avoid_: Late dinner (the Tag's word), late eating, night snack
 _Polski_: Późny posiłek
 
 **Meal Cutoff**:
-The latest time to finish eating on a Day: the User's Sleep Onset Baseline less three hours.
+The latest time to finish eating on a Day: the User's Sleep Onset Baseline less three hours, rounded to five minutes (Diagnostics ADR 0002).
 _Avoid_: Eating window, curfew, last call
 _Polski_: "Do 20:10 · 3 h przed snem"
 
@@ -119,8 +119,13 @@ The one change an Experiment tests, such as no screens after ten in the evening.
 _Avoid_: Treatment, habit, action, change
 _Polski_: Zmiana
 
+**Food Intervention**:
+An Intervention the food log can check by itself: the Meal Cutoff ("kolacja 3 h przed snem") or reaching the Protein Target on a Full Day ("białko co najmniej do celu"). An Experiment names at most one.
+_Avoid_: Diet experiment, food challenge, nutrition plan
+_Polski_: Zmiana w jedzeniu
+
 **Adherence**:
-Whether the User kept the Intervention on one Day of an Experiment, as they logged it.
+Whether the User kept the Intervention on one Day of an Experiment. The User logs it, except for a Food Intervention: there the food log decides every Day it can, and a logged answer counts only on the other Days.
 _Avoid_: Compliance, streak, check-off
 _Polski_: Trzymanie się planu
 

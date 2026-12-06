@@ -32,6 +32,12 @@ Każdego dnia odpowiedz **Tak** albo **Nie** na karcie eksperymentu na ekranie *
 
 Możesz też powiedzieć asystentowi, czy udało Ci się trzymać zmiany, na przykład: „Wczoraj ekrany do północy, nie wyszło”. Możesz dopisać krótką notatkę. Ponowny zapis tego samego dnia zastępuje poprzedni. Dzień musi należeć do okresu eksperymentu.
 
+## Eksperyment z jedzeniem
+
+Dwie zmiany body-os sprawdza sam, z dziennika jedzenia: „kolacja 3 h przed snem” i „białko co najmniej do celu”. Poproś asystenta, żeby zaczął taki eksperyment, na przykład: „Przez dwa tygodnie jem kolację 3 h przed snem, zobaczmy, co z HRV”.
+
+Wtedy nie musisz odpowiadać **Tak** albo **Nie**. Przy kolacji body-os bierze ostatni posiłek dnia i godzinę zaśnięcia z zegarka tej nocy. Przy białku liczy tylko pełne dni, czyli te, które zamknąłeś pytaniem „To wszystko na dziś?”. Twoja odpowiedź liczy się tylko w dni, których dziennik nie rozstrzyga, na przykład gdy zegarek nie zapisał snu.
+
 ## Wynik
 
 Na karcie eksperymentu dotknij **Pokaż wynik**, w trakcie albo po zakończeniu. Zakończone eksperymenty są niżej, w sekcji **Zakończone eksperymenty**. Możesz też poprosić o wynik asystenta. Każdy sygnał porównuje z 60 dniami sprzed startu: średnia przed, średnia w trakcie, różnica i zmiana w procentach. Osobno pokazuje dni, w których trzymałeś się planu, jeśli jest ich co najmniej 7.

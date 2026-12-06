@@ -35,7 +35,7 @@ Then the [Context Map](../CONTEXT-MAP.md): it names the bounded contexts, how th
 - [Telemetry](internals/telemetry/GLOSSARY.md): what the watch measured, synced from Garmin Connect
 - [Body](internals/body/GLOSSARY.md) and its [ADRs](internals/body/adr): weight and its trend, circumferences, blood test results
 - [Context](internals/context/GLOSSARY.md): the daily Check-in
-- [Diagnostics](internals/diagnostics/GLOSSARY.md) and its [ADRs](internals/diagnostics/adr): Baselines, Diagnostic Rules, Tag Correlations, Experiments, Energy Expenditure
+- [Diagnostics](internals/diagnostics/GLOSSARY.md) and its [ADRs](internals/diagnostics/adr): Baselines, Diagnostic Rules and the food rules, Tag Correlations, Experiments and Food Interventions, Energy Expenditure, the Food Day Guidance
 - [Training](internals/training/GLOSSARY.md) and its [ADRs](internals/training/adr): Exercises, Templates, Strength Sessions, e1RM and Weekly Volume
 - [Nutrition](internals/nutrition/GLOSSARY.md) and its [ADRs](internals/nutrition/adr): the Open Food Facts Catalog, Products and Servings, Recipes, Food Entries and Meals, the Nutrition Goal and Full Days
 - [System-wide ADRs](internals/system/adr): the monorepo, Effect, the Cloudflare Worker host and Postgres, SQL and tests, comments, migrations, the shared contract, no mail and the User added from the CLI, packages, the mobile app, client state in Effect atoms, MCP
