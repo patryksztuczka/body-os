@@ -183,6 +183,9 @@ importers:
       '@body-os/capability':
         specifier: workspace:*
         version: link:../../packages/capability
+      '@body-os/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@body-os/mail':
         specifier: workspace:*
         version: link:../../packages/mail
