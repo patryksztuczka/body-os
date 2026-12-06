@@ -105,6 +105,16 @@ const watchedDay = (day: Day) =>
         relatedTags: [],
         evidence: [],
       }),
+      new Finding({
+        ruleId: DiagnosticRuleId.make("well_being_sleep_debt"),
+        pillar: "well_being",
+        severity: "watch",
+        title: "Dług senny",
+        verdict: "Przez ostatnie 7 nocy spałeś krócej niż zwykle.",
+        recommendation: "Połóż się dziś 30 minut wcześniej.",
+        relatedTags: [],
+        evidence: [],
+      }),
     ],
     evidence: [
       evidence({ signal: "resting_heart_rate" }),
@@ -236,8 +246,10 @@ describe("TodayScreen", () => {
     expect(await screen.findByTestId("today-status-watch")).toBeTruthy();
     expect(textOf("today-hero-status")).toBe("Uwaga");
     expect(textOf("today-hero-verdict")).toBe("Tętno i temperatura skóry są powyżej Twojej normy.");
-    expect(screen.getByTestId("today-finding-health_early_infection").textContent).toContain(
-      "Sugestia: Zrób dziś lżejszy dzień.",
+    expect(textOf("today-hero-recommendation")).toBe("Sugestia: Zrób dziś lżejszy dzień.");
+    expect(screen.queryByTestId("today-finding-health_early_infection")).toBeNull();
+    expect(textOf("today-finding-well_being_sleep_debt")).toContain(
+      "Sugestia: Połóż się dziś 30 minut wcześniej.",
     );
     expect(textOf("today-fact-sleep_duration-value")).toBe("7 h 12 min");
     expect(textOf("today-fact-night_stress-value")).toBe("24 pkt");

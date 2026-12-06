@@ -73,6 +73,9 @@ export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
   const [showNumbers, setShowNumbers] = useState(false);
   const hasTelemetry = cockpit.dayStrip.at(-1)?.hasTelemetry ?? false;
   const look = severityLook[cockpit.overallSeverity];
+  const [first, ...rest] = cockpit.findings;
+  const lead = first?.title === cockpit.headline ? first : undefined;
+  const otherFindings = lead === undefined ? cockpit.findings : rest;
 
   return (
     <HeroCard testID="today-hero">
@@ -111,11 +114,16 @@ export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
         <Typography variant="body" testID="today-hero-verdict">
           {cockpit.verdict}
         </Typography>
+        {lead?.recommendation === undefined || lead.recommendation === null ? undefined : (
+          <Typography variant="label" testID="today-hero-recommendation">
+            {m.today_finding_recommendation({ recommendation: lead.recommendation })}
+          </Typography>
+        )}
       </View>
-      {cockpit.findings.length === 0 ? undefined : (
+      {otherFindings.length === 0 ? undefined : (
         <View className="gap-3" testID="today-findings">
           <Typography variant="label">{m.today_findings_title()}</Typography>
-          {cockpit.findings.map((finding) => (
+          {otherFindings.map((finding) => (
             <FindingRow key={finding.ruleId} finding={finding} />
           ))}
         </View>
