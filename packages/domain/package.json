@@ -5,8 +5,15 @@
   "exports": {
     "./*": "./src/*.ts"
   },
+  "scripts": {
+    "test": "vp test"
+  },
   "dependencies": {
     "@body-os/capability": "workspace:*",
     "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "vite-plus": "catalog:"
   }
 }
