@@ -14,7 +14,7 @@ const daysInMonth = (year: number, month: number) => {
   return MONTHS_WITH_30_DAYS.has(month) ? 30 : 31;
 };
 
-const isCalendarDay = (value: string) => {
+export const isValidCalendarDay = (value: string) => {
   const match = DAY_PATTERN.exec(value);
 
   if (match === null) {
@@ -30,7 +30,7 @@ const isCalendarDay = (value: string) => {
 
 export const Day = Schema.String.check(
   Schema.isPattern(DAY_PATTERN),
-  Schema.makeFilter(isCalendarDay, { expected: "a calendar date as YYYY-MM-DD" }),
+  Schema.makeFilter(isValidCalendarDay, { expected: "a calendar date as YYYY-MM-DD" }),
 ).pipe(Schema.brand("Day"));
 
 export type Day = typeof Day.Type;
