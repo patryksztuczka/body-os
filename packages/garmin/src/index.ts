@@ -9,6 +9,10 @@ export {
 
 export type { GarminAuthError, GarminAuthOptions, GarminLoginCredentials } from "./garmin-auth.ts";
 
+export { GarminConnect } from "./garmin-connect.ts";
+
+export type { GarminConnectApi } from "./garmin-connect.ts";
+
 export {
   GarminCredentials,
   GarminOAuth1Token,

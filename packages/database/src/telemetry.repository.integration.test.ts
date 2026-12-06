@@ -6,7 +6,7 @@ import {
 } from "@body-os/core/telemetry";
 import type { ActivityRecord, DailyTelemetryRecord } from "@body-os/core/telemetry";
 import { UserId } from "@body-os/domain/identity/user";
-import { Day, ExternalActivityId } from "@body-os/domain/telemetry/telemetry";
+import { Day, ExternalActivityId, TelemetryCoverage } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
@@ -291,6 +291,68 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
         assert.isFalse(removedBob);
         assert.isTrue(removedAlice);
         assert.isTrue(Option.isNone(yield* connections.findByUserAndProvider(alice, "garmin")));
+      }),
+    );
+
+    it.effect("reports the stored coverage and lists only active connections", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const store = yield* TelemetryStore;
+        const connections = yield* ProviderConnectionStore;
+        const carol = UserId.make("user-carol");
+        const dave = UserId.make("user-dave");
+
+        yield* sql`
+          insert into "users" ("id", "name", "email", "emailVerified")
+          values ('user-carol', 'Carol', 'carol@example.com', true),
+                 ('user-dave', 'Dave', 'dave@example.com', true)
+        `;
+
+        const empty = yield* store.findCoverage(carol);
+
+        yield* store.upsertDailyTelemetry([
+          sampleDailyRecord(carol, dayOne),
+          sampleDailyRecord(carol, dayThree),
+        ]);
+        yield* store.upsertActivities([sampleActivityRecord(carol, dayOne, "carol-1")]);
+
+        const covered = yield* store.findCoverage(carol);
+
+        for (const [userId, status] of [
+          [carol, "active"],
+          [dave, "expired"],
+        ] as const) {
+          yield* connections.upsert({
+            userId,
+            provider: "garmin",
+            encryptedCredentials: "ciphertext",
+            encryptionIv: "iv",
+            keyVersion: 1,
+            status,
+            expiresAt: null,
+            now: syncedAtFirst,
+          });
+        }
+
+        const active = yield* connections.listActive("garmin");
+
+        assert.deepStrictEqual(
+          empty,
+          new TelemetryCoverage({ firstDay: null, lastDay: null, dayCount: 0, activityCount: 0 }),
+        );
+        assert.deepStrictEqual(
+          covered,
+          new TelemetryCoverage({
+            firstDay: dayOne,
+            lastDay: dayThree,
+            dayCount: 2,
+            activityCount: 1,
+          }),
+        );
+        assert.deepStrictEqual(
+          active.map((connection) => connection.userId),
+          [carol],
+        );
       }),
     );
 

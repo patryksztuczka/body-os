@@ -7,7 +7,7 @@ import { Migrator } from "effect/sql";
 
 const LOCAL_DATABASE_URL = "postgres://postgres:postgres@localhost:5432/app";
 
-const DatabaseLayer = PgClient.layerConfig({
+export const DatabaseLayer = PgClient.layerConfig({
   url: Config.Redacted("DATABASE_URL").pipe(Config.withDefault(Redacted.make(LOCAL_DATABASE_URL))),
 });
 

@@ -1,7 +1,10 @@
 import { Day } from "@body-os/domain/telemetry/telemetry";
 import type { DayRange } from "@body-os/domain/telemetry/telemetry";
-import { TelemetryInvalidDayRangeError } from "@body-os/domain/telemetry/telemetry.errors";
-import { Result } from "effect";
+import {
+  TelemetryDayRangeTooLongError,
+  TelemetryInvalidDayRangeError,
+} from "@body-os/domain/telemetry/telemetry.errors";
+import { DateTime, Result } from "effect";
 
 const DEFAULT_BACKFILL_CHUNK_DAYS = 14;
 
@@ -38,6 +41,23 @@ export const nextDay = (day: Day): Day => {
   return formatDay(parts.year + 1, 1, 1);
 };
 
+export const dayOf = (moment: DateTime.Utc): Day => Day.make(DateTime.formatIsoDateUtc(moment));
+
+export const addDays = (day: Day, days: number): Day =>
+  dayOf(DateTime.add(DateTime.makeUnsafe(`${day}T00:00:00.000Z`), { days }));
+
+export const countDays = (range: DayRange): number =>
+  Math.round(
+    (DateTime.makeUnsafe(`${range.to}T00:00:00.000Z`).epochMilliseconds -
+      DateTime.makeUnsafe(`${range.from}T00:00:00.000Z`).epochMilliseconds) /
+      86_400_000,
+  ) + 1;
+
+export const lastDays = (to: Day, days: number): DayRange => ({
+  from: addDays(to, -(Math.max(1, Math.trunc(days)) - 1)),
+  to,
+});
+
 export const validateDayRange = (
   from: Day,
   to: Day,
@@ -45,6 +65,17 @@ export const validateDayRange = (
   from <= to
     ? Result.succeed({ from, to })
     : Result.fail(new TelemetryInvalidDayRangeError({ from, to }));
+
+export const validateBoundedDayRange = (
+  from: Day,
+  to: Day,
+  maximumDays: number,
+): Result.Result<DayRange, TelemetryInvalidDayRangeError | TelemetryDayRangeTooLongError> =>
+  Result.flatMap(validateDayRange(from, to), (range) =>
+    countDays(range) <= maximumDays
+      ? Result.succeed(range)
+      : Result.fail(new TelemetryDayRangeTooLongError({ from, to, maximumDays })),
+  );
 
 export const enumerateDays = (range: DayRange): ReadonlyArray<Day> => {
   const days: Array<Day> = [];

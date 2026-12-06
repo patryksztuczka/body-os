@@ -52,9 +52,8 @@ export const HrvSample = Schema.Struct({
 
 export type HrvSample = typeof HrvSample.Type;
 
-export const DailyCoreMetrics = Schema.Struct({
+export const CoreMetricValues = Schema.Struct({
   hrvAverage: Schema.NullOr(Schema.Finite),
-  hrvSamples: Schema.Array(HrvSample),
   restingHeartRate: Schema.NullOr(Schema.Finite),
   firstHalfNightHeartRate: Schema.NullOr(Schema.Finite),
   allDayStress: Schema.NullOr(Schema.Finite),
@@ -67,6 +66,13 @@ export const DailyCoreMetrics = Schema.Struct({
   respirationRate: Schema.NullOr(Schema.Finite),
   steps: Schema.NullOr(Schema.Int),
   trainingLoad: Schema.NullOr(Schema.Finite),
+});
+
+export type CoreMetricValues = typeof CoreMetricValues.Type;
+
+export const DailyCoreMetrics = Schema.Struct({
+  ...CoreMetricValues.fields,
+  hrvSamples: Schema.Array(HrvSample),
 });
 
 export type DailyCoreMetrics = typeof DailyCoreMetrics.Type;
@@ -143,4 +149,30 @@ export class SyncSummary extends Schema.Class<SyncSummary, { readonly brand: uni
   syncedDays: Schema.Int,
   syncedActivities: Schema.Int,
   syncedAt: Schema.DateTimeUtcFromString,
+}) {}
+
+export class TelemetryCoverage extends Schema.Class<
+  TelemetryCoverage,
+  { readonly brand: unique symbol }
+>("TelemetryCoverage")({
+  firstDay: Schema.NullOr(Day),
+  lastDay: Schema.NullOr(Day),
+  dayCount: Schema.Int,
+  activityCount: Schema.Int,
+}) {}
+
+export class MetricSeriesDay extends Schema.Class<
+  MetricSeriesDay,
+  { readonly brand: unique symbol }
+>("MetricSeriesDay")({
+  day: Day,
+  core: CoreMetricValues,
+  secondary: DailySecondaryMetrics,
+}) {}
+
+export class MetricSeries extends Schema.Class<MetricSeries, { readonly brand: unique symbol }>(
+  "MetricSeries",
+)({
+  range: DayRange,
+  days: Schema.Array(MetricSeriesDay),
 }) {}

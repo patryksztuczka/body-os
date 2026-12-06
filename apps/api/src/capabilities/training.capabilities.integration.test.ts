@@ -13,6 +13,7 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { AppLayer } from "../app.layer.ts";
+import { TelemetryProviderUnused } from "../testing/app.ts";
 
 const ORIGIN = "http://localhost:23500";
 
@@ -94,6 +95,7 @@ const serve = Effect.gen(function* () {
 
   const { handler, dispose } = HttpRouter.toWebHandler(
     AppLayer.pipe(
+      Layer.provide(TelemetryProviderUnused),
       Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
       Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
       Layer.provide(AuthFake),
