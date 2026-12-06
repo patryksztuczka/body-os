@@ -17,6 +17,6 @@
     "@effect/sql-pg": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "pg": "8.23.1"
+    "pg": "catalog:"
   }
 }
