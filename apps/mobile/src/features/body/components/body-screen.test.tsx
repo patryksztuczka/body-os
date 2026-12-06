@@ -331,6 +331,18 @@ describe("BodyScreen", () => {
     expect(screen.queryByTestId("body-weigh-ins")).toBeNull();
   });
 
+  it("draws the body cards as skeletons while the body loads", async () => {
+    renderBody(fakeBody(tracked, { getBodyAndLabs: Effect.never }).client);
+
+    expect(await screen.findByTestId("body-skeleton")).toBeTruthy();
+    expect(screen.queryByTestId("body-weight-trend")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("body-view-lab-panels"));
+
+    expect(screen.getByTestId("body-skeleton")).toBeTruthy();
+    expect(screen.queryByTestId("body-lab-panels")).toBeNull();
+  });
+
   it("offers a retry when the api cannot answer", async () => {
     const { client } = fakeBody(empty, {
       getBodyAndLabs: Effect.fail(new BodyUnavailableError({ reason: "503" })),

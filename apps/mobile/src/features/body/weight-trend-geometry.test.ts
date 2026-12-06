@@ -46,6 +46,17 @@ describe("weightTrendGeometry", () => {
     expect([geometry.lowestKg, geometry.highestKg]).toStrictEqual([82, 84]);
   });
 
+  it("spans the width it is drawn at", () => {
+    const geometry = Option.getOrThrow(
+      weightTrendGeometry(
+        [point("2026-12-01T07:00:00Z", 84, 84), point("2026-12-03T07:00:00Z", 82, 82)],
+        { ...SIZE, width: 361 },
+      ),
+    );
+
+    expect(geometry.trendPath).toBe("M5 5 L356 45");
+  });
+
   it("keeps a flat trend in the middle instead of dividing by zero", () => {
     const geometry = Option.getOrThrow(
       weightTrendGeometry(

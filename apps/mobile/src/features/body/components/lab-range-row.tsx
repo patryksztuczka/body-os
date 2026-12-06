@@ -11,8 +11,9 @@ import { Typography } from "../../../shared/ui/typography.tsx";
 import { labRangeScale, labStanding } from "../lab-range.ts";
 import type { LabStanding } from "../lab-range.ts";
 import { biomarkerLabel, labStandingLabel } from "../labels.ts";
+import { useMeasuredWidth } from "./use-measured-width.ts";
 
-const BAR = { width: 300, height: 16, track: 6 };
+const BAR = { height: 16, track: 6 };
 
 const standingDot: Readonly<Record<LabStanding, string>> = {
   optimal: palette.statusOk,
@@ -47,57 +48,62 @@ const RangeBar = ({
   readonly result: AssessedLabResult;
   readonly standing: LabStanding;
 }) => {
-  const scale = labRangeScale(result, BAR.width);
+  const [width, onLayout] = useMeasuredWidth();
+  const scale = labRangeScale(result, width);
   const top = (BAR.height - BAR.track) / 2;
 
   return (
-    <Svg width="100%" height={BAR.height} viewBox={`0 0 ${BAR.width} ${BAR.height}`}>
-      <Rect
-        x={0}
-        y={top}
-        width={BAR.width}
-        height={BAR.track}
-        rx={BAR.track / 2}
-        fill={palette.surfaceQuiet}
-      />
-      {Option.match(scale.lab, {
-        onNone: () => undefined,
-        onSome: ({ from, to }) => (
+    <View style={{ height: BAR.height }} onLayout={onLayout}>
+      {width > 0 ? (
+        <Svg width={width} height={BAR.height}>
           <Rect
-            x={from}
+            x={0}
             y={top}
-            width={Math.max(to - from, 1)}
+            width={width}
             height={BAR.track}
             rx={BAR.track / 2}
-            fill={palette.tintSoft}
+            fill={palette.surfaceQuiet}
           />
-        ),
-      })}
-      {Option.match(scale.optimal, {
-        onNone: () => undefined,
-        onSome: ({ from, to }) => (
-          <Rect
-            x={from}
-            y={top}
-            width={Math.max(to - from, 1)}
-            height={BAR.track}
-            rx={BAR.track / 2}
-            fill={palette.statusOkBg}
-            stroke={palette.statusOk}
-            strokeOpacity={0.35}
-            strokeWidth={1}
+          {Option.match(scale.lab, {
+            onNone: () => undefined,
+            onSome: ({ from, to }) => (
+              <Rect
+                x={from}
+                y={top}
+                width={Math.max(to - from, 1)}
+                height={BAR.track}
+                rx={BAR.track / 2}
+                fill={palette.tintSoft}
+              />
+            ),
+          })}
+          {Option.match(scale.optimal, {
+            onNone: () => undefined,
+            onSome: ({ from, to }) => (
+              <Rect
+                x={from}
+                y={top}
+                width={Math.max(to - from, 1)}
+                height={BAR.track}
+                rx={BAR.track / 2}
+                fill={palette.statusOkBg}
+                stroke={palette.statusOk}
+                strokeOpacity={0.35}
+                strokeWidth={1}
+              />
+            ),
+          })}
+          <Circle
+            cx={Math.min(Math.max(scale.value, 6), width - 6)}
+            cy={BAR.height / 2}
+            r={5.5}
+            fill={standingDot[standing]}
+            stroke={palette.surfaceCard}
+            strokeWidth={2}
           />
-        ),
-      })}
-      <Circle
-        cx={Math.min(Math.max(scale.value, 6), BAR.width - 6)}
-        cy={BAR.height / 2}
-        r={5.5}
-        fill={standingDot[standing]}
-        stroke={palette.surfaceCard}
-        strokeWidth={2}
-      />
-    </Svg>
+        </Svg>
+      ) : undefined}
+    </View>
   );
 };
 
