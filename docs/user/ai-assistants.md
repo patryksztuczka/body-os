@@ -1,6 +1,6 @@
 # Łączenie asystenta AI
 
-Możesz pozwolić asystentowi AI, który obsługuje MCP, takiemu jak Claude czy Cursor, działać w Twoim imieniu. Na razie potrafi sprawdzić, na jakim koncie działa; narzędzia body-os dojdą tutaj, gdy powstaną.
+Możesz pozwolić asystentowi AI, który obsługuje MCP, takiemu jak Claude czy Cursor, działać w Twoim imieniu. Potrafi sprawdzić, na jakim koncie działa, zapisać ważenia, obwody i badania krwi oraz je odczytać ([Ciało i badania krwi](body.md)).
 
 ## Połącz
 

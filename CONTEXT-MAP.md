@@ -40,4 +40,4 @@ Each context keeps its glossary, its ADRs and any module files in its own folder
 
 Identity has no folder in `packages/core` yet: better-auth holds its rules, and the adapter in `packages/auth` maps them to the contract. It gets one when Identity grows rules of its own.
 
-The other five contexts have no code yet. The Code column names the folders their first feature creates, following [AGENTS.md](./AGENTS.md#where-things-go); each context's stores go in `packages/database` and its client atoms in `packages/client-runtime/src/<context>`.
+Telemetry, Context, Diagnostics and Training have no code yet. The Code column names the folders their first feature creates, following [AGENTS.md](./AGENTS.md#where-things-go); each context's stores go in `packages/database` and its client atoms in `packages/client-runtime/src/<context>`.
