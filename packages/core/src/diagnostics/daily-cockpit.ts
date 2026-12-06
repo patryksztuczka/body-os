@@ -20,6 +20,7 @@ import type { DateTime } from "effect";
 import { SIGNAL_METADATA, extractCoreSignalValue, round2 } from "./baseline.ts";
 import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { daysBetween, shiftDay } from "./day-math.ts";
+import type { DiagnosticsNutritionInput } from "./nutrition-rules.ts";
 import { evaluateDailyDiagnostics } from "./rules.ts";
 import type { EvaluatedDailyDiagnostics } from "./rules.ts";
 import { formatSignedValuePl } from "./signal-values.ts";
@@ -54,6 +55,7 @@ export interface DailyCockpitInput {
   readonly checkIns: ReadonlyArray<CheckIn>;
   readonly body?: DiagnosticsBodyInput | undefined;
   readonly training?: DiagnosticsTrainingInput | undefined;
+  readonly nutrition?: DiagnosticsNutritionInput | undefined;
   readonly experiments: ReadonlyArray<ExperimentWithAdherence>;
   readonly computedAt: DateTime.Utc;
 }
@@ -138,6 +140,7 @@ export const evaluateDay = (input: DayEvaluationInput, day: Day): EvaluatedDay =
     checkIns: input.checkIns,
     body: input.body,
     training: input.training,
+    nutrition: input.nutrition,
     computedAt: input.computedAt,
   });
 

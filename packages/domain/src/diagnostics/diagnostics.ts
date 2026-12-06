@@ -31,11 +31,14 @@ export const DIAGNOSTIC_RULE_IDS = {
   sleepDebt: DiagnosticRuleId.make("well_being_sleep_debt"),
   nonTrainingStress: DiagnosticRuleId.make("well_being_non_training_stress"),
   trainingStressLoad: DiagnosticRuleId.make("well_being_training_stress_load"),
+  lateMeal: DiagnosticRuleId.make("well_being_late_meal"),
   trainingSustainedRecoveryDrop: DiagnosticRuleId.make("training_sustained_recovery_drop"),
   trainingStrengthPlateau: DiagnosticRuleId.make("training_strength_plateau"),
   bodyCompositionTextbookCut: DiagnosticRuleId.make("body_composition_textbook_cut"),
   bodyCompositionExcessSurplus: DiagnosticRuleId.make("body_composition_excess_surplus"),
   bodyCompositionNeatCompensation: DiagnosticRuleId.make("body_composition_neat_compensation"),
+  bodyCompositionLowProtein: DiagnosticRuleId.make("body_composition_low_protein"),
+  bodyCompositionPaceDrift: DiagnosticRuleId.make("body_composition_pace_drift"),
 } as const;
 
 export const BASELINE_SIGNALS = [
@@ -67,6 +70,9 @@ export const DIAGNOSTIC_SIGNALS = [
   "weight_weekly_change",
   "waist_circumference",
   "neat_drop_percent",
+  "protein_target_share",
+  "low_protein_days",
+  "meal_to_sleep_gap",
 ] as const;
 
 export const DiagnosticSignal = Schema.Literals(DIAGNOSTIC_SIGNALS);

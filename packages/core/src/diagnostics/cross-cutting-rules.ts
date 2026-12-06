@@ -11,6 +11,7 @@ import type {
   EvidenceItem,
   Severity,
 } from "@body-os/domain/diagnostics/diagnostics";
+import type { EnergyBalance } from "@body-os/domain/diagnostics/energy-balance";
 import type {
   PeriodBodySummary,
   PeriodExerciseProgress,
@@ -35,7 +36,8 @@ import {
 import type { BaselineRecord } from "./baseline.ts";
 import { daysBetween, shiftDay, utcDayFromDateTime } from "./day-math.ts";
 import type { DayPeriod } from "./day-math.ts";
-import { meanOf } from "./signal-values.ts";
+import { estimatedExpenditureOf } from "./energy-balance.ts";
+import { formatKcalPl, meanOf } from "./signal-values.ts";
 
 export const BODY_LOOKBACK_DAYS = 90;
 
@@ -82,6 +84,10 @@ const EXCESS_SURPLUS_ALERT_WEEKLY_GAIN_KG = 0.6;
 const EXCESS_SURPLUS_ALERT_WAIST_DELTA_CM = 1.5;
 
 const STRENGTH_MAINTAINED_TOLERANCE_PERCENT = 2.5;
+
+const SURPLUS_CUT_KCAL = 200;
+
+const ADVICE_STEP_KCAL = 50;
 
 const NEAT_DROP_PERCENT_THRESHOLD = 20;
 
@@ -186,7 +192,7 @@ const isDepressedBelowBaseline = (
   return baseline.mean - value >= Math.max(sdComponent, minDrop);
 };
 
-const buildSignalEvidence = (
+export const buildSignalEvidence = (
   signal: BaselineSignal,
   value: number | null,
   baseline: BaselineRecord | undefined,
@@ -802,10 +808,37 @@ const buildBodyCompositionEvidence = (
   return items;
 };
 
+export interface CaloriesAdvice {
+  readonly averageIntake: number;
+  readonly expenditure: number;
+}
+
+export const caloriesAdviceOf = (energy: EnergyBalance | null): CaloriesAdvice | null => {
+  const estimated = estimatedExpenditureOf(energy);
+
+  return estimated === null || energy === null || energy.averageIntake === null
+    ? null
+    : { averageIntake: energy.averageIntake, expenditure: estimated.calories };
+};
+
+const toAdviceStep = (calories: number) =>
+  Math.round(calories / ADVICE_STEP_KCAL) * ADVICE_STEP_KCAL;
+
+const textbookCutRecommendation = (advice: CaloriesAdvice | null): string =>
+  advice === null
+    ? "Utrzymaj obecny deficyt kaloryczny i objętość treningową, bo obecne tempo chroni siłę."
+    : `Zostań przy około ${formatKcalPl(toAdviceStep(advice.averageIntake))} dziennie (Twój wydatek to około ${formatKcalPl(advice.expenditure)}) i przy obecnej objętości treningowej, bo to tempo chroni siłę.`;
+
+const excessSurplusRecommendation = (advice: CaloriesAdvice | null): string =>
+  advice === null
+    ? "Zetnij lekko kalorie (o 150–250 kcal dziennie) albo popraw sen i regenerację, zanim zwiększysz objętość."
+    : `Zetnij do ${formatKcalPl(toAdviceStep(advice.averageIntake - SURPLUS_CUT_KCAL))} dziennie (teraz średnio ${formatKcalPl(advice.averageIntake)} przy wydatku około ${formatKcalPl(advice.expenditure)}) albo popraw sen i regenerację, zanim zwiększysz objętość.`;
+
 export const evaluateBodyCompositionTrendRule = (
   targetDay: Day,
   body: DiagnosticsBodyInput,
   training: DiagnosticsTrainingInput,
+  advice: CaloriesAdvice | null = null,
 ): Finding | null => {
   const weight = computeWeightSnapshot(body.weightTrend, targetDay);
 
@@ -881,8 +914,7 @@ export const evaluateBodyCompositionTrendRule = (
       severity: "ok",
       title: "Redukcja idzie książkowo",
       verdict: `Redukcja idzie książkowo: trend wagi spada o ${formatPolishNumber(Math.abs(readyWeight.weeklyChangeKg), 2)} kg/tyg, ${waistPhrase}, a siła (e1RM) jest utrzymana.`,
-      recommendation:
-        "Utrzymaj obecny deficyt kaloryczny i objętość treningową, bo obecne tempo chroni siłę.",
+      recommendation: textbookCutRecommendation(advice),
       relatedTags: [],
       evidence: buildBodyCompositionEvidence(readyWeight, readyWaist, strengthWindows),
     });
@@ -905,8 +937,7 @@ export const evaluateBodyCompositionTrendRule = (
       severity,
       title: "Nadwyżka idzie głównie w tłuszcz",
       verdict: `Nadwyżka idzie głównie w tłuszcz: trend wagi rośnie o ${formatSignedPolishNumber(readyWeight.weeklyChangeKg, 2)} kg/tyg, talia wzrosła o ${formatSignedPolishNumber(readyWaist.deltaCm, 1)} cm, a siła (e1RM) stoi w miejscu.`,
-      recommendation:
-        "Zetnij lekko kalorie (o 150–250 kcal dziennie) albo popraw sen i regenerację, zanim zwiększysz objętość.",
+      recommendation: excessSurplusRecommendation(advice),
       relatedTags: [],
       evidence: buildBodyCompositionEvidence(readyWeight, readyWaist, strengthWindows),
     });

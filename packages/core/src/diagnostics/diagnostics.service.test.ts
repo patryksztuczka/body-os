@@ -25,6 +25,7 @@ import { TestClock } from "effect/testing";
 
 import { BodyService } from "../body/index.ts";
 import { CheckInsService } from "../context/index.ts";
+import { FoodDaysService } from "../nutrition/index.ts";
 import { TelemetryStorageError, TelemetryStore } from "../telemetry/index.ts";
 import { TrainingService } from "../training/index.ts";
 import type { BaselineRecord } from "./baseline.ts";
@@ -94,6 +95,9 @@ const withMocks = (overrides: {
         Layer.mock(TrainingService)({
           listExercises: () => Effect.succeed([]),
           listStrengthSessions: () => Effect.succeed([]),
+        }),
+        Layer.mock(FoodDaysService)({
+          list: () => Effect.succeed([]),
         }),
       ),
     ),
@@ -223,6 +227,7 @@ const withRecordedRanges = (telemetryRanges: Array<DayRange>, checkInRanges: Arr
         Layer.mock(ExperimentStore)({}),
         Layer.mock(BodyService)({}),
         Layer.mock(TrainingService)({}),
+        Layer.mock(FoodDaysService)({}),
       ),
     ),
   );
@@ -317,6 +322,10 @@ const withAnswerRanges = (reads: Array<string>, experiments: ReadonlyArray<Exper
           listStrengthSessions: (_userId, from, to) =>
             Effect.sync(() => reads.push(`training ${from} ${to}`)).pipe(Effect.as([])),
         }),
+        Layer.mock(FoodDaysService)({
+          list: (_userId, from, to) =>
+            Effect.sync(() => reads.push(`food days ${from} ${to}`)).pipe(Effect.as([])),
+        }),
       ),
     ),
   );
@@ -361,6 +370,7 @@ describe("DiagnosticsService.getDailyCockpit", () => {
         "check-ins 2026-11-29 2026-12-06",
         "body 2026-09-01",
         "training 2026-09-07 2026-12-06",
+        "food days 2026-11-02 2026-12-06",
         `adherence ${running.id}`,
       ]);
     }).pipe(Effect.provide(withAnswerRanges(reads, [running, finished])));
@@ -391,6 +401,7 @@ describe("DiagnosticsService.diagnosePeriod", () => {
         "check-ins 2026-11-22 2026-12-06",
         "body 2026-08-25",
         "training 2026-08-31 2026-12-06",
+        "food days 2026-10-26 2026-12-06",
       ]);
     }).pipe(Effect.provide(withAnswerRanges(reads, [running, finished])));
   });

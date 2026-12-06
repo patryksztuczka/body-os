@@ -44,15 +44,6 @@ import type { SqlClient } from "effect/sql";
 import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
 
-const DiagnosticsLayer = DiagnosticsService.layer.pipe(
-  Layer.provide(DiagnosticsRepository.layer),
-  Layer.provide(ExperimentRepository.layer),
-  Layer.provide(TelemetryRepository.layer),
-  Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
-  Layer.provide(BodyService.layer.pipe(Layer.provide(BodyRepository.layer))),
-  Layer.provide(TrainingService.layer.pipe(Layer.provide(TrainingRepository.layer))),
-);
-
 const NutritionLayer = Layer.mergeAll(
   FavouritesService.layer,
   FoodEntriesService.layer,
@@ -73,6 +64,16 @@ const NutritionLayer = Layer.mergeAll(
       RecipeRepository.layer,
     ),
   ),
+);
+
+const DiagnosticsLayer = DiagnosticsService.layer.pipe(
+  Layer.provide(DiagnosticsRepository.layer),
+  Layer.provide(ExperimentRepository.layer),
+  Layer.provide(TelemetryRepository.layer),
+  Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
+  Layer.provide(BodyService.layer.pipe(Layer.provide(BodyRepository.layer))),
+  Layer.provide(TrainingService.layer.pipe(Layer.provide(TrainingRepository.layer))),
+  Layer.provide(NutritionLayer),
 );
 
 const SCHEDULED_SYNC_DAYS = 3;

@@ -46,6 +46,9 @@ export const SIGNAL_METADATA: Readonly<Record<DiagnosticSignal, SignalMetadata>>
   weight_weekly_change: { unit: "kg/week", label: "Zmiana tygodniowa trendu wagi" },
   waist_circumference: { unit: "cm", label: "Obwód talii" },
   neat_drop_percent: { unit: "%", label: "Spadek kroków (NEAT) po treningu" },
+  protein_target_share: { unit: "%", label: "Białko względem celu" },
+  low_protein_days: { unit: "days", label: "Pełne dni z białkiem poniżej 90% celu" },
+  meal_to_sleep_gap: { unit: "min", label: "Od ostatniego posiłku do zaśnięcia" },
 };
 
 export interface TimedValue {

@@ -41,6 +41,7 @@ import type { ExperimentWithAdherence } from "./daily-cockpit.ts";
 import { enumeratePeriod, shiftDay } from "./day-math.ts";
 import type { DayPeriod } from "./day-math.ts";
 import { computeExperimentReport } from "./experiment-report.ts";
+import type { DiagnosticsNutritionInput } from "./nutrition-rules.ts";
 import { formatChangePl, formatValuePl, meanOf } from "./signal-values.ts";
 import { computeTagCorrelations } from "./tag-correlations.ts";
 
@@ -78,6 +79,7 @@ export interface PeriodDiagnosisInput {
   readonly checkIns: ReadonlyArray<CheckIn>;
   readonly body?: DiagnosticsBodyInput | undefined;
   readonly training?: DiagnosticsTrainingInput | undefined;
+  readonly nutrition?: DiagnosticsNutritionInput | undefined;
   readonly experiments: ReadonlyArray<ExperimentWithAdherence>;
   readonly computedAt: DateTime.Utc;
 }

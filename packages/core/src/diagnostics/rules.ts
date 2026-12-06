@@ -27,6 +27,7 @@ import {
 } from "./baseline.ts";
 import type { BaselineRecord } from "./baseline.ts";
 import {
+  caloriesAdviceOf,
   EMPTY_BODY_INPUT,
   EMPTY_TRAINING_INPUT,
   evaluateBodyCompositionNeatCompensationRule,
@@ -36,6 +37,15 @@ import {
 } from "./cross-cutting-rules.ts";
 import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { isFreeDayNight, shiftDay } from "./day-math.ts";
+import { assembleEnergyBalance } from "./energy-balance.ts";
+import {
+  EMPTY_NUTRITION_INPUT,
+  evaluateLateMealRule,
+  evaluateLowProteinRule,
+  evaluatePaceDriftRule,
+  lateMealBefore,
+} from "./nutrition-rules.ts";
+import type { DiagnosticsNutritionInput, LateMealOnDay } from "./nutrition-rules.ts";
 
 const SKIN_TEMP_INFECTION_DELTA_CELSIUS = 0.5;
 
@@ -82,6 +92,10 @@ const NOCTURNAL_DISRUPTOR_TAGS: ReadonlyArray<Tag> = [
 ];
 
 const WORK_STRESS_TAG = Tag.make("stres praca");
+
+const LATE_DINNER_TAG = Tag.make("późna kolacja");
+
+const NO_FOOD_ENTRIES: LateMealOnDay = { hasFoodEntries: false, cause: null };
 
 const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
   ok: 0,
@@ -137,6 +151,7 @@ export interface EvaluateDailyDiagnosticsInput {
   readonly checkIns: ReadonlyArray<CheckIn>;
   readonly body?: DiagnosticsBodyInput | undefined;
   readonly training?: DiagnosticsTrainingInput | undefined;
+  readonly nutrition?: DiagnosticsNutritionInput | undefined;
   readonly computedAt: DateTime.Utc;
 }
 
@@ -329,6 +344,7 @@ export const evaluateNocturnalRecoveryBlockageRule = (
   todayTelemetry: DailyTelemetry | undefined,
   baselines: ReadonlyMap<BaselineSignal, BaselineRecord>,
   yesterdayCheckIn: CheckIn | undefined,
+  yesterdayFood: LateMealOnDay = NO_FOOD_ENTRIES,
 ): Finding | null => {
   if (todayTelemetry === undefined) {
     return null;
@@ -382,10 +398,15 @@ export const evaluateNocturnalRecoveryBlockageRule = (
   const matchedTags: Array<Tag> = [];
 
   for (const disruptor of NOCTURNAL_DISRUPTOR_TAGS) {
-    if (yesterdayTags.includes(disruptor)) {
+    const answeredByFoodEntries = disruptor === LATE_DINNER_TAG && yesterdayFood.hasFoodEntries;
+
+    if (yesterdayTags.includes(disruptor) && !answeredByFoodEntries) {
       matchedTags.push(disruptor);
     }
   }
+
+  const causes: ReadonlyArray<string> =
+    yesterdayFood.cause === null ? matchedTags : [...matchedTags, yesterdayFood.cause];
 
   const evidence: Array<EvidenceItem> = [];
 
@@ -432,13 +453,13 @@ export const evaluateNocturnalRecoveryBlockageRule = (
     : "tętno spoczynkowe";
 
   const causeSuffix =
-    matchedTags.length > 0
-      ? ` Najbardziej prawdopodobne przyczyny z wczorajszego check-inu: ${matchedTags.join(", ")}.`
+    causes.length > 0
+      ? ` Najbardziej prawdopodobne przyczyny z wczoraj: ${causes.join(", ")}.`
       : "";
 
   const recommendation =
-    matchedTags.length > 0
-      ? `Dziś ogranicz czynniki z wczoraj (${matchedTags.join(", ")}) i zostaw minimum 3 godziny spokojnego wyciszenia przed snem.`
+    causes.length > 0
+      ? `Dziś ogranicz czynniki z wczoraj (${causes.join(", ")}) i zostaw minimum 3 godziny spokojnego wyciszenia przed snem.`
       : "Zadbaj dziś o lżejszą kolację na 3 godziny przed snem i spokojne wyciszenie wieczorem.";
 
   return new Finding({
@@ -816,6 +837,7 @@ export const evaluateDailyDiagnostics = (
 ): EvaluatedDailyDiagnostics => {
   const body = input.body ?? EMPTY_BODY_INPUT;
   const training = input.training ?? EMPTY_TRAINING_INPUT;
+  const nutrition = input.nutrition ?? EMPTY_NUTRITION_INPUT;
 
   const baselines = computeBaselinesForDay(
     input.userId,
@@ -843,6 +865,7 @@ export const evaluateDailyDiagnostics = (
     todayTelemetry,
     baselineMap,
     yesterdayCheckIn,
+    lateMealBefore(input.day, todayTelemetry, nutrition),
   );
 
   if (nocturnalBlockage !== null) {
@@ -902,7 +925,45 @@ export const evaluateDailyDiagnostics = (
     rawFindings.push(strengthPlateau);
   }
 
-  const bodyCompositionTrend = evaluateBodyCompositionTrendRule(input.day, body, training);
+  const energy =
+    nutrition.foodDays.length === 0
+      ? null
+      : assembleEnergyBalance({
+          to: input.day,
+          foodDays: nutrition.foodDays,
+          weightTrend: body.weightTrend,
+        });
+
+  const lateMeal = evaluateLateMealRule(
+    input.day,
+    todayTelemetry,
+    input.telemetryHistory,
+    baselineMap,
+    nutrition,
+  );
+
+  if (lateMeal !== null) {
+    rawFindings.push(lateMeal);
+  }
+
+  const lowProtein = evaluateLowProteinRule(input.day, nutrition);
+
+  if (lowProtein !== null) {
+    rawFindings.push(lowProtein);
+  }
+
+  const paceDrift = evaluatePaceDriftRule(input.day, nutrition, body.weightTrend, energy);
+
+  if (paceDrift !== null) {
+    rawFindings.push(paceDrift);
+  }
+
+  const bodyCompositionTrend = evaluateBodyCompositionTrendRule(
+    input.day,
+    body,
+    training,
+    caloriesAdviceOf(energy),
+  );
 
   if (bodyCompositionTrend !== null) {
     rawFindings.push(bodyCompositionTrend);

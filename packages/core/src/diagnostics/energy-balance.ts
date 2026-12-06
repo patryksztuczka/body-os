@@ -34,6 +34,15 @@ const DAYS_PER_WEEK = 7;
 
 const toStep = (value: number, step: number) => Math.round(value / step) * step;
 
+export type EstimatedExpenditure = typeof EnergyExpenditure.cases.Estimated.Type;
+
+export const estimatedExpenditureOf = (
+  energy: EnergyBalance | null,
+): EstimatedExpenditure | null =>
+  energy !== null && EnergyExpenditure.guards.Estimated(energy.expenditure)
+    ? energy.expenditure
+    : null;
+
 export const energyBalanceWindow = (to: Day): DayPeriod => ({
   from: shiftDay(to, -(ENERGY_BALANCE_WINDOW_DAYS - 1)),
   to,

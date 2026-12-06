@@ -115,3 +115,8 @@ export const formatChangePl = (comparison: MeanComparison, unit: SignalUnit): st
 
   return `${absolute}, ${percentSign}${formatDecimalPl(comparison.percentDelta)}%`;
 };
+
+const THOUSANDS = /\B(?=(\d{3})+(?!\d))/g;
+
+export const formatKcalPl = (calories: number): string =>
+  `${String(Math.round(calories)).replace(THOUSANDS, " ")} kcal`;

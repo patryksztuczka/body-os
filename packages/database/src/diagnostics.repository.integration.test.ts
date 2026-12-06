@@ -1,6 +1,7 @@
 import { BodyService } from "@body-os/core/body";
 import { CheckInStore, CheckInsService } from "@body-os/core/context";
 import { DiagnosticsService, DiagnosticsStore, shiftDay } from "@body-os/core/diagnostics";
+import { FoodDaysService, NutritionGoalsService } from "@body-os/core/nutrition";
 import { TelemetryStore } from "@body-os/core/telemetry";
 import type { DailyTelemetryRecord } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
@@ -15,8 +16,11 @@ import { SqlClient } from "effect/sql";
 
 import { BodyRepository } from "./body.repository.ts";
 import { CheckInRepository } from "./check-in.repository.ts";
+import { DayClosureRepository } from "./day-closure.repository.ts";
 import { DiagnosticsRepository } from "./diagnostics.repository.ts";
 import { ExperimentRepository } from "./experiment.repository.ts";
+import { FoodEntryRepository } from "./food-entry.repository.ts";
+import { NutritionGoalRepository } from "./nutrition-goal.repository.ts";
 import { TelemetryDatabaseLayer } from "./telemetry.repository.ts";
 import { PgTestLayer } from "./testing/pg-test.ts";
 import { TrainingRepository } from "./training.repository.ts";
@@ -48,12 +52,16 @@ const StoresLayer = Layer.mergeAll(
   CheckInRepository.layer,
   BodyRepository.layer,
   TrainingRepository.layer,
+  FoodEntryRepository.layer,
+  DayClosureRepository.layer,
+  NutritionGoalRepository.layer,
 ).pipe(Layer.provideMerge(BasePgLayer));
 
 const ServicesLayer = Layer.mergeAll(
   CheckInsService.layer,
   BodyService.layer,
   TrainingService.layer,
+  FoodDaysService.layer.pipe(Layer.provide(NutritionGoalsService.layer)),
 ).pipe(Layer.provideMerge(StoresLayer));
 
 const DiagnosticsOnPostgres = DiagnosticsService.layer.pipe(Layer.provideMerge(ServicesLayer));

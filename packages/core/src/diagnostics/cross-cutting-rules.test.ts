@@ -19,6 +19,7 @@ import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/str
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Option } from "effect";
 
+import { evaluateBodyCompositionTrendRule } from "./cross-cutting-rules.ts";
 import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { enumeratePeriod, shiftDay } from "./day-math.ts";
 import { evaluateDailyDiagnostics } from "./rules.ts";
@@ -618,6 +619,52 @@ describe("Body Composition Pillar: textbook cut and excess fat-gain surplus", ()
       finding.evidence.find((item) => item.signal === "waist_circumference")?.delta,
       1,
     );
+  });
+
+  it("quotes concrete Calories in both recommendations once Energy Expenditure is known", () => {
+    const cut: DiagnosticsBodyInput = {
+      weightTrend: makeWeightTrend([
+        { day: Day.make("2026-11-28"), weightKg: 82, trendKg: 82 },
+        { day: Day.make("2026-12-05"), weightKg: 81.6, trendKg: 81.6 },
+      ]),
+      circumferences: [
+        makeWaist(Day.make("2026-11-28"), 86),
+        makeWaist(Day.make("2026-12-05"), 85),
+      ],
+    };
+
+    const surplus: DiagnosticsBodyInput = {
+      weightTrend: makeWeightTrend([
+        { day: Day.make("2026-11-28"), weightKg: 80, trendKg: 80 },
+        { day: Day.make("2026-12-05"), weightKg: 80.5, trendKg: 80.5 },
+      ]),
+      circumferences: [
+        makeWaist(Day.make("2026-11-28"), 84),
+        makeWaist(Day.make("2026-12-05"), 85),
+      ],
+    };
+
+    const textbook = evaluateBodyCompositionTrendRule(targetDay, cut, maintainedStrength, {
+      averageIntake: 2338,
+      expenditure: 2630,
+    });
+
+    const excess = evaluateBodyCompositionTrendRule(targetDay, surplus, maintainedStrength, {
+      averageIntake: 2615,
+      expenditure: 2180,
+    });
+
+    const unknown = evaluateBodyCompositionTrendRule(targetDay, surplus, maintainedStrength);
+
+    assert.strictEqual(
+      textbook?.recommendation,
+      "Zostań przy około 2 350 kcal dziennie (Twój wydatek to około 2 630 kcal) i przy obecnej objętości treningowej, bo to tempo chroni siłę.",
+    );
+    assert.strictEqual(
+      excess?.recommendation,
+      "Zetnij do 2 400 kcal dziennie (teraz średnio 2 615 kcal przy wydatku około 2 180 kcal) albo popraw sen i regenerację, zanim zwiększysz objętość.",
+    );
+    assert.include(unknown?.recommendation ?? "", "o 150–250 kcal dziennie");
   });
 
   it("does not emit excess fat-gain surplus when weight gain is moderate or strength is progressing", () => {

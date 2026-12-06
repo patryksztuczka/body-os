@@ -31,6 +31,8 @@ import {
   TagCorrelationReport,
 } from "@body-os/domain/diagnostics/tag-correlation";
 import type { UserId } from "@body-os/domain/identity/user";
+import { FOOD_DAYS_RANGE_MAX_DAYS } from "@body-os/domain/nutrition/food-day";
+import type { FoodDaySummary } from "@body-os/domain/nutrition/food-day";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
@@ -38,6 +40,8 @@ import { BodyService } from "../body/index.ts";
 import type { BodyStorageError } from "../body/index.ts";
 import { CheckInsService } from "../context/index.ts";
 import type { CheckInStorageError } from "../context/index.ts";
+import { FoodDaysService } from "../nutrition/index.ts";
+import type { NutritionStorageError } from "../nutrition/index.ts";
 import { TelemetryStore } from "../telemetry/index.ts";
 import type { TelemetryStorageError } from "../telemetry/index.ts";
 import { TrainingService } from "../training/index.ts";
@@ -57,6 +61,8 @@ import type { RequestedPeriod } from "./day-math.ts";
 import type { DiagnosticsStorageError } from "./diagnostics.errors.ts";
 import { DiagnosticsStore } from "./diagnostics.store.ts";
 import { ExperimentStore } from "./experiment.store.ts";
+import { NUTRITION_LOOKBACK_DAYS } from "./nutrition-rules.ts";
+import type { DiagnosticsNutritionInput } from "./nutrition-rules.ts";
 import {
   assemblePeriodDiagnosis,
   experimentOverlapsPeriod,
@@ -85,7 +91,8 @@ type AnswerError =
   | TelemetryStorageError
   | CheckInStorageError
   | BodyStorageError
-  | TrainingStorageError;
+  | TrainingStorageError
+  | NutritionStorageError;
 
 export interface DiagnosticsServiceApi {
   readonly recomputeDay: (userId: UserId, day: Day) => Effect.Effect<RecomputedDay, AnswerError>;
@@ -156,8 +163,33 @@ export class DiagnosticsService extends Context.Service<
     const experimentStore = yield* ExperimentStore;
     const bodyService = yield* BodyService;
     const trainingService = yield* TrainingService;
+    const foodDays = yield* FoodDaysService;
 
-    const loadBodyAndTraining = (
+    const listFoodDaysInChunks = (
+      userId: UserId,
+      from: Day,
+      to: Day,
+    ): Effect.Effect<ReadonlyArray<FoodDaySummary>, NutritionStorageError> =>
+      Effect.gen(function* () {
+        const collected: Array<FoodDaySummary> = [];
+        let cursor = from;
+
+        while (cursor <= to) {
+          const maxEnd = shiftDay(cursor, FOOD_DAYS_RANGE_MAX_DAYS - 1);
+          const chunkEnd = maxEnd < to ? maxEnd : to;
+
+          const summaries = yield* foodDays
+            .list(userId, cursor, chunkEnd)
+            .pipe(Effect.catchTag("FoodDayRangeInvalidError", (error) => Effect.die(error)));
+
+          collected.push(...summaries);
+          cursor = shiftDay(chunkEnd, 1);
+        }
+
+        return collected;
+      });
+
+    const loadInputs = (
       userId: UserId,
       from: Day,
       to: Day,
@@ -165,8 +197,9 @@ export class DiagnosticsService extends Context.Service<
       {
         readonly body: DiagnosticsBodyInput;
         readonly training: DiagnosticsTrainingInput;
+        readonly nutrition: DiagnosticsNutritionInput;
       },
-      BodyStorageError | TrainingStorageError
+      BodyStorageError | TrainingStorageError | NutritionStorageError
     > =>
       Effect.gen(function* () {
         const bodySince = BodyDay.make(shiftDay(from, -BODY_LOOKBACK_DAYS));
@@ -179,6 +212,12 @@ export class DiagnosticsService extends Context.Service<
           to,
         );
 
+        const summaries = yield* listFoodDaysInChunks(
+          userId,
+          shiftDay(from, -NUTRITION_LOOKBACK_DAYS),
+          to,
+        );
+
         return {
           body: {
             weightTrend: bodyAndLabs.weight.weightTrend,
@@ -188,6 +227,7 @@ export class DiagnosticsService extends Context.Service<
             exercises,
             strengthSessions,
           },
+          nutrition: { foodDays: summaries },
         };
       });
 
@@ -236,7 +276,7 @@ export class DiagnosticsService extends Context.Service<
       });
 
       const checkInEntries = yield* listCheckInsInChunks(userId, checkInFrom, day);
-      const { body, training } = yield* loadBodyAndTraining(userId, day, day);
+      const { body, training, nutrition } = yield* loadInputs(userId, day, day);
       const computedAt = yield* DateTime.now;
 
       const evaluated = evaluateDailyDiagnostics({
@@ -247,6 +287,7 @@ export class DiagnosticsService extends Context.Service<
         checkIns: checkInEntries,
         body,
         training,
+        nutrition,
         computedAt,
       });
 
@@ -279,7 +320,7 @@ export class DiagnosticsService extends Context.Service<
       });
 
       const checkInEntries = yield* listCheckInsInChunks(userId, checkInFrom, period.to);
-      const { body, training } = yield* loadBodyAndTraining(userId, period.from, period.to);
+      const { body, training, nutrition } = yield* loadInputs(userId, period.from, period.to);
       const computedAt = yield* DateTime.now;
 
       const days = enumeratePeriod(period);
@@ -294,6 +335,7 @@ export class DiagnosticsService extends Context.Service<
           checkIns: checkInEntries,
           body,
           training,
+          nutrition,
           computedAt,
         });
 
@@ -485,7 +527,7 @@ export class DiagnosticsService extends Context.Service<
       });
 
       const checkInEntries = yield* listCheckInsInChunks(userId, shiftDay(strip.from, -1), day);
-      const { body, training } = yield* loadBodyAndTraining(userId, strip.from, day);
+      const { body, training, nutrition } = yield* loadInputs(userId, strip.from, day);
       const active = yield* experimentStore.list(userId, Option.some("active"));
 
       const experiments = yield* withAdherence(
@@ -501,6 +543,7 @@ export class DiagnosticsService extends Context.Service<
         checkIns: checkInEntries,
         body,
         training,
+        nutrition,
         experiments,
         computedAt,
       });
@@ -540,7 +583,7 @@ export class DiagnosticsService extends Context.Service<
         period.to,
       );
 
-      const { body, training } = yield* loadBodyAndTraining(userId, period.from, period.to);
+      const { body, training, nutrition } = yield* loadInputs(userId, period.from, period.to);
 
       return assemblePeriodDiagnosis({
         userId,
@@ -551,6 +594,7 @@ export class DiagnosticsService extends Context.Service<
         checkIns: checkInEntries,
         body,
         training,
+        nutrition,
         experiments,
         computedAt,
       });
