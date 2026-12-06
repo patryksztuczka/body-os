@@ -10,6 +10,8 @@
     "test:integration": "vp test --project integration"
   },
   "dependencies": {
+    "@body-os/core": "workspace:*",
+    "@body-os/domain": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
