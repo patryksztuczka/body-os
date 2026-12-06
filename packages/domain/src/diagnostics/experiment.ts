@@ -82,6 +82,7 @@ export class Experiment extends Schema.Class<Experiment, { readonly brand: uniqu
   endDay: Day,
   targetSignals: Schema.Array(BaselineSignal),
   foodIntervention: Schema.NullOr(FoodIntervention).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
     Schema.withConstructorDefault(Effect.succeed(null)),
   ),
   status: ExperimentStatus,
@@ -110,7 +111,10 @@ export class ExperimentAdherence extends Schema.Class<
   day: Day,
   adhered: Schema.Boolean,
   note: Schema.NullOr(AdherenceNote),
-  source: AdherenceSource.pipe(Schema.withConstructorDefault(Effect.succeed("logged"))),
+  source: AdherenceSource.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed<AdherenceSource>("logged")),
+    Schema.withConstructorDefault(Effect.succeed<AdherenceSource>("logged")),
+  ),
   createdAt: Schema.DateTimeUtcFromString,
   updatedAt: Schema.DateTimeUtcFromString,
 }) {}
