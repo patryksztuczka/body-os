@@ -164,6 +164,9 @@ importers:
       '@body-os/capability':
         specifier: workspace:*
         version: link:../../packages/capability
+      '@body-os/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
       '@effect/sql-pg':
         specifier: 'catalog:'
         version: 4.0.7(effect@4.0.7)
