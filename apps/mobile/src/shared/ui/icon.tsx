@@ -7,6 +7,8 @@ const paths = {
   body: "M9 21l1-7-3-1 1-5h8l1 5-3 1 1 7M12 6.5V8",
   training: "M6.5 7v10M17.5 7v10M3.5 10v4M20.5 10v4M6.5 12h11",
   account: "M5 20c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5",
+  check: "M5 12.5l4.5 4.5L19 7",
+  plus: "M12 5v14M5 12h14",
 } as const;
 
 export type IconName = keyof typeof paths;
