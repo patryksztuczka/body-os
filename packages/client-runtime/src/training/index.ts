@@ -16,4 +16,5 @@ export {
   templates,
   trainingLoad,
   updateTemplate,
+  weekTrainingLoad,
 } from "./training.atoms.ts";

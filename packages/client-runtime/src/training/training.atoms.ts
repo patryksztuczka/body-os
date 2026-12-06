@@ -1,3 +1,4 @@
+import type { Day } from "@body-os/domain/telemetry/day";
 import type { ExerciseId, NewExercise } from "@body-os/domain/training/exercise";
 import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
 import type { NewTemplate, TemplateId } from "@body-os/domain/training/template";
@@ -27,6 +28,12 @@ export const templates = clientRuntime
 export const trainingLoad = clientRuntime
   .atom(TrainingClient.use((client) => client.getTrainingLoad(Option.none())))
   .pipe(Atom.withReactivity(loadKeys));
+
+export const weekTrainingLoad = Atom.family((day: Day) =>
+  clientRuntime
+    .atom(TrainingClient.use((client) => client.getTrainingLoad(Option.some(day))))
+    .pipe(Atom.withReactivity(loadKeys)),
+);
 
 export const previousPerformance = Atom.family((exerciseId: ExerciseId) =>
   clientRuntime
