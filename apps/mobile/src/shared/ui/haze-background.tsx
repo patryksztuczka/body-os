@@ -62,6 +62,44 @@ export type HazeVariant = keyof typeof hazes;
 
 const SHIFT_DURATION_MS = 1600;
 
+const CROSSFADE_DURATION_MS = 240;
+
+const HazeCrossfadeLayer = ({ variant }: { readonly variant: HazeVariant }) => {
+  const [current, setCurrent] = useState(variant);
+  const [previous, setPrevious] = useState<HazeVariant | undefined>(undefined);
+  const [opacity] = useState(() => new Animated.Value(0));
+
+  if (variant !== current) {
+    setPrevious(current);
+    setCurrent(variant);
+  }
+
+  useEffect(() => {
+    if (previous === undefined) return undefined;
+
+    opacity.setValue(1);
+
+    const transition = Animated.timing(opacity, {
+      toValue: 0,
+      duration: CROSSFADE_DURATION_MS,
+      useNativeDriver: true,
+    });
+
+    transition.start(({ finished }) => {
+      if (finished) setPrevious(undefined);
+    });
+
+    return () => transition.stop();
+  }, [opacity, previous]);
+
+  return previous === undefined ? undefined : (
+    <Animated.View style={[styles.layer, { opacity }]}>
+      <View style={[styles.layer, hazes[previous].base]} />
+      <View style={[styles.layer, hazes[previous].blush]} />
+    </Animated.View>
+  );
+};
+
 const HazeShiftLayer = ({ toward }: { readonly toward: HazeVariant | undefined }) => {
   const [opacity] = useState(() => new Animated.Value(0));
   const [shown, setShown] = useState(toward);
@@ -102,6 +140,7 @@ type HazeBackgroundProps = {
 export const HazeBackground = ({ variant, toward, children }: HazeBackgroundProps) => (
   <View className="flex-1" style={hazes[variant].base} testID={`haze-${variant}`}>
     <View style={[styles.layer, hazes[variant].blush]} />
+    <HazeCrossfadeLayer variant={variant} />
     <HazeShiftLayer toward={toward === variant ? undefined : toward} />
     <View style={[styles.layer, styles.vignette]} />
     <Image source={grain} resizeMode="repeat" style={[styles.grain, styles.layer]} />
