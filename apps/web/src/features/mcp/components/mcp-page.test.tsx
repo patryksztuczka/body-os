@@ -58,11 +58,11 @@ describe("McpPage", () => {
 
     const address = `${globalThis.location.origin}/api/mcp`;
 
-    expect(screen.getByLabelText("MCP server address")).toHaveValue(address);
+    expect(screen.getByLabelText("Adres serwera MCP")).toHaveValue(address);
 
-    await user.click(screen.getByRole("button", { name: "Copy" }));
+    await user.click(screen.getByRole("button", { name: "Kopiuj" }));
 
-    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Skopiowano" })).toBeInTheDocument();
     expect(await globalThis.navigator.clipboard.readText()).toBe(address);
   });
 
@@ -70,21 +70,23 @@ describe("McpPage", () => {
     renderMcpPage(Effect.succeed([claudeConsent]));
 
     expect(await screen.findByText("Claude")).toBeInTheDocument();
-    expect(screen.getByText(/^Allowed on /)).toBeInTheDocument();
+    expect(screen.getByText(/^Zgoda od /)).toBeInTheDocument();
   });
 
   it("says so when no MCP client is allowed yet", async () => {
     renderMcpPage(Effect.succeed([]));
 
-    expect(await screen.findByText("You have not allowed any assistant yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Żaden asystent nie ma jeszcze Twojej zgody."),
+    ).toBeInTheDocument();
   });
 
   it("shows why the list could not load and offers to try again", async () => {
     renderMcpPage(Effect.fail(new ConsentsUnavailableError({ reason: "api down" })));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not load your assistants: api down",
+      "Nie udało się wczytać asystentów: api down",
     );
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Spróbuj ponownie" })).toBeInTheDocument();
   });
 });

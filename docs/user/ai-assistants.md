@@ -1,22 +1,22 @@
-# Connecting an AI assistant
+# Łączenie asystenta AI
 
-You can let an AI assistant that supports MCP, such as Claude or Cursor, act for you. Today it can check which account it acts for; the product's tools arrive here as they are built.
+Możesz pozwolić asystentowi AI, który obsługuje MCP, takiemu jak Claude czy Cursor, działać w Twoim imieniu. Na razie potrafi sprawdzić, na jakim koncie działa; narzędzia body-os dojdą tutaj, gdy powstaną.
 
-## Connect
+## Połącz
 
-1. After you sign in, the app shows the MCP server address. Choose **Copy** and add it as a remote MCP server in your assistant.
-2. The assistant opens the app in your browser. Sign in if you are not signed in yet.
-3. The app shows which assistant is asking and what it will be able to do. Choose **Allow**.
+1. Po zalogowaniu aplikacja pokazuje adres serwera MCP. Wybierz **Kopiuj** i dodaj go w asystencie jako zdalny serwer MCP.
+2. Asystent otworzy aplikację w przeglądarce. Zaloguj się, jeśli jeszcze nie jesteś zalogowany.
+3. Aplikacja pokaże, który asystent prosi o dostęp i co będzie mógł zrobić. Wybierz **Zezwól**.
 
-Your browser then goes back to the assistant. It acts as you and sees only your data. The assistants you allowed are listed after sign-in, with the date you allowed each.
+Przeglądarka wróci wtedy do asystenta. Działa on jako Ty i widzi tylko Twoje dane. Asystenci, którym dałeś zgodę, są wymienieni po zalogowaniu, z datą zgody.
 
-For a task that takes several steps, the assistant can write a short program and run it with the `execute` tool instead of calling each tool in turn. The program runs in a sandbox with no access to anything but your own data, and stops after 10 seconds.
+Przy zadaniu z kilkoma krokami asystent może napisać krótki program i uruchomić go narzędziem `execute`, zamiast wywoływać każde narzędzie po kolei. Program działa w piaskownicy bez dostępu do niczego poza Twoimi danymi i zatrzymuje się po 10 sekundach.
 
-## Say no
+## Odmów
 
-Choose **Deny** on the same screen. The assistant gets nothing and goes back to where it started.
+Wybierz **Odmów** na tym samym ekranie. Asystent nic nie dostaje i wraca tam, skąd zaczął.
 
-## Good to know
+## Warto wiedzieć
 
-- The request to connect works for 10 minutes. If the app says it expired, start again from your assistant.
-- Start from **Sign in**, not from **Create an account**. If you sign up during the connection, confirm your email and then connect again from the assistant.
+- Prośba o połączenie jest ważna przez 10 minut. Jeśli aplikacja mówi, że wygasła, zacznij od nowa w asystencie.
+- Zacznij od **Zaloguj się**, nie od **Załóż konto**. Jeśli założysz konto w trakcie łączenia, potwierdź e-mail, a potem połącz się jeszcze raz z poziomu asystenta.

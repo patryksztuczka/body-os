@@ -3,21 +3,21 @@ import type { AccountMailData, RenderedMail } from "./layout.ts";
 
 export const resetPassword = (data: AccountMailData): RenderedMail => {
   const finePrint =
-    "The link works for 1 hour and only once. If you did not ask for this, ignore this email; your password stays the same.";
+    "Link działa przez godzinę i tylko raz. Jeśli to nie Ty prosisz o reset, zignoruj tę wiadomość; Twoje hasło się nie zmieni.";
 
   return {
-    subject: "Reset your password",
+    subject: "Zresetuj hasło",
     html: layout({
-      preheader: "Choose a new password for your body-os account.",
-      headline: "Reset your password",
-      bodyHtml: `Hi ${escapeHtml(data.name)}, someone asked to reset the password for <strong style="color:#141414;">${escapeHtml(data.email)}</strong>. Your current password keeps working until you choose a new one.`,
-      action: "Choose a new password",
+      preheader: "Ustaw nowe hasło do swojego konta body-os.",
+      headline: "Zresetuj hasło",
+      bodyHtml: `Cześć ${escapeHtml(data.name)}, ktoś poprosił o zresetowanie hasła do konta <strong style="color:#141414;">${escapeHtml(data.email)}</strong>. Obecne hasło działa, dopóki nie ustawisz nowego.`,
+      action: "Ustaw nowe hasło",
       url: data.url,
       finePrint,
     }),
     text: [
-      `Hi ${data.name}, someone asked to reset the password for ${data.email}.`,
-      "Your current password keeps working until you choose a new one:",
+      `Cześć ${data.name}, ktoś poprosił o zresetowanie hasła do konta ${data.email}.`,
+      "Obecne hasło działa, dopóki nie ustawisz nowego:",
       "",
       data.url,
       "",

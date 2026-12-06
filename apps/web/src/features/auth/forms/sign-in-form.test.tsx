@@ -17,9 +17,9 @@ const MCP_CLIENT_REQUEST = new URLSearchParams({
 }).toString();
 
 const fillAndSubmit = async () => {
-  await userEvent.type(screen.getByLabelText("Email"), "ana@example.com");
-  await userEvent.type(screen.getByLabelText("Password"), "correct-horse");
-  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await userEvent.type(screen.getByLabelText("E-mail"), "ana@example.com");
+  await userEvent.type(screen.getByLabelText("Hasło"), "correct-horse");
+  await userEvent.click(screen.getByRole("button", { name: "Zaloguj się" }));
 };
 
 describe("SignInPage", () => {
@@ -86,7 +86,7 @@ describe("SignInPage", () => {
 
     expect(
       await screen.findByText(
-        "This connection request expired. Start it again from the app that sent you here.",
+        "Ta prośba o połączenie wygasła. Zacznij od nowa w aplikacji, która Cię tu przysłała.",
       ),
     ).toBeInTheDocument();
   });
@@ -109,10 +109,10 @@ describe("SignInPage", () => {
 
     expect(
       await screen.findByText(
-        "Confirm your email first. We just sent a new link to ana@example.com.",
+        "Najpierw potwierdź e-mail. Właśnie wysłaliśmy nowy link na ana@example.com.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send the link again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wyślij link ponownie" })).toBeInTheDocument();
     expect(signInEmail).toHaveBeenCalledWith(
       "ana@example.com",
       "correct-horse",
@@ -123,7 +123,7 @@ describe("SignInPage", () => {
   it("hides social sign-in when the server enables no provider", () => {
     renderAuthPage(<SignInPage />, { path: "/sign-in", providers: [] });
 
-    expect(screen.queryByRole("button", { name: /Continue with/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Kontynuuj przez/ })).not.toBeInTheDocument();
   });
 
   it("follows the provider's page for Social sign-in", async () => {
@@ -141,7 +141,7 @@ describe("SignInPage", () => {
       gateway: fakeAuthGateway({ signInSocial, followRedirect }),
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Continue with GitHub" }));
+    await userEvent.click(screen.getByRole("button", { name: "Kontynuuj przez GitHub" }));
 
     expect(signInSocial).toHaveBeenCalledWith("github", `${globalThis.location.origin}/mcp`);
     expect(followRedirect).toHaveBeenCalledWith(providerPage);
@@ -150,7 +150,9 @@ describe("SignInPage", () => {
   it("offers each provider the server enables", () => {
     renderAuthPage(<SignInPage />, { path: "/sign-in", providers: ["github"] });
 
-    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kontynuuj przez GitHub" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Kontynuuj przez Google" }),
+    ).not.toBeInTheDocument();
   });
 });

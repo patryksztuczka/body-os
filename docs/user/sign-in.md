@@ -1,33 +1,33 @@
-# Signing in
+# Logowanie
 
-You need an account to connect an AI assistant. Sign in with an email and a password, or with GitHub or Google when the app offers them.
+Konto jest potrzebne, żeby połączyć asystenta AI z body-os. Zaloguj się e-mailem i hasłem albo przez GitHub lub Google, jeśli aplikacja je oferuje.
 
-## Create an account
+## Załóż konto
 
-1. Open **Create an account**.
-2. Enter your name, your email and a password of at least 8 characters.
-3. Open the link we send you. It confirms your email and signs you in.
+1. Wybierz **Załóż konto**.
+2. Podaj imię, e-mail i hasło o długości co najmniej 8 znaków.
+3. Otwórz link, który wyślemy. Potwierdza e-mail i od razu Cię loguje.
 
-The link works for 24 hours. If it expired, open it anyway: the page lets you ask for a new one. Nothing in your inbox? Check the spam folder, or use **Send the link again**.
+Link działa przez 24 godziny. Jeśli wygasł, i tak go otwórz: strona pozwoli poprosić o nowy. Nic nie przyszło? Zajrzyj do spamu albo wybierz **Wyślij link ponownie**.
 
-## Sign in
+## Zaloguj się
 
-Enter the email and password you signed up with. If you have not confirmed your email yet, sign-in stops and we send you a new link.
+Podaj e-mail i hasło z rejestracji. Jeśli e-mail nie jest jeszcze potwierdzony, logowanie się zatrzyma, a my wyślemy nowy link.
 
-After you sign in, the app takes you back to the page you tried to open, or to your AI assistants.
+Po zalogowaniu wrócisz na stronę, którą chciałeś otworzyć, albo do listy asystentów AI.
 
-**Continue with GitHub** and **Continue with Google** appear only when the app is set up for them.
+**Kontynuuj przez GitHub** i **Kontynuuj przez Google** pojawiają się tylko wtedy, gdy aplikacja jest do nich skonfigurowana.
 
-## Forgot your password
+## Nie pamiętasz hasła
 
-1. Choose **Forgot password?** on the sign-in page.
-2. Enter your email. If an account exists for it, we send a link.
-3. Open the link and enter a new password twice.
+1. Na stronie logowania wybierz **Nie pamiętasz hasła?**.
+2. Podaj e-mail. Jeśli istnieje dla niego konto, wyślemy link.
+3. Otwórz link i dwa razy wpisz nowe hasło.
 
-The link works for one hour and only once. Your old password keeps working until you save the new one.
+Link działa przez godzinę i tylko raz. Stare hasło działa, dopóki nie zapiszesz nowego.
 
-## Sign out
+## Wyloguj się
 
-Choose **Sign out** at the top of any page.
+Wybierz **Wyloguj się** u góry dowolnej strony.
 
-A sign-in does not last forever. When it ends, the app asks you to sign in again and then returns you to the page you were on.
+Sesja nie trwa wiecznie. Gdy wygaśnie, aplikacja poprosi o ponowne logowanie i wróci na stronę, na której byłeś.

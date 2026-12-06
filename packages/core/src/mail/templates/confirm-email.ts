@@ -3,21 +3,21 @@ import type { AccountMailData, RenderedMail } from "./layout.ts";
 
 export const confirmEmail = (data: AccountMailData): RenderedMail => {
   const finePrint =
-    "The link works for 24 hours. If you did not create an account, ignore this email and nothing will happen.";
+    "Link działa przez 24 godziny. Jeśli to nie Ty zakładasz konto, zignoruj tę wiadomość i nic się nie stanie.";
 
   return {
-    subject: "Confirm your email",
+    subject: "Potwierdź swój e-mail",
     html: layout({
-      preheader: "One click and your body-os account is ready.",
-      headline: "Confirm your email",
-      bodyHtml: `Hi ${escapeHtml(data.name)}, thanks for signing up. Confirm <strong style="color:#141414;">${escapeHtml(data.email)}</strong> so we know the account is yours.`,
-      action: "Confirm email",
+      preheader: "Jedno kliknięcie i Twoje konto body-os jest gotowe.",
+      headline: "Potwierdź swój e-mail",
+      bodyHtml: `Cześć ${escapeHtml(data.name)}, dzięki za założenie konta. Potwierdź adres <strong style="color:#141414;">${escapeHtml(data.email)}</strong>, żebyśmy wiedzieli, że konto należy do Ciebie.`,
+      action: "Potwierdź e-mail",
       url: data.url,
       finePrint,
     }),
     text: [
-      `Hi ${data.name}, thanks for signing up.`,
-      `Confirm ${data.email} so we know the account is yours:`,
+      `Cześć ${data.name}, dzięki za założenie konta.`,
+      `Potwierdź adres ${data.email}, żebyśmy wiedzieli, że konto należy do Ciebie:`,
       "",
       data.url,
       "",

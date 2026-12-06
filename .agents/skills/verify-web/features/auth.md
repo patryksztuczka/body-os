@@ -15,10 +15,10 @@ Code: `apps/web/src/features/auth/`, `packages/auth/`, `packages/core/src/mail/`
 ## Drive
 
 1. On `/sign-up`, submit the empty form. Three field errors appear: name, email, password.
-2. Sign up a new user. You land on `/check-email`, and Mailpit holds "Confirm your email" for that address within a second.
+2. Sign up a new user. You land on `/check-email`, and Mailpit holds "Potwierdź swój e-mail" for that address within a second.
 3. Before confirming, sign in with that user on `/sign-in`. The page says the email is not verified and that a new link was sent; Mailpit holds a second mail.
 4. Open the link from the newest mail. After sign-up it lands on `/email-verified`; after a refused sign-in it returns to the requested page, signed in.
-5. Sign out, then on `/forgot-password` ask for a reset. Mailpit holds "Reset your password"; its link opens `/reset-password`. Set a new password and sign in with it.
+5. Sign out, then on `/forgot-password` ask for a reset. Mailpit holds "Zresetuj hasło"; its link opens `/reset-password`. Set a new password and sign in with it.
 6. Sign in as the demo user. `/mcp` lists the demo user's MCP clients, not the new user's.
 
 ## What usually lies

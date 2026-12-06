@@ -24,7 +24,7 @@ describe("Mailer on Mailpit", () => {
 
         const delivered = yield* inbox.latestTo("ana@example.com");
 
-        assert.strictEqual(delivered.Subject, "Confirm your email");
+        assert.strictEqual(delivered.Subject, "Potwierdź swój e-mail");
         assert.deepStrictEqual(delivered.To, [{ Name: "Ana", Address: "ana@example.com" }]);
         assert.strictEqual(delivered.From.Address, "noreply@body-os.test");
         assert.include(delivered.Text, link);

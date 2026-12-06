@@ -12,8 +12,8 @@ describe("confirmEmail", () => {
   it("asks the recipient to confirm their address", () => {
     const mail = confirmEmail(data);
 
-    expect(mail.subject).toBe("Confirm your email");
-    expect(mail.text).toContain("Confirm ana@example.com");
+    expect(mail.subject).toBe("Potwierdź swój e-mail");
+    expect(mail.text).toContain("Potwierdź adres ana@example.com");
     expect(mail.html).toContain('<strong style="color:#141414;">ana@example.com</strong>');
   });
 

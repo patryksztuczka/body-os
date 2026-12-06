@@ -37,24 +37,26 @@ describe("ConsentPage", () => {
   it("names the MCP client and lists what it asks for in plain words", async () => {
     renderConsent();
 
-    expect(await screen.findByRole("heading", { name: "Connect Claude." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Połącz Claude." })).toBeInTheDocument();
     expect(
-      screen.getByText("Claude is asking to act for you. If you allow it, it can:"),
+      screen.getByText(
+        "Claude prosi o zgodę na działanie w Twoim imieniu. Jeśli się zgodzisz, będzie mógł:",
+      ),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Confirm who you are",
-      "See your name and profile picture",
-      "See your email address",
-      "Keep access when you are not using it",
-      "Use the “body:read” permission",
+      "Potwierdzić, kim jesteś",
+      "Widzieć Twoje imię i zdjęcie profilowe",
+      "Widzieć Twój adres e-mail",
+      "Zachować dostęp, gdy z niego nie korzystasz",
+      "Używać uprawnienia „body:read”",
     ]);
-    expect(screen.getByText("Either way, you go back to localhost:33418.")).toBeInTheDocument();
+    expect(screen.getByText("W obu przypadkach wrócisz do localhost:33418.")).toBeInTheDocument();
   });
 
   it("falls back to the client id when the MCP client has no public name", async () => {
     renderAuthPage(<ConsentPage />, { path: CONSENT_PATH });
 
-    expect(await screen.findByRole("heading", { name: "Connect client-123." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Połącz client-123." })).toBeInTheDocument();
   });
 
   it("gives Consent and follows the URL back to the MCP client", async () => {
@@ -66,7 +68,7 @@ describe("ConsentPage", () => {
 
     renderConsent(fakeAuthGateway({ answerConsent, followRedirect }));
 
-    await userEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Zezwól" }));
 
     expect(answerConsent).toHaveBeenCalledWith(true);
     expect(followRedirect).toHaveBeenCalledWith(CLIENT_CALLBACK);
@@ -83,7 +85,7 @@ describe("ConsentPage", () => {
 
     renderConsent(fakeAuthGateway({ answerConsent, followRedirect }));
 
-    await userEvent.click(await screen.findByRole("button", { name: "Deny" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Odmów" }));
 
     expect(answerConsent).toHaveBeenCalledWith(false);
     expect(followRedirect).toHaveBeenCalledWith(denied);
@@ -105,10 +107,10 @@ describe("ConsentPage", () => {
       }),
     );
 
-    await userEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Zezwól" }));
 
     expect(
-      await screen.findByRole("heading", { name: "This request is no longer valid." }),
+      await screen.findByRole("heading", { name: "Ta prośba jest już nieważna." }),
     ).toBeInTheDocument();
     expect(followRedirect).not.toHaveBeenCalled();
   });
@@ -126,10 +128,10 @@ describe("ConsentPage", () => {
       }),
     );
 
-    await userEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Zezwól" }));
 
-    expect(await screen.findByText("That did not work: Internal Server Error")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Allow" })).toBeEnabled();
+    expect(await screen.findByText("Nie udało się: Internal Server Error")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zezwól" })).toBeEnabled();
   });
 
   it("refuses a page opened without a signed request from an MCP client", () => {
@@ -141,7 +143,7 @@ describe("ConsentPage", () => {
     });
 
     expect(
-      screen.getByRole("heading", { name: "This request is no longer valid." }),
+      screen.getByRole("heading", { name: "Ta prośba jest już nieważna." }),
     ).toBeInTheDocument();
     expect(profileOf).not.toHaveBeenCalled();
   });
@@ -153,9 +155,9 @@ describe("ConsentPage", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "This request is no longer valid." }),
+      await screen.findByRole("heading", { name: "Ta prośba jest już nieważna." }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zezwól" })).not.toBeInTheDocument();
   });
 
   it("says why the MCP client could not be loaded and loads it again on retry", async () => {
@@ -167,10 +169,10 @@ describe("ConsentPage", () => {
 
     renderAuthPage(<ConsentPage />, { path: CONSENT_PATH, mcpClients: profileOf });
 
-    expect(await screen.findByText("That did not work: Network down")).toBeInTheDocument();
+    expect(await screen.findByText("Nie udało się: Network down")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
 
-    expect(await screen.findByRole("heading", { name: "Connect Claude." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Połącz Claude." })).toBeInTheDocument();
   });
 });

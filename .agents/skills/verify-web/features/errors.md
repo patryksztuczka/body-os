@@ -4,9 +4,9 @@
 
 ## Drive
 
-1. Open a missing URL such as `/nope`. It shows a short message and "Back to home". Follow the link: signed out it lands on `/sign-in`, signed in on `/mcp`.
-2. In a browser-only harness, render a child that throws inside the real `ErrorBoundary`. It shows a short message, "Reload page" and "Back to home". No session navigation or exception details appear. Do not leave a crash route in the app.
-3. Click "Reload page". The app loads normally again. Test the home link too.
+1. Open a missing URL such as `/nope`. It shows a short message and "Wróć na start". Follow the link: signed out it lands on `/sign-in`, signed in on `/mcp`.
+2. In a browser-only harness, render a child that throws inside the real `ErrorBoundary`. It shows a short message, "Odśwież stronę" and "Wróć na start". No session navigation or exception details appear. Do not leave a crash route in the app.
+3. Click "Odśwież stronę". The app loads normally again. Test the home link too.
 4. Repeat the missing URL and failure screen at a phone viewport. The message and buttons must fit without horizontal scrolling.
 
 ## What usually lies

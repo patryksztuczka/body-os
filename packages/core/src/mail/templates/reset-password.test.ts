@@ -12,9 +12,9 @@ describe("resetPassword", () => {
   it("offers a new password and says the old one still works", () => {
     const mail = resetPassword(data);
 
-    expect(mail.subject).toBe("Reset your password");
-    expect(mail.html).toContain("Choose a new password");
-    expect(mail.text).toContain("Your current password keeps working");
+    expect(mail.subject).toBe("Zresetuj hasło");
+    expect(mail.html).toContain("Ustaw nowe hasło");
+    expect(mail.text).toContain("Obecne hasło działa");
   });
 
   it("puts the reset link in the button, the fallback and the text part", () => {

@@ -71,7 +71,7 @@ describe("session expiry", () => {
     const api = Promise.withResolvers<void>();
     const router = renderMcpAnswering(() => ({ status: 401, body: "{}" }), api.promise);
 
-    expect(await screen.findByText("AI assistants")).toBeInTheDocument();
+    expect(await screen.findByText("Asystenci AI")).toBeInTheDocument();
 
     api.resolve();
 
@@ -82,7 +82,7 @@ describe("session expiry", () => {
   it("leaves other failures to the page", async () => {
     const router = renderMcpAnswering(() => ({ status: 503, body: "{}" }));
 
-    expect(await screen.findByText(/Could not load your assistants/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nie udało się wczytać asystentów/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/mcp");
   });
 

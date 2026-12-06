@@ -36,7 +36,7 @@ export const layout = (content: LayoutContent) => {
   const url = escapeHtml(content.url);
 
   return `<!doctype html>
-<html lang="en">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -60,7 +60,7 @@ export const layout = (content: LayoutContent) => {
 <td style="background:#141414;border-radius:10px;"><a href="${url}" style="display:inline-block;padding:13px 24px;font-family:${FONT};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">${escapeHtml(content.action)}</a></td>
 </tr></table>
 </td></tr>
-<tr><td style="font-family:${FONT};font-size:13px;line-height:20px;color:#8a8a8a;padding:0 0 28px;">Button not working? Paste this link into your browser:<br><a href="${url}" style="color:#5c5c5c;text-decoration:none;word-break:break-all;">${url}</a></td></tr>
+<tr><td style="font-family:${FONT};font-size:13px;line-height:20px;color:#8a8a8a;padding:0 0 28px;">Przycisk nie działa? Wklej ten link do przeglądarki:<br><a href="${url}" style="color:#5c5c5c;text-decoration:none;word-break:break-all;">${url}</a></td></tr>
 <tr><td style="font-family:${FONT};font-size:12px;line-height:18px;color:#a3a3a3;">${escapeHtml(content.finePrint)}</td></tr>
 </table>
 </td></tr>
