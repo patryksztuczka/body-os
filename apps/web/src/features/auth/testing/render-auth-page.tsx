@@ -8,6 +8,7 @@ import {
   SignInMethodsClient,
 } from "@body-os/client-runtime/identity";
 import type { McpClientDirectoryApi } from "@body-os/client-runtime/identity";
+import { TrainingClient } from "@body-os/client-runtime/training";
 import { SignInMethods } from "@body-os/domain/identity/sign-in-methods";
 import type { SocialProvider } from "@body-os/domain/identity/sign-in-methods";
 import { RegistryProvider } from "@effect/atom-react";
@@ -57,6 +58,7 @@ const clientsFor = (
     Layer.mock(Consents, {}),
     Layer.mock(BodyClient, {}),
     Layer.mock(CheckIns, {}),
+    Layer.mock(TrainingClient, {}),
   );
 
 export const renderAuthPage = (

@@ -10,6 +10,7 @@ import {
   SignInMethodsClient,
 } from "@body-os/client-runtime/identity";
 import type { ConsentsApi } from "@body-os/client-runtime/identity";
+import { TrainingClient } from "@body-os/client-runtime/training";
 import { ConsentId } from "@body-os/domain/identity/consent";
 import { McpClientId } from "@body-os/domain/identity/mcp-client";
 import { RegistryProvider } from "@effect/atom-react";
@@ -46,6 +47,7 @@ const renderMcpPage = (list: ConsentsApi["list"]) =>
             Layer.mock(SignInMethodsClient, {}),
             Layer.mock(BodyClient, {}),
             Layer.mock(CheckIns, {}),
+            Layer.mock(TrainingClient, {}),
           ),
         ),
       ]}
