@@ -5,6 +5,8 @@
   "auth_sign_in_description": "Zaloguj się, żeby połączyć asystenta AI.",
   "auth_email": "E-mail",
   "auth_password": "Hasło",
+  "auth_email_placeholder": "ty@przyklad.pl",
+  "auth_password_placeholder": "Twoje hasło",
   "auth_show_password": "Pokaż hasło",
   "auth_sign_in_submit": "Zaloguj się",
   "auth_failed": "Nie udało się: {reason}",

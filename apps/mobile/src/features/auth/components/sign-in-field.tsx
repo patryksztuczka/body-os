@@ -66,7 +66,7 @@ export const SignInField = ({
         <TextInput
           {...input}
           className="h-full flex-1 font-sans text-[16px] text-ink-primary"
-          placeholderTextColor={palette.inkSecondary}
+          placeholderTextColor={palette.inkTertiary}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           accessibilityLabel={label}

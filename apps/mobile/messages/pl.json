@@ -7,6 +7,8 @@
   "auth_sign_in_motto": "Twoja norma, nie średnia z internetu.",
   "auth_email": "E-mail",
   "auth_password": "Hasło",
+  "auth_email_placeholder": "ty@przyklad.pl",
+  "auth_password_placeholder": "Twoje hasło",
   "auth_password_show": "Pokaż hasło",
   "auth_password_hide": "Ukryj hasło",
   "auth_sign_in_submit": "Zaloguj się",

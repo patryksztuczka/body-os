@@ -5,6 +5,7 @@
 :root {
   --ink-primary: #1b2236;
   --ink-secondary: #687190;
+  --ink-tertiary: #8a91ab;
   --ink-on-haze: #ffffff;
 
   --surface-card: #fdfdff;
@@ -27,6 +28,7 @@
 @theme inline {
   --color-ink-primary: var(--ink-primary);
   --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
   --color-ink-on-haze: var(--ink-on-haze);
   --color-surface-card: var(--surface-card);
   --color-surface-quiet: var(--surface-quiet);

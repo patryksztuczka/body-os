@@ -8,7 +8,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { m } from "../../../paraglide/messages.js";
 
 const FIELD =
-  "h-[50px] rounded-[16px] border-input bg-surface-quiet px-4 text-base text-ink-primary shadow-none md:text-base focus-visible:border-[1.5px] focus-visible:border-tint-primary focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-tint-primary/11 aria-invalid:border-status-alert aria-invalid:ring-status-alert/15 motion-reduce:transition-none";
+  "h-[50px] rounded-[16px] border-input bg-surface-quiet px-4 text-base text-ink-primary shadow-none placeholder:text-ink-tertiary md:text-base focus-visible:border-[1.5px] focus-visible:border-tint-primary focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-tint-primary/11 aria-invalid:border-status-alert aria-invalid:ring-status-alert/15 motion-reduce:transition-none";
 
 type FieldProps = ComponentProps<"input"> & {
   readonly id: string;

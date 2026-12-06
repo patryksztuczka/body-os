@@ -10,6 +10,7 @@ const tokenValue = (name: string) =>
 const gestaltTokens = {
   "ink-primary": "#1b2236",
   "ink-secondary": "#687190",
+  "ink-tertiary": "#8a91ab",
   "ink-on-haze": "#ffffff",
   "surface-card": "#fdfdff",
   "surface-quiet": "#edeff8",
@@ -36,6 +37,7 @@ describe("Gestalt colour tokens", () => {
     expect(palette).toStrictEqual({
       inkPrimary: tokenValue("ink-primary"),
       inkSecondary: tokenValue("ink-secondary"),
+      inkTertiary: tokenValue("ink-tertiary"),
       inkOnHaze: tokenValue("ink-on-haze"),
       surfaceCard: tokenValue("surface-card"),
       surfaceQuiet: tokenValue("surface-quiet"),

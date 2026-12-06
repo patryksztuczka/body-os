@@ -58,6 +58,7 @@ export const SignInForm = ({ failure, submitting, onSubmit }: SignInFormProps) =
     <HeroCard className="gap-4 px-[18px] pt-[22px] pb-[18px]">
       <SignInField
         label={m.auth_email()}
+        placeholder={m.auth_email_placeholder()}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -69,6 +70,7 @@ export const SignInForm = ({ failure, submitting, onSubmit }: SignInFormProps) =
       />
       <SignInField
         label={m.auth_password()}
+        placeholder={m.auth_password_placeholder()}
         value={password}
         onChangeText={setPassword}
         secureTextEntry={!passwordShown}

@@ -87,6 +87,7 @@ export const SignInPage = () => {
           type="email"
           autoComplete="email"
           label={m.auth_email()}
+          placeholder={m.auth_email_placeholder()}
           error={errors.email === undefined ? undefined : m.auth_email_invalid()}
           {...form.register("email")}
         />
@@ -94,6 +95,7 @@ export const SignInPage = () => {
           id="password"
           autoComplete="current-password"
           label={m.auth_password()}
+          placeholder={m.auth_password_placeholder()}
           error={errors.password === undefined ? undefined : m.auth_password_invalid()}
           {...form.register("password")}
         />
