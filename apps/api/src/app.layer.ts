@@ -1,16 +1,23 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { CheckInsService } from "@body-os/core/context";
+import { DiagnosticsService, utcDayFromDateTime } from "@body-os/core/diagnostics";
 import type { Mailer } from "@body-os/core/mail";
-import { CheckInRepository } from "@body-os/database";
+import { CheckInRepository, DiagnosticsRepository, TelemetryRepository } from "@body-os/database";
 import { CloudflareEmailMailer, MailpitMailer } from "@body-os/mail";
 import type { CloudflareEmailBinding } from "@body-os/mail";
-import { Config, Effect, Layer } from "effect";
+import { Config, DateTime, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 
 import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
+
+const DiagnosticsLayer = DiagnosticsService.layer.pipe(
+  Layer.provide(DiagnosticsRepository.layer),
+  Layer.provide(TelemetryRepository.layer),
+  Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
+);
 
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(CheckInsService.layer),
@@ -39,6 +46,14 @@ export const AuthLayer = <E, R>(database: Layer.Layer<AuthDatabase, E, R>) =>
     Layer.provide(MailerLayer),
     Layer.provide(SocialSignIn.layerConfig),
   );
+
+export const runNightlyDiagnostics = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const diagnostics = yield* DiagnosticsService;
+
+    return yield* diagnostics.runNightlyRecompute(utcDayFromDateTime(now));
+  }).pipe(Effect.provide(DiagnosticsLayer.pipe(Layer.provide(sql))));
 
 export const ApiHandler = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
   Effect.gen(function* () {
