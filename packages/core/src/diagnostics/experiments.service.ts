@@ -17,8 +17,10 @@ import type {
 import type { UserId } from "@body-os/domain/identity/user";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
+import type { NutritionStorageError } from "../nutrition/index.ts";
 import { TelemetryStore } from "../telemetry/index.ts";
 import type { TelemetryStorageError } from "../telemetry/index.ts";
+import { AdherenceService } from "./adherence.service.ts";
 import { shiftDay, utcDayFromDateTime } from "./day-math.ts";
 import type { DiagnosticsStorageError } from "./diagnostics.errors.ts";
 import {
@@ -51,7 +53,10 @@ export interface ExperimentsServiceApi {
     experimentId: ExperimentId,
   ) => Effect.Effect<
     ExperimentReport,
-    ExperimentNotFoundError | DiagnosticsStorageError | TelemetryStorageError
+    | ExperimentNotFoundError
+    | DiagnosticsStorageError
+    | TelemetryStorageError
+    | NutritionStorageError
   >;
   readonly end: (
     userId: UserId,
@@ -70,6 +75,7 @@ export class ExperimentsService extends Context.Service<
   make: Effect.gen(function* () {
     const store = yield* ExperimentStore;
     const telemetryStore = yield* TelemetryStore;
+    const adherenceService = yield* AdherenceService;
 
     const findOwned = (userId: UserId, experimentId: ExperimentId) =>
       store
@@ -150,7 +156,7 @@ export class ExperimentsService extends Context.Service<
         to: shiftDay(evaluatedTo, 1),
       });
 
-      const adherence = yield* store.listAdherence(userId, experiment.id);
+      const adherence = yield* adherenceService.list(userId, experiment);
 
       return computeExperimentReport({ experiment, telemetry, adherence, today });
     });

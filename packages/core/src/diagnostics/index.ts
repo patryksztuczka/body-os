@@ -63,6 +63,10 @@ export type {
   FoodDayGuidanceServiceApi,
 } from "./food-day-guidance.service.ts";
 
+export { AdherenceService } from "./adherence.service.ts";
+
+export type { AdherenceError, AdherenceServiceApi } from "./adherence.service.ts";
+
 export { ExperimentStore } from "./experiment.store.ts";
 
 export type { AdherenceRecord, ExperimentRecord, ExperimentStoreApi } from "./experiment.store.ts";

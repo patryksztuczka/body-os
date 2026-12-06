@@ -21,7 +21,9 @@ import { buildSignalEvidence } from "./cross-cutting-rules.ts";
 import { daysBetween, shiftDay, utcDayFromDateTime } from "./day-math.ts";
 import { estimatedExpenditureOf, goalProposal } from "./energy-balance.ts";
 import {
+  formatGapPl,
   isLateMeal,
+  lastMealClockOf,
   localClockOf,
   MEAL_CUTOFF_MINUTES,
   mealCutoffOf,
@@ -58,8 +60,6 @@ const SMALLEST_PACE_KG = 0.25;
 
 const LATE_MEAL_DEVIATION = -1;
 
-const MINUTES_PER_HOUR = 60;
-
 const PERCENT = 100;
 
 const formatPolishNumber = (value: number, decimals: number): string =>
@@ -67,18 +67,6 @@ const formatPolishNumber = (value: number, decimals: number): string =>
 
 const formatSignedPolishNumber = (value: number, decimals: number): string =>
   `${value > 0 ? "+" : ""}${formatPolishNumber(value, decimals)}`;
-
-const formatGapPl = (minutes: number): string => {
-  const rounded = Math.max(0, Math.round(minutes));
-  const hours = Math.floor(rounded / MINUTES_PER_HOUR);
-  const rest = rounded % MINUTES_PER_HOUR;
-
-  if (hours === 0) {
-    return `${rest} min`;
-  }
-
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-};
 
 const paceLabel = (pace: Pace): string =>
   pace === 0 ? "utrzymanie wagi" : `${formatPolishNumber(pace, 2)} kg/tyg`;
@@ -311,7 +299,7 @@ const isBelowBaseline = (evidence: EvidenceItem): boolean =>
   evidence.deviation !== null && evidence.deviation <= LATE_MEAL_DEVIATION;
 
 const lateMealCauseOf = (gap: MealToSleepGap): string =>
-  `posiłek o ${localClockOf(gap.lastEatenAt, DateTime.zonedOffset(gap.lastEatenAt))}, ${formatGapPl(gap.minutes)} przed snem`;
+  `posiłek o ${lastMealClockOf(gap)}, ${formatGapPl(gap.minutes)} przed snem`;
 
 export interface LateMealOnDay {
   readonly hasFoodEntries: boolean;

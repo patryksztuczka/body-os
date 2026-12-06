@@ -28,6 +28,7 @@ import { CheckInsService } from "../context/index.ts";
 import { FoodDaysService } from "../nutrition/index.ts";
 import { TelemetryStorageError, TelemetryStore } from "../telemetry/index.ts";
 import { TrainingService } from "../training/index.ts";
+import { AdherenceService } from "./adherence.service.ts";
 import type { BaselineRecord } from "./baseline.ts";
 import { DiagnosticsService } from "./diagnostics.service.ts";
 import { DiagnosticsStore } from "./diagnostics.store.ts";
@@ -74,6 +75,7 @@ const withMocks = (overrides: {
   readonly listDailyTelemetry?: (userId: UserId) => Effect.Effect<[], TelemetryStorageError>;
 }) =>
   DiagnosticsService.layer.pipe(
+    Layer.provide(AdherenceService.layer),
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(DiagnosticsStore)({
@@ -213,6 +215,7 @@ describe("DiagnosticsService", () => {
 
 const withRecordedRanges = (telemetryRanges: Array<DayRange>, checkInRanges: Array<DayRange>) =>
   DiagnosticsService.layer.pipe(
+    Layer.provide(AdherenceService.layer),
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(DiagnosticsStore)({}),
@@ -284,6 +287,7 @@ describe("DiagnosticsService.getTagCorrelations", () => {
 
 const withAnswerRanges = (reads: Array<string>, experiments: ReadonlyArray<Experiment>) =>
   DiagnosticsService.layer.pipe(
+    Layer.provide(AdherenceService.layer),
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(DiagnosticsStore)({}),

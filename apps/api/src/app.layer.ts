@@ -3,6 +3,7 @@ import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import {
+  AdherenceService,
   DiagnosticsService,
   EnergyBalanceService,
   ExperimentsService,
@@ -68,6 +69,7 @@ const NutritionLayer = Layer.mergeAll(
 );
 
 const DiagnosticsLayer = DiagnosticsService.layer.pipe(
+  Layer.provide(AdherenceService.layer),
   Layer.provide(DiagnosticsRepository.layer),
   Layer.provide(ExperimentRepository.layer),
   Layer.provide(TelemetryRepository.layer),
@@ -88,6 +90,7 @@ const TelemetryProviderLayer = GarminTelemetryProvider.layerConfig.pipe(
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(DiagnosticsService.layer),
   Layer.provide(ExperimentsService.layer),
+  Layer.provide(AdherenceService.layer),
   Layer.provide(EnergyBalanceService.layer),
   Layer.provide(FoodDayGuidanceService.layer),
   Layer.provide(DiagnosticsRepository.layer),

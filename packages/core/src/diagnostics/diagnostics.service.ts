@@ -46,6 +46,8 @@ import { TelemetryStore } from "../telemetry/index.ts";
 import type { TelemetryStorageError } from "../telemetry/index.ts";
 import { TrainingService } from "../training/index.ts";
 import type { TrainingStorageError } from "../training/index.ts";
+import { AdherenceService } from "./adherence.service.ts";
+import type { AdherenceError } from "./adherence.service.ts";
 import { BODY_LOOKBACK_DAYS, TRAINING_LOOKBACK_DAYS } from "./cross-cutting-rules.ts";
 import type { DiagnosticsBodyInput, DiagnosticsTrainingInput } from "./cross-cutting-rules.ts";
 import { assembleDailyCockpit, dayStripPeriod, experimentCoversDay } from "./daily-cockpit.ts";
@@ -161,6 +163,7 @@ export class DiagnosticsService extends Context.Service<
     const telemetryStore = yield* TelemetryStore;
     const checkIns = yield* CheckInsService;
     const experimentStore = yield* ExperimentStore;
+    const adherenceService = yield* AdherenceService;
     const bodyService = yield* BodyService;
     const trainingService = yield* TrainingService;
     const foodDays = yield* FoodDaysService;
@@ -501,10 +504,10 @@ export class DiagnosticsService extends Context.Service<
     const withAdherence = (
       userId: UserId,
       experiments: ReadonlyArray<Experiment>,
-    ): Effect.Effect<ReadonlyArray<ExperimentWithAdherence>, DiagnosticsStorageError> =>
+    ): Effect.Effect<ReadonlyArray<ExperimentWithAdherence>, AdherenceError> =>
       Effect.forEach(experiments, (experiment) =>
-        experimentStore
-          .listAdherence(userId, experiment.id)
+        adherenceService
+          .list(userId, experiment)
           .pipe(Effect.map((adherence) => ({ experiment, adherence }))),
       );
 

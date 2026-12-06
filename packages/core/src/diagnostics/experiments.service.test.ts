@@ -5,15 +5,20 @@ import {
   Hypothesis,
   Intervention,
 } from "@body-os/domain/diagnostics/experiment";
-import type { ExperimentStatus } from "@body-os/domain/diagnostics/experiment";
+import type { ExperimentStatus, FoodIntervention } from "@body-os/domain/diagnostics/experiment";
 import { UserId } from "@body-os/domain/identity/user";
+import { FoodDaySummary } from "@body-os/domain/nutrition/food-day";
+import { Intake } from "@body-os/domain/nutrition/intake";
+import { derivedTargets, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { Day } from "@body-os/domain/telemetry/day";
 import type { DayRange } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 
+import { FoodDaysService } from "../nutrition/index.ts";
 import { TelemetryStore } from "../telemetry/index.ts";
+import { AdherenceService } from "./adherence.service.ts";
 import type { AdherenceRecord, ExperimentRecord, ExperimentStoreApi } from "./experiment.store.ts";
 import { ExperimentStore } from "./experiment.store.ts";
 import { ExperimentsService } from "./experiments.service.ts";
@@ -24,7 +29,10 @@ const experimentId = ExperimentId.make("66666666-6666-4666-8666-666666666666");
 
 const createdAt = DateTime.makeUnsafe("2026-10-31T20:00:00.000Z");
 
-const stored = (status: ExperimentStatus = "active") =>
+const stored = (
+  status: ExperimentStatus = "active",
+  foodIntervention: FoodIntervention | null = null,
+) =>
   new Experiment({
     id: experimentId,
     intervention: Intervention.make("bez ekranów po 22:00"),
@@ -32,6 +40,7 @@ const stored = (status: ExperimentStatus = "active") =>
     startDay: Day.make("2026-11-01"),
     endDay: Day.make("2026-11-14"),
     targetSignals: ["hrv"],
+    foodIntervention,
     status,
     notes: null,
     createdAt,
@@ -46,6 +55,7 @@ const toExperiment = (record: ExperimentRecord) =>
     startDay: record.startDay,
     endDay: record.endDay,
     targetSignals: record.targetSignals,
+    foodIntervention: record.foodIntervention,
     status: "active",
     notes: record.notes,
     createdAt: record.createdAt,
@@ -65,8 +75,10 @@ const toAdherence = (record: AdherenceRecord) =>
 const withStore = (
   store: Partial<ExperimentStoreApi>,
   listDailyTelemetry: (range: DayRange) => void = () => undefined,
+  foodDays: ReadonlyArray<FoodDaySummary> = [],
 ) =>
   ExperimentsService.layer.pipe(
+    Layer.provide(AdherenceService.layer),
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(ExperimentStore)({
@@ -79,6 +91,10 @@ const withStore = (
         Layer.mock(TelemetryStore)({
           listDailyTelemetry: (_userId, range) =>
             Effect.sync(() => listDailyTelemetry(range)).pipe(Effect.as([])),
+        }),
+        Layer.mock(FoodDaysService)({
+          list: (_userId, from, to) =>
+            Effect.succeed(foodDays.filter(({ day }) => day >= from && day <= to)),
         }),
       ),
     ),
@@ -196,6 +212,49 @@ describe("ExperimentsService.getReport", () => {
       assert.strictEqual(report.signals[0]?.status, "insufficient_sample");
     }).pipe(Effect.provide(withStore({}, (range) => ranges.push(range))));
   });
+});
+
+describe("ExperimentsService.getReport with a Food Intervention", () => {
+  const goal = new NutritionGoal({
+    calories: 2350,
+    proteinPerKilogram: 2,
+    referenceWeight: 82,
+    pace: -0.25,
+    appliesFrom: Day.make("2026-10-01"),
+    setAt: DateTime.makeUnsafe("2026-10-01T08:00:00.000Z"),
+    targets: derivedTargets({ calories: 2350, proteinPerKilogram: 2, referenceWeight: 82 }),
+  });
+
+  const fullDay = (day: string, protein: number) =>
+    new FoodDaySummary({
+      day: Day.make(day),
+      intake: new Intake({ calories: 2300, protein, carbohydrates: 250, fat: 70, fibre: 25 }),
+      full: true,
+      goal,
+      lastEatenAt: null,
+    });
+
+  it.effect("counts the Adherence worked out from the food log, not only the logged one", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-11-05T09:00:00.000Z"));
+      const experiments = yield* ExperimentsService;
+
+      const report = yield* experiments.getReport(alice, experimentId);
+
+      assert.strictEqual(report.adherence.loggedDays, 2);
+      assert.strictEqual(report.adherence.adheredDays, 1);
+    }).pipe(
+      Effect.provide(
+        withStore(
+          {
+            find: () => Effect.succeed(Option.some(stored("active", "protein_target"))),
+          },
+          () => undefined,
+          [fullDay("2026-11-01", 170), fullDay("2026-11-02", 120), fullDay("2026-10-31", 170)],
+        ),
+      ),
+    ),
+  );
 });
 
 describe("ExperimentsService.end", () => {

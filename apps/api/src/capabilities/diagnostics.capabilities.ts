@@ -129,6 +129,7 @@ export const DiagnosticsCapabilities = [
       Effect.catchTags({
         DiagnosticsStorageError: (error) => Effect.die(error),
         TelemetryStorageError: (error) => Effect.die(error),
+        NutritionStorageError: (error) => Effect.die(error),
       }),
     ),
   ),

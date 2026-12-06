@@ -114,5 +114,20 @@ export const localClockOf = (moment: DateTime.DateTime, offsetMillis: number): s
   return `${DateTime.getPart(zoned, "hour")}:${String(minutes).padStart(2, "0")}`;
 };
 
+export const lastMealClockOf = (gap: MealToSleepGap): string =>
+  localClockOf(gap.lastEatenAt, DateTime.zonedOffset(gap.lastEatenAt));
+
+export const formatGapPl = (minutes: number): string => {
+  const rounded = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(rounded / MINUTES_PER_HOUR);
+  const rest = rounded % MINUTES_PER_HOUR;
+
+  if (hours === 0) {
+    return `${rest} min`;
+  }
+
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+};
+
 export const mealCutoffLabel = (cutoff: MealCutoffTime, offsetMillis: number): string =>
   `Do ${localClockOf(cutoff.at, offsetMillis)} · ${MEAL_CUTOFF_MINUTES / MINUTES_PER_HOUR} h przed snem`;

@@ -1,6 +1,11 @@
 import { BodyService } from "@body-os/core/body";
 import { CheckInStore, CheckInsService } from "@body-os/core/context";
-import { DiagnosticsService, DiagnosticsStore, shiftDay } from "@body-os/core/diagnostics";
+import {
+  AdherenceService,
+  DiagnosticsService,
+  DiagnosticsStore,
+  shiftDay,
+} from "@body-os/core/diagnostics";
 import { FoodDaysService, NutritionGoalsService } from "@body-os/core/nutrition";
 import { TelemetryStore } from "@body-os/core/telemetry";
 import type { DailyTelemetryRecord } from "@body-os/core/telemetry";
@@ -64,7 +69,10 @@ const ServicesLayer = Layer.mergeAll(
   FoodDaysService.layer.pipe(Layer.provide(NutritionGoalsService.layer)),
 ).pipe(Layer.provideMerge(StoresLayer));
 
-const DiagnosticsOnPostgres = DiagnosticsService.layer.pipe(Layer.provideMerge(ServicesLayer));
+const DiagnosticsOnPostgres = DiagnosticsService.layer.pipe(
+  Layer.provide(AdherenceService.layer),
+  Layer.provideMerge(ServicesLayer),
+);
 
 const sampleTelemetryRecord = (
   userId: UserId,
