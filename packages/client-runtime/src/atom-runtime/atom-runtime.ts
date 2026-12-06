@@ -6,6 +6,7 @@ import type { CheckIns } from "../context/index.ts";
 import type { DiagnosticsClient } from "../diagnostics/index.ts";
 import type { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import type { TrainingClient } from "../training/index.ts";
 import { ClientLayerMissingError } from "./atom-runtime.errors.ts";
 
 export type ClientServices =
@@ -14,7 +15,8 @@ export type ClientServices =
   | Consents
   | BodyClient
   | CheckIns
-  | DiagnosticsClient;
+  | DiagnosticsClient
+  | TrainingClient;
 
 export type ClientLayer = Layer.Layer<ClientServices, never, SessionExpiry>;
 

@@ -1,6 +1,6 @@
 # Mobile app
 
-`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Dziś shows Diagnostics' Daily Cockpit for the Day picked in the strip, the check-in and the Adherence of running Experiments. Analiza shows the Tag Correlations and runs Experiments. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health. Trening shows an empty state until Training has a screen. iOS is the platform we run day to day; Android builds from the same code.
+`apps/mobile` is a native Expo app that talks to the same api as the web app (root ADR 0009). It signs in with email and password and opens on four tabs, Dziś, Analiza, Ciało and Trening. Dziś shows Diagnostics' Daily Cockpit for the Day picked in the strip, the check-in and the Adherence of running Experiments. Analiza shows the Tag Correlations and runs Experiments. Ciało shows Body's Weigh-ins, Circumferences and Lab Panels and syncs the scale from Apple Health. Trening shows the recovery signal from the Daily Cockpit, the Templates, a logger for Strength Sessions and the Weekly Volume. iOS is the platform we run day to day; Android builds from the same code.
 
 ## Set up once
 

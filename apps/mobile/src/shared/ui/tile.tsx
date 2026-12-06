@@ -12,10 +12,25 @@ const styles = StyleSheet.create({
     ],
     boxShadow: "inset 0 -3px 0 rgba(67, 85, 199, 0.09), 0 0 0 1px rgba(27, 34, 54, 0.06)",
   },
+  active: {
+    boxShadow: "inset 0 -3px 0 rgba(27, 34, 54, 0.16), 0 6px 12px -6px rgba(67, 85, 199, 0.9)",
+  },
 });
 
-export const Tile = ({ children }: { readonly children: ReactNode }) => (
-  <View className="size-12 items-center justify-center rounded-[14px]" style={styles.tile}>
+type TileProps = {
+  readonly children: ReactNode;
+  readonly active?: boolean;
+};
+
+export const Tile = ({ children, active = false }: TileProps) => (
+  <View
+    className={
+      active
+        ? "size-12 items-center justify-center rounded-[14px] bg-tint-primary"
+        : "size-12 items-center justify-center rounded-[14px]"
+    }
+    style={active ? styles.active : styles.tile}
+  >
     {children}
   </View>
 );

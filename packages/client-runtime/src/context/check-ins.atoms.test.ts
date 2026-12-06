@@ -10,6 +10,7 @@ import { clientLayer } from "../atom-runtime/index.ts";
 import { BodyClient } from "../body/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
+import { TrainingClient } from "../training/index.ts";
 import { checkIn, logCheckIn, tags } from "./check-ins.atoms.ts";
 import { CheckIns } from "./check-ins.ts";
 
@@ -64,11 +65,18 @@ const checkInsInMemory = (stored: Ref.Ref<ReadonlyMap<Day, CheckIn>>) =>
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
     Layer.mock(Consents, {}),
+    Layer.mock(TrainingClient, {}),
   );
 
 const registryWith = (
   layer: Layer.Layer<
-    BodyClient | CheckIns | DiagnosticsClient | SignInMethodsClient | McpClientDirectory | Consents
+    | BodyClient
+    | CheckIns
+    | DiagnosticsClient
+    | SignInMethodsClient
+    | McpClientDirectory
+    | Consents
+    | TrainingClient
   >,
 ) =>
   Effect.acquireRelease(
@@ -141,6 +149,7 @@ describe("check-in atoms", () => {
           Layer.mock(SignInMethodsClient, {}),
           Layer.mock(McpClientDirectory, {}),
           Layer.mock(Consents, {}),
+          Layer.mock(TrainingClient, {}),
         ),
       );
 

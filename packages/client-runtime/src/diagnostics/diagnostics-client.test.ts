@@ -13,6 +13,7 @@ import { BodyClient } from "../body/index.ts";
 import { CheckIns, logCheckIn } from "../context/index.ts";
 import { Consents, McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import { TrainingClient } from "../training/index.ts";
 import { DiagnosticsClient, DiagnosticsHttpClientLayer } from "./diagnostics-client.ts";
 import { dailyCockpit, experiments, logExperimentAdherence } from "./diagnostics.atoms.ts";
 
@@ -394,6 +395,7 @@ describe("diagnostics atoms", () => {
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
                 Layer.mock(Consents, {}),
+                Layer.mock(TrainingClient, {}),
               ),
             ),
           ],

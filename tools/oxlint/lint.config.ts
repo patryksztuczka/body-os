@@ -178,14 +178,12 @@ const lint = {
     },
     {
       files: [
-        "apps/mobile/src/**",
-        "packages/client-runtime/src/**",
-        "packages/domain/src/**",
-        "packages/ui/src/**",
+        "apps/mobile/**",
+        "packages/client-runtime/**",
+        "packages/domain/**",
+        "packages/ui/**",
       ],
-      rules: {
-        "@body-os/frontend/hermes-builtins": "error",
-      },
+      rules: { "@body-os/frontend/hermes-array-methods": "error" },
     },
     {
       files: ["apps/**", "packages/**"],

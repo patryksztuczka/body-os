@@ -38,10 +38,12 @@ This is the frontend counterpart of `@body-os/effect/module-boundaries`, which f
 
 Only elements imported from `react-native` are checked, by name, alias or namespace (`RN.Pressable`). An element with a spread prop is skipped, because the spread may carry the props.
 
-## hermes-builtins
+## hermes-array-methods
 
-`@body-os/frontend/hermes-builtins`, on for `apps/mobile/src` and the packages the iPhone app bundles (`packages/client-runtime`, `packages/domain`, `packages/ui`), flags `.toSorted()`, `.toReversed()` and `.toSpliced()`. Hermes, the engine the app runs on, does not have them: the code type-checks against `es2024` and passes the jsdom tests on Node, then the screen crashes with `undefined is not a function`. Copy first instead, such as `[...items].sort(compare)`.
+`@body-os/frontend/hermes-array-methods`, on for `apps/mobile` and the packages it bundles (`client-runtime`, `domain`, `ui`), refuses `.toSorted()`, `.toReversed()` and `.toSpliced()`. Hermes, the engine the iPhone app runs on, does not have them, so a screen that calls one fails with `undefined is not a function` in the simulator while its jsdom test passes.
 
-| Flags                                                            | Message id |
-| ---------------------------------------------------------------- | ---------- |
-| a non-computed `.toSorted`, `.toReversed` or `.toSpliced` access | `missing`  |
+| Flags                                                        | Message id |
+| ------------------------------------------------------------ | ---------- |
+| a call of `.toSorted`, `.toReversed` or `.toSpliced` by name | `missing`  |
+
+The rule matches the method name, not the receiver's type, so it also flags a method of that name on something that is not an array; rename that method.

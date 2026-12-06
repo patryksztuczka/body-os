@@ -9,6 +9,7 @@ import {
   McpClientDirectoryHttpLayer,
   SignInMethodsHttpClientLayer,
 } from "@body-os/client-runtime/identity";
+import { TrainingHttpClientLayer } from "@body-os/client-runtime/training";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { Atom } from "effect/reactivity";
@@ -20,6 +21,7 @@ const WebClientLayer: ClientLayer = Layer.mergeAll(
   BodyHttpClientLayer,
   CheckInsHttpLayer,
   DiagnosticsHttpClientLayer,
+  TrainingHttpClientLayer,
 ).pipe(
   Layer.provide(ApiOrigin.layer(globalThis.location.origin)),
   Layer.provide(FetchHttpClient.layer),
