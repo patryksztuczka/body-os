@@ -13,6 +13,7 @@ import {
   ExperimentNotFoundError,
   ExperimentPeriodInvalidError,
 } from "./diagnostics.errors.ts";
+import { EnergyBalance } from "./energy-balance.ts";
 import {
   Experiment,
   ExperimentAdherence,
@@ -57,6 +58,17 @@ export const GetTagCorrelations = defineContract("body_os.get_tag_correlations",
   failure: Schema.Union([DiagnosticsPeriodInvalidError, DiagnosticsPeriodTooLongError]),
   annotations: { readOnly: true, idempotent: true },
   http: { method: "GET", path: "/tag-correlations" },
+});
+
+export const GetEnergyBalance = defineContract("body_os.get_energy_balance", {
+  title: "Get the energy balance",
+  description:
+    "Return the signed-in User's Energy Balance: how many Calories they burn a day, worked out from what they ate and how their Weight Trend moved, never from the watch. The window is the 28 Days ending on `day` (YYYY-MM-DD, the User's local date; leave it out for today, UTC). days holds every Day of the window, oldest first, with its Intake in kcal (calories), whether it is a Full Day (full: the User closed it) and the Calories of the Nutrition Goal in force that Day (goalCalories, null without a goal). fullDays counts the Full Days and weighIns the Weigh-ins in the window. averageIntake is the mean Intake of the Full Days only (null with none), weightTrendKg the latest EWMA Weight Trend up to `day` and weightTrendChangeKg how far it moved over the window (negative is a loss; null without two Weight Trend values). expenditure is either 'Estimated' with calories (average Intake plus the Weight Trend loss times 7 700 kcal over 28 Days, rounded to 10 kcal) and goalProposals for the Paces 0, -0.25 and -0.5 kg a week, or 'BelowMinimumSample' until the window holds minimumFullDays (14) Full Days and minimumWeighIns (8) Weigh-ins: then there is no number, only fullDays and weighIns against those minimums. A Goal Proposal gives the Calories (Energy Expenditure less the Pace times 7 700 kcal over 7 Days, rounded to 50 kcal), proteinPerKilogram (the current Nutrition Goal's, else 2.0), referenceWeight (the Weight Trend) and the Derived Targets in grams; send pace, calories, proteinPerKilogram and referenceWeight to body_os.set_nutrition_goal to set it. startingGoal is the Starting Goal suggestion for a User without enough data, the Weight Trend times 30 kcal rounded to 50 kcal with pace null, or null before any Weigh-in.",
+  input: Schema.Struct({ day: Schema.optional(Day) }),
+  output: EnergyBalance,
+  failure: Schema.Never,
+  annotations: { readOnly: true, idempotent: true },
+  http: { method: "GET", path: "/energy-balance" },
 });
 
 export const StartExperiment = defineContract("body_os.start_experiment", {
@@ -117,6 +129,7 @@ export const DiagnosticsContracts = [
   GetDailyCockpit,
   DiagnosePeriod,
   GetTagCorrelations,
+  GetEnergyBalance,
   StartExperiment,
   ListExperiments,
   LogExperimentAdherence,

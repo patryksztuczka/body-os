@@ -1,7 +1,11 @@
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
-import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
+import {
+  DiagnosticsService,
+  EnergyBalanceService,
+  ExperimentsService,
+} from "@body-os/core/diagnostics";
 import {
   FavouritesService,
   FoodDaysService,
@@ -46,6 +50,7 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
         Layer.provide(Layer.mock(NutritionGoalsService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
+        Layer.provide(Layer.mock(EnergyBalanceService)({})),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
         Layer.provide(Layer.mock(Auth)({ sessionOf, mcpResourceServer: Option.none() })),
         Layer.provide(HttpServer.layerServices),

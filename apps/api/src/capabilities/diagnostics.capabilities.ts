@@ -1,9 +1,14 @@
 import { implement } from "@body-os/capability";
-import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
+import {
+  DiagnosticsService,
+  EnergyBalanceService,
+  ExperimentsService,
+} from "@body-os/core/diagnostics";
 import {
   DiagnosePeriod,
   EndExperiment,
   GetDailyCockpit,
+  GetEnergyBalance,
   GetExperimentReport,
   GetTagCorrelations,
   ListExperiments,
@@ -56,6 +61,19 @@ export const DiagnosticsCapabilities = [
       Effect.catchTags({
         TelemetryStorageError: (error) => Effect.die(error),
         CheckInStorageError: (error) => Effect.die(error),
+      }),
+    ),
+  ),
+  implement(GetEnergyBalance, (requested) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const energyBalance = yield* EnergyBalanceService;
+
+      return yield* energyBalance.get(user.id, requested);
+    }).pipe(
+      Effect.catchTags({
+        NutritionStorageError: (error) => Effect.die(error),
+        BodyStorageError: (error) => Effect.die(error),
       }),
     ),
   ),

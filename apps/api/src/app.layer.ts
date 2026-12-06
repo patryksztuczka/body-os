@@ -4,6 +4,7 @@ import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
 import {
   DiagnosticsService,
+  EnergyBalanceService,
   ExperimentsService,
   utcDayFromDateTime,
 } from "@body-os/core/diagnostics";
@@ -81,6 +82,7 @@ const TelemetryProviderLayer = GarminTelemetryProvider.layerConfig.pipe(
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(DiagnosticsService.layer),
   Layer.provide(ExperimentsService.layer),
+  Layer.provide(EnergyBalanceService.layer),
   Layer.provide(DiagnosticsRepository.layer),
   Layer.provide(ExperimentRepository.layer),
   Layer.provide(BodyService.layer),

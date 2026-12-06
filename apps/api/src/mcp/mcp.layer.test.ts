@@ -2,7 +2,11 @@ import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
-import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
+import {
+  DiagnosticsService,
+  EnergyBalanceService,
+  ExperimentsService,
+} from "@body-os/core/diagnostics";
 import {
   FavouritesService,
   FoodDaysService,
@@ -73,6 +77,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
         Layer.provide(Layer.mock(NutritionGoalsService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
+        Layer.provide(Layer.mock(EnergyBalanceService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -178,6 +183,7 @@ describe("McpLayer with access tokens", () => {
             "body_os.get_daily_cockpit",
             "body_os.diagnose_period",
             "body_os.get_tag_correlations",
+            "body_os.get_energy_balance",
             "body_os.start_experiment",
             "body_os.list_experiments",
             "body_os.log_experiment_adherence",
