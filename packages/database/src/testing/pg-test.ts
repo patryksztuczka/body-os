@@ -4,6 +4,7 @@ import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { Effect, Layer, Redacted } from "effect";
 import { Migrator } from "effect/sql";
 
+import { DatabaseUrl } from "../database-url.ts";
 import { sqlFileMigrations } from "../sql-file-migrations.ts";
 
 const POSTGRES_IMAGE = "postgres:17-alpine";
@@ -14,9 +15,11 @@ const startPostgres = Effect.acquireRelease(
 );
 
 const PgClientOnContainerLayer = Layer.unwrap(
-  Effect.map(startPostgres, (container) =>
-    PgClient.layer({ url: Redacted.make(container.getConnectionUri()) }),
-  ),
+  Effect.map(startPostgres, (container) => {
+    const url = Redacted.make(container.getConnectionUri());
+
+    return Layer.merge(PgClient.layer({ url }), DatabaseUrl.layer(url));
+  }),
 );
 
 const MigrationsLayer = Layer.effectDiscard(Migrator.make({})({ loader: sqlFileMigrations })).pipe(

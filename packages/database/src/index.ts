@@ -1,6 +1,10 @@
 export { BodyRepository } from "./body.repository.ts";
 
+export { CatalogProductRepository } from "./catalog-product.repository.ts";
+
 export { CheckInRepository } from "./check-in.repository.ts";
+
+export { DatabaseUrl } from "./database-url.ts";
 
 export { DiagnosticsRepository } from "./diagnostics.repository.ts";
 
