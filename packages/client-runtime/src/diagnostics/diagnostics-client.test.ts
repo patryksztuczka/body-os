@@ -422,7 +422,7 @@ describe("diagnostics atoms", () => {
         ({ method, url }) => `${method} ${new URL(url).pathname}`,
       );
 
-      assert.deepStrictEqual(paths.toSorted(), [
+      assert.deepStrictEqual(paths.sort(), [
         "GET /api/diagnostics/cockpit",
         "GET /api/diagnostics/cockpit",
         "GET /api/diagnostics/experiments",

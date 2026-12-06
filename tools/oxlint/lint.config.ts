@@ -177,6 +177,17 @@ const lint = {
       },
     },
     {
+      files: [
+        "apps/mobile/src/**",
+        "packages/client-runtime/src/**",
+        "packages/domain/src/**",
+        "packages/ui/src/**",
+      ],
+      rules: {
+        "@body-os/frontend/hermes-builtins": "error",
+      },
+    },
+    {
       files: ["apps/**", "packages/**"],
       rules: {
         "no-restricted-imports": [

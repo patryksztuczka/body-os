@@ -21,7 +21,7 @@ const strength = (correlation: TagCorrelation) => Math.abs(correlation.percentDe
 export const patternsOf = (report: TagCorrelationReport): Patterns => {
   const confirmed = report.correlations
     .filter((correlation) => correlation.status === "ready")
-    .toSorted((left, right) => strength(right) - strength(left));
+    .sort((left, right) => strength(right) - strength(left));
 
   const confirmedTags = new Set(confirmed.map((correlation) => correlation.tag));
   const collecting = new Map<Tag, CollectingTag>();
@@ -41,6 +41,6 @@ export const patternsOf = (report: TagCorrelationReport): Patterns => {
   return {
     minimumRequired: report.minimumRequired,
     confirmed,
-    collecting: [...collecting.values()].toSorted((left, right) => right.nWith - left.nWith),
+    collecting: [...collecting.values()].sort((left, right) => right.nWith - left.nWith),
   };
 };
