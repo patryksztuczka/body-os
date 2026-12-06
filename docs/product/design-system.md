@@ -47,6 +47,7 @@ Każda z 4 zakładek ma własną temperaturę tła (jak w referencji Gestalt), z
 
 - **`haze-dawn` (Dziś / Cockpit):** chłodny błękit przechodzący w lawendę i pudrowy róż (`#4964A7 → #8598D9 → #C3BAE9 → #3D549D` + radial blush `rgb(246,204,230)`).
 - **`haze-mist` (Analiza & Ciało):** spokojna, rozświetlona mgła (`#536DB1 → #8599D1 → #C5C8EB → #667DC2` + radial `rgb(223,191,229)`).
+- **`haze-glow` (Jedzenie):** ciepła poświata dnia (`#5262AE → #9A8FD4 → #E9C6D8 → #5D69B8` + radial blush `rgb(255,214,186)`).
 - **`haze-dusk` (Trening):** głębszy, skupiony wieczorny indygo (`#4B54A5 → #7F78CF → #B7A8E6 → #6671BF` + radial `rgb(246,190,221)`).
 
 _Opcjonalna inteligencja nastroju:_ na ekranie **Dziś**, gdy system wykrywa wyraźny spadek regeneracji, tło delikatnie przechodzi w spokojniejszy, chłodniejszy wariant `mist` — bez alarmistycznej czerwieni na całym ekranie.
@@ -101,7 +102,7 @@ Para fontów prosto z referencji Gestalt (świetnie wspiera polskie znaki diakry
 5. **`CorrelationRow`** — wiersz w karcie: po lewej kafelek `.tile` z efektem (`−13%`, `+7%`), w środku nazwa nawyku + liczność próby (`14 nocy`), po prawej wpływ na biomarkery.
 6. **`LabRangeRow`** — wiersz markera krwi z czystym paskiem zakresu **optymalnego** (nie tylko laboratoryjnego) i punktem aktualnego wyniku.
 7. **`SetTileRow`** — wiersz serii na siłowni: kafelek z numerem serii (kliknięcie animuje check w `--tint-primary`, dokładnie jak animacja potwierdzenia z referencji Gestalt!), w środku ciężar × powtórzenia + poprzedni wynik, po prawej RIR.
-8. **`FloatingIslandTabBar`** — pływająca pigułka nawigacji u dołu (`h: 64px`, `r: 32px`), 4 ikony: **Dziś**, **Analiza**, **Ciało**, **Trening** — na ciemnym szkle, aktywna zakładka rozwija pigułkę i etykietę jedną sprężyną, a ekrany przenikają się na wspólnym tle haze.
+8. **`FloatingIslandTabBar`** — pływająca pigułka nawigacji u dołu (`h: 64px`, `r: 32px`), 5 ikon: **Dziś**, **Analiza**, **Jedzenie**, **Ciało**, **Trening** — na ciemnym szkle, aktywna zakładka rozwija pigułkę i etykietę jedną sprężyną, a ekrany przenikają się na wspólnym tle haze.
 
 ---
 
