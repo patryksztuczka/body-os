@@ -2,6 +2,7 @@ import { CHECK_IN_RANGE_MAX_DAYS } from "@body-os/domain/context/check-in";
 import type { CheckIn } from "@body-os/domain/context/check-in";
 import {
   BASELINE_WINDOW_DAYS,
+  MINIMUM_SAMPLE,
   NightlyRecomputeSummary,
   RecomputeSummary,
 } from "@body-os/domain/diagnostics/diagnostics";
@@ -10,8 +11,17 @@ import type {
   BaselineSignal,
   DailyAssessment,
 } from "@body-os/domain/diagnostics/diagnostics";
-import { DailyAssessmentNotFoundError } from "@body-os/domain/diagnostics/diagnostics.errors";
+import {
+  DailyAssessmentNotFoundError,
+  DiagnosticsPeriodTooLongError,
+} from "@body-os/domain/diagnostics/diagnostics.errors";
 import type { DiagnosticsPeriodInvalidError } from "@body-os/domain/diagnostics/diagnostics.errors";
+import {
+  TAG_CORRELATION_DEFAULT_DAYS,
+  TAG_CORRELATION_MAX_DAYS,
+  TAG_CORRELATION_SIGNALS,
+  TagCorrelationReport,
+} from "@body-os/domain/diagnostics/tag-correlation";
 import type { UserId } from "@body-os/domain/identity/user";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
@@ -20,10 +30,17 @@ import { CheckInsService } from "../context/index.ts";
 import type { CheckInStorageError } from "../context/index.ts";
 import { TelemetryStore } from "../telemetry/index.ts";
 import type { TelemetryStorageError } from "../telemetry/index.ts";
-import { enumeratePeriod, shiftDay, validatePeriod } from "./day-math.ts";
+import {
+  daysBetween,
+  enumeratePeriod,
+  shiftDay,
+  utcDayFromDateTime,
+  validatePeriod,
+} from "./day-math.ts";
 import type { DiagnosticsStorageError } from "./diagnostics.errors.ts";
 import { DiagnosticsStore } from "./diagnostics.store.ts";
 import { evaluateDailyDiagnostics } from "./rules.ts";
+import { computeTagCorrelations } from "./tag-correlations.ts";
 
 const NIGHTLY_JOB_NAME = "diagnostics-nightly";
 
@@ -34,6 +51,11 @@ const NIGHTLY_USER_CONCURRENCY = 4;
 export interface RecomputedDay {
   readonly baselines: ReadonlyArray<Baseline>;
   readonly assessment: DailyAssessment;
+}
+
+export interface TagCorrelationPeriod {
+  readonly from?: Day | undefined;
+  readonly to?: Day | undefined;
 }
 
 export interface DiagnosticsServiceApi {
@@ -82,6 +104,16 @@ export interface DiagnosticsServiceApi {
   ) => Effect.Effect<
     ReadonlyArray<Baseline>,
     DiagnosticsPeriodInvalidError | DiagnosticsStorageError
+  >;
+  readonly getTagCorrelations: (
+    userId: UserId,
+    period: TagCorrelationPeriod,
+  ) => Effect.Effect<
+    TagCorrelationReport,
+    | DiagnosticsPeriodInvalidError
+    | DiagnosticsPeriodTooLongError
+    | TelemetryStorageError
+    | CheckInStorageError
   >;
 }
 
@@ -327,7 +359,40 @@ export class DiagnosticsService extends Context.Service<
       },
     );
 
+    const getTagCorrelations = Effect.fn("DiagnosticsService.getTagCorrelations")(function* (
+      userId: UserId,
+      requested: TagCorrelationPeriod,
+    ) {
+      const to = requested.to ?? utcDayFromDateTime(yield* DateTime.now);
+      const from = requested.from ?? shiftDay(to, -(TAG_CORRELATION_DEFAULT_DAYS - 1));
+      const period = yield* Effect.fromResult(validatePeriod(from, to));
+
+      if (daysBetween(period.from, period.to) + 1 > TAG_CORRELATION_MAX_DAYS) {
+        return yield* new DiagnosticsPeriodTooLongError({
+          from: period.from,
+          to: period.to,
+          maximumDays: TAG_CORRELATION_MAX_DAYS,
+        });
+      }
+
+      const checkInEntries = yield* listCheckInsInChunks(userId, period.from, period.to);
+
+      const telemetry = yield* telemetryStore.listDailyTelemetry(userId, {
+        from: period.from,
+        to: shiftDay(period.to, 1),
+      });
+
+      return new TagCorrelationReport({
+        from: period.from,
+        to: period.to,
+        minimumRequired: MINIMUM_SAMPLE,
+        signals: TAG_CORRELATION_SIGNALS,
+        correlations: computeTagCorrelations({ checkIns: checkInEntries, telemetry }),
+      });
+    });
+
     return {
+      getTagCorrelations,
       recomputeDay,
       recomputePeriod,
       runNightlyRecompute,

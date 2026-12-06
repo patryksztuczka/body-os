@@ -7,6 +7,7 @@ import {
 import { DailyAssessmentNotFoundError } from "@body-os/domain/diagnostics/diagnostics.errors";
 import { UserId } from "@body-os/domain/identity/user";
 import { Day } from "@body-os/domain/telemetry/day";
+import type { DayRange } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
@@ -165,5 +166,72 @@ describe("DiagnosticsService", () => {
         ),
       );
     },
+  );
+});
+
+const withRecordedRanges = (telemetryRanges: Array<DayRange>, checkInRanges: Array<DayRange>) =>
+  DiagnosticsService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(DiagnosticsStore)({}),
+        Layer.mock(TelemetryStore)({
+          listDailyTelemetry: (_userId, range) =>
+            Effect.sync(() => telemetryRanges.push(range)).pipe(Effect.as([])),
+        }),
+        Layer.mock(CheckInsService)({
+          list: (_userId, from, to) =>
+            Effect.sync(() => checkInRanges.push({ from, to })).pipe(Effect.as([])),
+        }),
+      ),
+    ),
+  );
+
+describe("DiagnosticsService.getTagCorrelations", () => {
+  it.effect("defaults to the 90 Days that end today and reads the Night after the last one", () => {
+    const telemetryRanges: Array<DayRange> = [];
+    const checkInRanges: Array<DayRange> = [];
+
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-06T10:00:00.000Z"));
+      const service = yield* DiagnosticsService;
+
+      const report = yield* service.getTagCorrelations(alice, {});
+
+      assert.strictEqual(report.from, "2026-09-08");
+      assert.strictEqual(report.to, "2026-12-06");
+      assert.strictEqual(report.minimumRequired, 7);
+      assert.deepStrictEqual(report.correlations, []);
+      assert.deepStrictEqual(checkInRanges, [{ from: "2026-09-08", to: "2026-12-06" }]);
+      assert.deepStrictEqual(telemetryRanges, [{ from: "2026-09-08", to: "2026-12-07" }]);
+    }).pipe(Effect.provide(withRecordedRanges(telemetryRanges, checkInRanges)));
+  });
+
+  it.effect("refuses a range that ends before it starts or spans more than 366 Days", () =>
+    Effect.gen(function* () {
+      const service = yield* DiagnosticsService;
+
+      const reversed = yield* Effect.flip(
+        service.getTagCorrelations(alice, {
+          from: Day.make("2026-12-06"),
+          to: Day.make("2026-12-01"),
+        }),
+      );
+
+      const tooLong = yield* Effect.flip(
+        service.getTagCorrelations(alice, {
+          from: Day.make("2025-12-05"),
+          to: Day.make("2026-12-06"),
+        }),
+      );
+
+      const longest = yield* service.getTagCorrelations(alice, {
+        from: Day.make("2025-12-06"),
+        to: Day.make("2026-12-06"),
+      });
+
+      assert.strictEqual(reversed._tag, "DiagnosticsPeriodInvalidError");
+      assert.strictEqual(tooLong._tag, "DiagnosticsPeriodTooLongError");
+      assert.strictEqual(longest.from, "2025-12-06");
+    }).pipe(Effect.provide(withRecordedRanges([], []))),
   );
 });
