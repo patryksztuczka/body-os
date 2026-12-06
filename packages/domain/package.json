@@ -1,0 +1,12 @@
+{
+  "name": "@body-os/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@body-os/capability": "workspace:*",
+    "effect": "catalog:"
+  }
+}

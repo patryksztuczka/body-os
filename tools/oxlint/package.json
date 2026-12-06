@@ -1,0 +1,24 @@
+{
+  "name": "@body-os/oxlint-plugins",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./anti-slop": "./anti-slop/index.ts",
+    "./anti-slop-effect": "./anti-slop/effect/index.ts",
+    "./effect": "./body-os/effect/index.ts",
+    "./no-comments": "./body-os/no-comments/index.ts",
+    "./suppressions": "./body-os/suppressions/index.ts",
+    "./test-hygiene": "./body-os/test-hygiene/index.ts",
+    "./frontend": "./body-os/frontend/index.ts",
+    "./lint.config": "./lint.config.ts"
+  },
+  "scripts": {
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
