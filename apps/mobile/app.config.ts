@@ -36,7 +36,7 @@ export const appVariant = (value: string | undefined): AppVariant => {
   );
 };
 
-const WHITE = "#ffffff";
+const HAZE = "#4964a7";
 
 const HEALTH_SHARE_USAGE =
   "body-os czyta wagę, którą Mi Fitness zapisuje w Apple Health, i liczy z niej trend wagi.";
@@ -69,13 +69,13 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
     },
     android: {
       package: identifier,
-      adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: WHITE },
+      adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: HAZE },
     },
     plugins: [
       "expo-secure-store",
       [
         "expo-splash-screen",
-        { image: "./assets/splash-icon.png", imageWidth: 200, backgroundColor: WHITE },
+        { image: "./assets/splash-icon.png", imageWidth: 200, backgroundColor: HAZE },
       ],
     ],
     extra: { appVariant: variant, apiUrl: apiUrl ?? null },

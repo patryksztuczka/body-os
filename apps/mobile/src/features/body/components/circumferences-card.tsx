@@ -140,7 +140,7 @@ export const CircumferencesCard = ({
                 value={entries[site] ?? ""}
                 onChangeText={(text) => setEntries((current) => ({ ...current, [site]: text }))}
                 placeholder={Option.match(latest(site), {
-                  onNone: () => undefined,
+                  onNone: () => m.body_cm_unit(),
                   onSome: (circumference) =>
                     m.body_cm({ value: formatDecimal(circumference.centimetres, 1) }),
                 })}

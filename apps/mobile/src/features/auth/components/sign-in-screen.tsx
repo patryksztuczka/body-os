@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import type { ComponentRef, ReactNode } from "react";
 import {
-  Image,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -12,8 +11,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import appIcon from "../../../../assets/icon.png";
 import { m } from "../../../paraglide/messages.js";
+import { BrandMark } from "../../../shared/ui/brand-mark.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { HeroCard } from "../../../shared/ui/card.tsx";
 import { Glass } from "../../../shared/ui/glass.tsx";
@@ -26,7 +25,6 @@ import { clearSessionExpired, useSessionExpired } from "../api/session.ts";
 import { PasswordVisibilityIcon } from "./password-visibility-icon.tsx";
 
 const styles = StyleSheet.create({
-  appIcon: { width: 60, height: 60, borderRadius: 14 },
   appIconFrame: {
     borderRadius: 14,
     boxShadow: "0 18px 30px -14px rgba(20, 30, 90, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.25)",
@@ -168,7 +166,7 @@ export const SignInForm = ({ expired, signIn }: SignInFormProps) => {
         >
           <View className="items-center gap-[22px] px-4 pb-9">
             <View style={styles.appIconFrame}>
-              <Image source={appIcon} style={styles.appIcon} accessibilityIgnoresInvertColors />
+              <BrandMark size={60} />
             </View>
             <View className="items-center gap-2.5">
               <Typography variant="display" className="text-center" accessibilityRole="header">
@@ -203,6 +201,8 @@ export const SignInForm = ({ expired, signIn }: SignInFormProps) => {
                 returnKeyType="next"
                 submitBehavior="submit"
                 onSubmitEditing={() => passwordInput.current?.focus()}
+                placeholder={m.auth_email_placeholder()}
+                placeholderTextColor={palette.inkSecondary}
                 accessibilityLabel={m.auth_email()}
                 testID="sign-in-email"
               />
@@ -224,6 +224,8 @@ export const SignInForm = ({ expired, signIn }: SignInFormProps) => {
                   textContentType="password"
                   returnKeyType="go"
                   onSubmitEditing={() => void submit()}
+                  placeholder={m.auth_password_placeholder()}
+                  placeholderTextColor={palette.inkSecondary}
                   accessibilityLabel={m.auth_password()}
                   testID="sign-in-password"
                 />

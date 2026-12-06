@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#141414"/><circle cx="16" cy="16" r="6" fill="#ef8a2f"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="face" x1="512" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c3bae9"/>
+      <stop offset="0.24" stop-color="#8598d9"/>
+      <stop offset="0.62" stop-color="#4964a7"/>
+      <stop offset="1" stop-color="#3d549d"/>
+    </linearGradient>
+    <radialGradient id="blush" cx="400" cy="92" r="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6cce6" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#f6cce6" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="lens"><circle cx="256" cy="256" r="112"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#face)"/>
+  <rect width="512" height="512" rx="116" fill="url(#blush)"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#fdfdff" stroke-width="40"/>
+  <g clip-path="url(#lens)">
+    <rect x="140" y="140" width="232" height="232" fill="#fdfdff" fill-opacity="0.2"/>
+    <path d="M130 262 C172 214 214 214 256 256 S340 298 382 250 L382 382 L130 382 Z" fill="#fdfdff"/>
+  </g>
+</svg>
