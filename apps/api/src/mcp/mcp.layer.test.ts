@@ -2,6 +2,7 @@ import { AccessTokenUserNotFoundError, Auth } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
 import { BodyService } from "@body-os/core/body";
 import { CheckInsService } from "@body-os/core/context";
+import { DiagnosticsService, ExperimentsService } from "@body-os/core/diagnostics";
 import { TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
@@ -58,6 +59,8 @@ const serve = (auth: Layer.Layer<Auth>) =>
         Layer.provide(CheckInsServiceFake),
         Layer.provide(Layer.mock(TelemetryService)({})),
         Layer.provide(Layer.mock(TrainingService)({})),
+        Layer.provide(Layer.mock(DiagnosticsService)({})),
+        Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(auth),
         Layer.provide(layerSubprocess().pipe(Layer.provide(NodeServices.layer))),
       ),
@@ -107,44 +110,52 @@ describe("McpLayer with access tokens", () => {
     }),
   );
 
-  it.effect("lists the Identity, Body, Context, Telemetry and Training tools and code mode", () =>
-    Effect.gen(function* () {
-      const handler = yield* serve(AuthWithAccessTokens);
+  it.effect(
+    "lists the Identity, Body, Context, Telemetry, Training and Diagnostics tools and code mode",
+    () =>
+      Effect.gen(function* () {
+        const handler = yield* serve(AuthWithAccessTokens);
 
-      const { result } = yield* read(
-        ToolList,
-        yield* send(handler, listTools("Bearer alice-token")),
-      );
+        const { result } = yield* read(
+          ToolList,
+          yield* send(handler, listTools("Bearer alice-token")),
+        );
 
-      assert.deepStrictEqual(
-        result.tools.map((tool) => tool.name),
-        [
-          "getCurrentUser",
-          "setBodyProfile",
-          "logBodyMeasurement",
-          "logLabResults",
-          "getBodyAndLabs",
-          "body_os.log_daily_context",
-          "body_os.get_check_in",
-          "body_os.list_check_ins",
-          "body_os.list_tags",
-          "body_os.sync_telemetry_now",
-          "body_os.get_biomarker_series",
-          "listExercises",
-          "createExercise",
-          "listTemplates",
-          "createTemplate",
-          "updateTemplate",
-          "removeTemplate",
-          "getPreviousPerformance",
-          "getTemplatePreviousPerformance",
-          "logStrengthSession",
-          "getTrainingLoad",
-          "search",
-          "execute",
-        ],
-      );
-    }),
+        assert.deepStrictEqual(
+          result.tools.map((tool) => tool.name),
+          [
+            "getCurrentUser",
+            "setBodyProfile",
+            "logBodyMeasurement",
+            "logLabResults",
+            "getBodyAndLabs",
+            "body_os.log_daily_context",
+            "body_os.get_check_in",
+            "body_os.list_check_ins",
+            "body_os.list_tags",
+            "body_os.sync_telemetry_now",
+            "body_os.get_biomarker_series",
+            "listExercises",
+            "createExercise",
+            "listTemplates",
+            "createTemplate",
+            "updateTemplate",
+            "removeTemplate",
+            "getPreviousPerformance",
+            "getTemplatePreviousPerformance",
+            "logStrengthSession",
+            "getTrainingLoad",
+            "body_os.get_tag_correlations",
+            "body_os.start_experiment",
+            "body_os.list_experiments",
+            "body_os.log_experiment_adherence",
+            "body_os.get_experiment_report",
+            "body_os.end_experiment",
+            "search",
+            "execute",
+          ],
+        );
+      }),
   );
 
   it.effect("runs a tool for the Current User the access token names", () =>

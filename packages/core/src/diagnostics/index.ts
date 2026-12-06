@@ -28,9 +28,25 @@ export type { DiagnosticsServiceError } from "./diagnostics.errors.ts";
 
 export { DiagnosticsService } from "./diagnostics.service.ts";
 
-export type { DiagnosticsServiceApi, RecomputedDay } from "./diagnostics.service.ts";
+export type {
+  DiagnosticsServiceApi,
+  RecomputedDay,
+  TagCorrelationPeriod,
+} from "./diagnostics.service.ts";
 
 export { DiagnosticsStore } from "./diagnostics.store.ts";
+
+export { computeExperimentReport, validateExperimentPeriod } from "./experiment-report.ts";
+
+export type { ExperimentReportInput } from "./experiment-report.ts";
+
+export { ExperimentStore } from "./experiment.store.ts";
+
+export type { AdherenceRecord, ExperimentRecord, ExperimentStoreApi } from "./experiment.store.ts";
+
+export { ExperimentsService } from "./experiments.service.ts";
+
+export type { ExperimentsServiceApi } from "./experiments.service.ts";
 
 export type { DiagnosticsStoreApi } from "./diagnostics.store.ts";
 
@@ -48,3 +64,7 @@ export type {
   EvaluateDailyDiagnosticsInput,
   EvaluatedDailyDiagnostics,
 } from "./rules.ts";
+
+export { computeTagCorrelations } from "./tag-correlations.ts";
+
+export type { TagCorrelationInput } from "./tag-correlations.ts";
