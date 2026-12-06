@@ -13,6 +13,7 @@ import {
   FoodEntriesService,
   NutritionGoalsService,
   ProductsService,
+  RecipesService,
 } from "@body-os/core/nutrition";
 import { TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
@@ -75,6 +76,7 @@ const serve = (auth: Layer.Layer<Auth>) =>
         Layer.provide(Layer.mock(FoodEntriesService)({})),
         Layer.provide(Layer.mock(FoodDaysService)({})),
         Layer.provide(Layer.mock(NutritionGoalsService)({})),
+        Layer.provide(Layer.mock(RecipesService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(Layer.mock(EnergyBalanceService)({})),
@@ -180,6 +182,11 @@ describe("McpLayer with access tokens", () => {
             "body_os.close_food_day",
             "body_os.reopen_food_day",
             "body_os.set_nutrition_goal",
+            "body_os.create_recipe",
+            "body_os.update_recipe",
+            "body_os.delete_recipe",
+            "body_os.list_recipes",
+            "body_os.create_recipe_from_meal",
             "body_os.get_daily_cockpit",
             "body_os.diagnose_period",
             "body_os.get_tag_correlations",

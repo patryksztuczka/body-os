@@ -12,6 +12,7 @@ import {
   FoodEntriesService,
   NutritionGoalsService,
   ProductsService,
+  RecipesService,
 } from "@body-os/core/nutrition";
 import { TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
@@ -48,6 +49,7 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
         Layer.provide(Layer.mock(FoodEntriesService)({})),
         Layer.provide(Layer.mock(FoodDaysService)({})),
         Layer.provide(Layer.mock(NutritionGoalsService)({})),
+        Layer.provide(Layer.mock(RecipesService)({})),
         Layer.provide(Layer.mock(DiagnosticsService)({})),
         Layer.provide(Layer.mock(ExperimentsService)({})),
         Layer.provide(Layer.mock(EnergyBalanceService)({})),

@@ -69,6 +69,7 @@ const correctedSkyrValues = {
 
 const namesIn = (section: FoodSearchSection) =>
   FoodSearchSection.match(section, {
+    RecipesSection: ({ recipes }) => recipes.map(({ name }) => name),
     PersonalProductsSection: ({ products }) => products.map(({ name }) => name),
     EatenBeforeSection: ({ foods }) => foods.map(({ food }) => food.name),
     CatalogSection: ({ products }) => products.map(({ name }) => name),
@@ -117,6 +118,7 @@ describe("Nutrition capabilities on Postgres", () => {
         assert.deepStrictEqual(
           search.sections.map((section) =>
             FoodSearchSection.match(section, {
+              RecipesSection: ({ count }) => [section._tag, count, []],
               PersonalProductsSection: ({ count }) => [section._tag, count, []],
               EatenBeforeSection: ({ count }) => [section._tag, count, []],
               CatalogSection: ({ count, products }) => [
@@ -127,6 +129,7 @@ describe("Nutrition capabilities on Postgres", () => {
             }),
           ),
           [
+            ["RecipesSection", 0, []],
             ["PersonalProductsSection", 0, []],
             ["EatenBeforeSection", 0, []],
             ["CatalogSection", 2, [["Skyr naturalny", "Open Food Facts"]]],
@@ -254,11 +257,13 @@ describe("Nutrition capabilities on Postgres", () => {
           [["Opakowanie", 200]],
         );
         assert.deepStrictEqual(names(alices), [
+          ["RecipesSection", []],
           ["PersonalProductsSection", ["Twaróg domowy"]],
           ["EatenBeforeSection", []],
           ["CatalogSection", ["Twaróg półtłusty"]],
         ]);
         assert.deepStrictEqual(names(bobs), [
+          ["RecipesSection", []],
           ["PersonalProductsSection", []],
           ["EatenBeforeSection", []],
           ["CatalogSection", ["Twaróg półtłusty"]],
@@ -389,6 +394,7 @@ describe("Nutrition capabilities on Postgres", () => {
             ["PersonalProduct", 64],
           );
           assert.deepStrictEqual(names(searched), [
+            ["RecipesSection", []],
             ["PersonalProductsSection", ["Skyr naturalny"]],
             ["EatenBeforeSection", []],
             ["CatalogSection", ["Skyr waniliowy"]],
@@ -412,6 +418,7 @@ describe("Nutrition capabilities on Postgres", () => {
             yield* send(handler, api("session=bob", "/products?query=skyr%20naturalny")),
           )).sections.flatMap(
             FoodSearchSection.match({
+              RecipesSection: () => [],
               PersonalProductsSection: ({ products }) => products,
               EatenBeforeSection: () => [],
               CatalogSection: () => [],

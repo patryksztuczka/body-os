@@ -2,13 +2,13 @@ import { CatalogImportStore } from "@body-os/core/nutrition";
 import { CatalogImportRepository } from "@body-os/database/catalog-import";
 import { catalogProductRecord } from "@body-os/database/testing";
 import { Barcode } from "@body-os/domain/nutrition/catalog-product";
-import { FoodReference } from "@body-os/domain/nutrition/food";
+import { foodReferenceOf } from "@body-os/domain/nutrition/food";
+import type { Food } from "@body-os/domain/nutrition/food";
 import { DayClosure, FoodDay, FoodDaySummary } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry } from "@body-os/domain/nutrition/food-entry";
+import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { FoodSearch, FoodSearchSection } from "@body-os/domain/nutrition/food-search";
 import { NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
-import { referenceOf } from "@body-os/domain/nutrition/product";
-import type { Product } from "@body-os/domain/nutrition/product";
 import { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Schema, Stream } from "effect";
@@ -399,8 +399,9 @@ describe("Food Days on Postgres", () => {
           );
 
           const [twarog] = searched.result.structuredContent.sections.flatMap(
-            (section): ReadonlyArray<Product> =>
+            (section): ReadonlyArray<Food> =>
               FoodSearchSection.match(section, {
+                RecipesSection: ({ recipes }) => recipes,
                 PersonalProductsSection: ({ products }) => products,
                 EatenBeforeSection: ({ foods }) => foods.map(({ food }) => food),
                 CatalogSection: ({ products }) => products,
@@ -415,7 +416,7 @@ describe("Food Days on Postgres", () => {
                 entries: [
                   {
                     id: entryId(40),
-                    food: twarog === undefined ? null : referenceOf(twarog),
+                    food: twarog === undefined ? null : foodReferenceOf(twarog),
                     amount: 200,
                     meal: "dinner",
                   },
@@ -475,6 +476,7 @@ describe("Food Days on Postgres", () => {
         assert.deepStrictEqual(
           search.sections.map((section) =>
             FoodSearchSection.match(section, {
+              RecipesSection: ({ count }) => [section._tag, count],
               PersonalProductsSection: ({ count }) => [section._tag, count],
               EatenBeforeSection: ({ count, foods }) => [
                 section._tag,
@@ -489,6 +491,7 @@ describe("Food Days on Postgres", () => {
             }),
           ),
           [
+            ["RecipesSection", 0],
             ["PersonalProductsSection", 0],
             ["EatenBeforeSection", 1, ["Skyr naturalny 150"]],
             ["CatalogSection", 0, []],

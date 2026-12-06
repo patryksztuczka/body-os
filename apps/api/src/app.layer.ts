@@ -14,6 +14,7 @@ import {
   FoodEntriesService,
   NutritionGoalsService,
   ProductsService,
+  RecipesService,
 } from "@body-os/core/nutrition";
 import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
 import { TrainingService } from "@body-os/core/training";
@@ -29,6 +30,7 @@ import {
   NutritionGoalRepository,
   PersonalProductRepository,
   ProviderConnectionRepository,
+  RecipeRepository,
   ServingRepository,
   TelemetryDatabaseLayer,
   TelemetryRepository,
@@ -55,6 +57,7 @@ const NutritionLayer = Layer.mergeAll(
   FavouritesService.layer,
   FoodEntriesService.layer,
   FoodDaysService.layer,
+  RecipesService.layer,
 ).pipe(
   Layer.provideMerge(NutritionGoalsService.layer),
   Layer.provideMerge(ProductsService.layer),
@@ -67,6 +70,7 @@ const NutritionLayer = Layer.mergeAll(
       FoodEntryRepository.layer,
       DayClosureRepository.layer,
       NutritionGoalRepository.layer,
+      RecipeRepository.layer,
     ),
   ),
 );
