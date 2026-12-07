@@ -15,6 +15,12 @@ const styles = StyleSheet.create({
   add: { boxShadow: "0 6px 10px -6px rgba(67, 85, 199, 0.9)" },
 });
 
+export type RowAction = {
+  readonly name: string;
+  readonly label: string;
+  readonly run: () => void;
+};
+
 type FoodRowProps = {
   readonly name: string;
   readonly query: string;
@@ -23,6 +29,9 @@ type FoodRowProps = {
   readonly first: boolean;
   readonly onOpen: () => void;
   readonly onQuickAdd: () => void;
+  readonly quickAddLabel?: string | undefined;
+  readonly onLongPress?: (() => void) | undefined;
+  readonly actions?: ReadonlyArray<RowAction> | undefined;
   readonly testID: string;
 };
 
@@ -34,6 +43,9 @@ export const FoodRow = ({
   first,
   onOpen,
   onQuickAdd,
+  quickAddLabel,
+  onLongPress,
+  actions = [],
   testID,
 }: FoodRowProps) => (
   <View
@@ -45,8 +57,13 @@ export const FoodRow = ({
     <Pressable
       className="flex-1 flex-row items-center gap-3 py-3 active:opacity-70"
       onPress={onOpen}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={m.food_entry_open({ name, kcal: formatWhole(kcal) })}
+      accessibilityActions={actions.map((action) => ({ name: action.name, label: action.label }))}
+      onAccessibilityAction={(event) =>
+        actions.find((action) => action.name === event.nativeEvent.actionName)?.run()
+      }
       testID={testID}
     >
       <View className="flex-1 gap-0.5">
@@ -81,7 +98,7 @@ export const FoodRow = ({
       onPress={onQuickAdd}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={m.food_add_quick({ name })}
+      accessibilityLabel={quickAddLabel ?? m.food_add_quick({ name })}
       testID={`${testID}-add`}
     >
       <Icon name="plus" color={palette.inkOnHaze} size={14} />

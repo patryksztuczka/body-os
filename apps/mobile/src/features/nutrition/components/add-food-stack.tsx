@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { AddFoodSheet } from "./add-food-sheet.tsx";
 import { BarcodeScannerScreen } from "./barcode-scanner-screen.tsx";
 import { ProductFormScreen } from "./product-form-screen.tsx";
+import { RecipeScreen } from "./recipe-screen.tsx";
 import { ServingScreen } from "./serving-screen.tsx";
 
 export const AddFoodStack = createNativeStackNavigator({
@@ -18,5 +19,7 @@ export const AddFoodStack = createNativeStackNavigator({
       screen: ProductFormScreen,
       options: { presentation: "modal" },
     },
+    FoodRecipe: RecipeScreen,
+    FoodIngredient: AddFoodSheet,
   },
 });

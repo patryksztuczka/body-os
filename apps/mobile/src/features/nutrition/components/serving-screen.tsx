@@ -131,7 +131,7 @@ const ServingEditor = ({
   const [timing, setTiming] = useState(false);
   const [naming, setNaming] = useState(false);
   const { favourite, toggle } = useStar(food);
-  const target = session.target;
+  const mealTarget = FoodTarget.$is("Meal")(session.target) ? session.target : undefined;
   const product = productOf(food);
   const intake = intakeOfPortion(food, draft);
 
@@ -147,7 +147,7 @@ const ServingEditor = ({
 
   const add = () =>
     void picked.add([pickOf(food, draft)]).then((added) => {
-      if (added) navigation.goBack();
+      if (added && mealTarget !== undefined) navigation.goBack();
     });
 
   const label = typing
@@ -156,15 +156,21 @@ const ServingEditor = ({
         basis: food.nutritionBasis,
         kcal: formatWhole(intake.calories),
       })
-    : addToMealLabel[target.meal]();
+    : mealTarget === undefined
+      ? m.food_ingredient_add()
+      : addToMealLabel[mealTarget.meal]();
 
   return (
     <FoodStackFrame
-      title={m.food_serving_title({
-        meal: mealName[target.meal](),
-        time: clockText(picked.clock),
-      })}
-      onTitle={() => setTiming(true)}
+      title={
+        mealTarget === undefined
+          ? m.food_ingredient_serving_title()
+          : m.food_serving_title({
+              meal: mealName[mealTarget.meal](),
+              time: clockText(picked.clock),
+            })
+      }
+      onTitle={mealTarget === undefined ? undefined : () => setTiming(true)}
       onBack={() => navigation.goBack()}
       testID="food-serving-screen"
       trailing={
@@ -224,7 +230,7 @@ const ServingEditor = ({
           onTyping={setTyping}
           footnote={per100Line(food)}
         />
-        {picked.foodDay === undefined ? undefined : (
+        {picked.foodDay === undefined || mealTarget === undefined ? undefined : (
           <AfterCard foodDay={picked.foodDay} adding={intake} />
         )}
         {product === undefined ? undefined : (
@@ -248,18 +254,23 @@ const ServingEditor = ({
           </Text>
         )}
       </View>
-      <MealTimeSheet
-        open={timing}
-        dayLabel={dayShortLabel(target.day, dayOf(localNow()))}
-        initial={{ meal: target.meal, clock: picked.clock }}
-        picksMeal
-        onClose={() => setTiming(false)}
-        onDone={({ meal, clock }) => {
-          haptics.selection();
-          setSession({ ...session, target: FoodTarget.Meal({ day: target.day, meal, clock }) });
-          setTiming(false);
-        }}
-      />
+      {mealTarget === undefined ? undefined : (
+        <MealTimeSheet
+          open={timing}
+          dayLabel={dayShortLabel(mealTarget.day, dayOf(localNow()))}
+          initial={{ meal: mealTarget.meal, clock: picked.clock }}
+          picksMeal
+          onClose={() => setTiming(false)}
+          onDone={({ meal, clock }) => {
+            haptics.selection();
+            setSession({
+              ...session,
+              target: FoodTarget.Meal({ day: mealTarget.day, meal, clock }),
+            });
+            setTiming(false);
+          }}
+        />
+      )}
       {product === undefined ? undefined : (
         <NewServingSheet
           open={naming}

@@ -168,7 +168,7 @@ const MealContent = ({ foodDay, meal, shown }: MealContentProps) => {
       <View className="flex-row gap-2">
         <GlassButton
           label={m.food_meal_save_recipe()}
-          onPress={() => flows.saveMealAsRecipe(target)}
+          onPress={() => flows.saveMealAsRecipe(target, entries)}
           disabled={entries.length === 0}
           testID="food-meal-save-recipe"
         />

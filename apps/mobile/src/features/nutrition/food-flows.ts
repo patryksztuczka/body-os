@@ -1,3 +1,4 @@
+import type { FoodDayEntry } from "@body-os/domain/nutrition/food-day";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import type { Product } from "@body-os/domain/nutrition/product";
 import type { Day } from "@body-os/domain/telemetry/day";
@@ -7,7 +8,7 @@ export type MealTarget = { readonly day: Day; readonly meal: Meal };
 
 export type FoodFlows = {
   readonly addFood: (target: MealTarget) => void;
-  readonly saveMealAsRecipe: (target: MealTarget) => void;
+  readonly saveMealAsRecipe: (target: MealTarget, entries: ReadonlyArray<FoodDayEntry>) => void;
   readonly openExpenditure: (day: Day) => void;
   readonly setGoal: () => void;
   readonly scanBarcode: () => void;

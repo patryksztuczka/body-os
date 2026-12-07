@@ -10,6 +10,7 @@ import { FoodFlowsProvider, unbuiltFoodFlows } from "../food-flows.ts";
 import type { FoodFlows } from "../food-flows.ts";
 import { mealTargetOf } from "../food-target.ts";
 import { ProductFormStart } from "../product-draft.ts";
+import { draftOfMeal, recipeDraft } from "../recipe-draft.ts";
 
 export const NutritionFlows = ({ children }: { readonly children: ReactNode }) => {
   const navigation = useNavigation();
@@ -23,12 +24,18 @@ export const NutritionFlows = ({ children }: { readonly children: ReactNode }) =
     navigation.navigate("FoodAdd", { screen: "FoodProduct" });
   };
 
+  const setRecipeDraft = useAtomSet(recipeDraft);
+
   const flows: FoodFlows = {
     ...unbuiltFoodFlows,
     addFood: (target) => {
       setSession(sessionFor(mealTargetOf(target)));
       setSearch("");
       navigation.navigate("FoodAdd", { screen: "FoodAddSheet" });
+    },
+    saveMealAsRecipe: (target, entries) => {
+      setRecipeDraft(draftOfMeal(target, entries));
+      navigation.navigate("FoodAdd", { screen: "FoodRecipe" });
     },
     openExpenditure: (day) => navigation.navigate("FoodExpenditure", { day }),
     setGoal: () =>

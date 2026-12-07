@@ -55,8 +55,12 @@ export const foodUnitsOf = (food: Food, portion: Portion): ReadonlyArray<EntryUn
 
 export const pickOf = (food: Food, portion: Portion): PickedFood => ({
   food: foodReferenceOf(food),
+  name: food.name,
+  brand: brandOf(food),
   amount: amountOf(portion),
   serving: servingOf(portion),
+  nutritionBasis: food.nutritionBasis,
+  nutritionValues: food.nutritionValues,
 });
 
 export const intakeOfPortion = (food: Food, portion: Portion): Intake =>

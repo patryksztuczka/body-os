@@ -18,9 +18,9 @@ import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
-import type { AddFoodSession } from "../add-food-session.ts";
 import { dayTitle, previousDay } from "../calendar.ts";
 import { formatWhole, mealOf } from "../food-day-view.ts";
+import type { MealFoodTarget } from "../food-target.ts";
 import { copyButtonLabel, copyIntoLabel, mealName } from "../labels.ts";
 import { SegmentedTabs } from "./segmented-tabs.tsx";
 import type { AddPicked } from "./use-add-picked.ts";
@@ -90,17 +90,17 @@ const EntryRow = ({
 );
 
 type CopyFormProps = {
-  readonly session: AddFoodSession;
+  readonly target: MealFoodTarget;
   readonly picked: AddPicked;
   readonly onClose: () => void;
 };
 
-const CopyForm = ({ session, picked, onClose }: CopyFormProps) => {
+const CopyForm = ({ target, picked, onClose }: CopyFormProps) => {
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
-  const yesterday = previousDay(session.target.day);
+  const yesterday = previousDay(target.day);
   const result = useAtomValue(foodDayAtom(yesterday));
-  const [source, setSource] = useState<Meal>(session.target.meal);
+  const [source, setSource] = useState<Meal>(target.meal);
   const [unticked, setUnticked] = useState<ReadonlyArray<FoodEntryId>>([]);
 
   const entries = AsyncResult.isSuccess(result)
@@ -124,8 +124,12 @@ const CopyForm = ({ session, picked, onClose }: CopyFormProps) => {
       .add(
         Arr.map(chosen, (entry) => ({
           food: entry.food,
+          name: entry.name,
+          brand: entry.brand,
           amount: entry.amount,
           serving: entry.serving,
+          nutritionBasis: entry.nutritionBasis,
+          nutritionValues: entry.nutritionValues,
         })),
       )
       .then((added) => {
@@ -151,7 +155,7 @@ const CopyForm = ({ session, picked, onClose }: CopyFormProps) => {
           className="font-sans text-[13px] leading-[17px] text-ink-secondary"
           testID="food-copy-subtitle"
         >
-          {copyIntoLabel[session.target.meal]({
+          {copyIntoLabel[target.meal]({
             day: dayTitle(yesterday, dayOf(localNow())),
           })}
         </Text>

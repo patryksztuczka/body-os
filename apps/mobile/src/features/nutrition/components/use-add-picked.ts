@@ -4,6 +4,7 @@ import type { Food } from "@body-os/domain/nutrition/food";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { Array as Arr, Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
@@ -12,10 +13,12 @@ import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { addFoodSession } from "../add-food-session.ts";
 import type { AddFoodSession } from "../add-food-session.ts";
+import { clockOf } from "../clock.ts";
 import type { Clock } from "../clock.ts";
 import { defaultPortionOf, pickOf, recentOf } from "../food-portion.ts";
 import { clockFor, FoodTarget, toLog } from "../food-target.ts";
 import type { PickedFood } from "../food-target.ts";
+import { ingredientOfPick, recipeDraft, withIngredients } from "../recipe-draft.ts";
 import { failureReason } from "./nutrition-failure.ts";
 
 export type AddPicked = {
@@ -26,22 +29,32 @@ export type AddPicked = {
   readonly failure: string | undefined;
   readonly add: (picks: Arr.NonEmptyReadonlyArray<PickedFood>) => Promise<boolean>;
   readonly quickAdd: (food: Food) => void;
+  readonly addOneServing: (food: Food) => void;
 };
 
 export const useAddPicked = (session: AddFoodSession): AddPicked => {
   const haptics = useHaptics();
+  const navigation = useNavigation();
   const [now] = useState(localNow);
   const setSession = useAtomSet(addFoodSession);
+  const setDraft = useAtomSet(recipeDraft);
   const [logging, log] = useAtom(logFood, { mode: "promiseExit" });
   const [failure, setFailure] = useState<string | undefined>(undefined);
 
-  const foodDay = AsyncResult.getOrElse(
-    useAtomValue(foodDayAtom(session.target.day)),
-    () => undefined,
-  );
+  const today = dayOf(now);
 
+  const day = FoodTarget.$match(session.target, {
+    Meal: (target) => target.day,
+    Ingredient: () => today,
+  });
+
+  const foodDay = AsyncResult.getOrElse(useAtomValue(foodDayAtom(day)), () => undefined);
   const recents = AsyncResult.getOrElse(useAtomValue(recentFoods), () => []);
-  const clock = clockFor(session.target, foodDay, now, dayOf(now));
+
+  const clock = FoodTarget.$match(session.target, {
+    Meal: (target) => clockFor(target, foodDay, now, today),
+    Ingredient: () => clockOf(now),
+  });
 
   const add = (picks: Arr.NonEmptyReadonlyArray<PickedFood>) =>
     FoodTarget.$match(session.target, {
@@ -64,6 +77,13 @@ export const useAddPicked = (session: AddFoodSession): AddPicked => {
 
           return true;
         }),
+      Ingredient: () => {
+        haptics.success();
+        setDraft((draft) => withIngredients(draft, Arr.map(picks, ingredientOfPick)));
+        navigation.dispatch(StackActions.popTo("FoodRecipe"));
+
+        return Promise.resolve(true);
+      },
     });
 
   const quickAdd = (food: Food) => {
@@ -72,5 +92,16 @@ export const useAddPicked = (session: AddFoodSession): AddPicked => {
     void add([pickOf(food, portion)]);
   };
 
-  return { clock, foodDay, recents, adding: logging.waiting, failure, add, quickAdd };
+  const addOneServing = (food: Food) => void add([pickOf(food, defaultPortionOf(food, undefined))]);
+
+  return {
+    clock,
+    foodDay,
+    recents,
+    adding: logging.waiting,
+    failure,
+    add,
+    quickAdd,
+    addOneServing,
+  };
 };

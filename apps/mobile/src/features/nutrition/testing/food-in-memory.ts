@@ -6,6 +6,8 @@ import {
   CatalogProduct,
   ProductName,
 } from "@body-os/domain/nutrition/catalog-product";
+import { brandOf } from "@body-os/domain/nutrition/food";
+import type { Food } from "@body-os/domain/nutrition/food";
 import { DayClosure, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import {
   dayOfEatenAt,
@@ -13,7 +15,7 @@ import {
   FoodEntryId,
   LoggedServing,
 } from "@body-os/domain/nutrition/food-entry";
-import { FoodReference } from "@body-os/domain/nutrition/food-reference";
+import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { CatalogSection, FoodSearch } from "@body-os/domain/nutrition/food-search";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import { derivedTargets, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
@@ -24,6 +26,8 @@ import {
 } from "@body-os/domain/nutrition/nutrition.errors";
 import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
 import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
+import { Ingredient, ingredientOfEntry, recipeOf } from "@body-os/domain/nutrition/recipe";
+import type { NewIngredient, Recipe, RecipeDetails } from "@body-os/domain/nutrition/recipe";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { Day } from "@body-os/domain/telemetry/day";
 import { DateTime, Effect, Option } from "effect";
@@ -126,9 +130,12 @@ export const productOf = (spec: ProductSpec): CatalogProduct =>
 export type FoodShelf = {
   readonly recents: ReadonlyArray<RecentFood>;
   readonly catalog: ReadonlyArray<CatalogProduct>;
+  readonly recipes?: ReadonlyArray<Recipe>;
 };
 
 const emptyShelf: FoodShelf = { recents: [], catalog: [] };
+
+export const NEW_RECIPE_ID = RecipeId.make("7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
 
 export type FoodCalls = Array<string>;
 
@@ -136,7 +143,11 @@ type FoodStore = {
   entries: ReadonlyArray<FoodEntry>;
   personal: ReadonlyArray<PersonalProduct>;
   closed: ReadonlyMap<Day, DateTime.Utc>;
+  recipes: ReadonlyArray<Recipe>;
 };
+
+const servingText = (serving: LoggedServing | null | undefined) =>
+  serving === undefined || serving === null ? "-" : `${serving.name}x${serving.count}`;
 
 export const foodInMemory = (
   entries: ReadonlyArray<FoodEntry>,
@@ -151,6 +162,47 @@ export const foodInMemory = (
     entries,
     personal: [],
     closed: new Map(closed.map((day) => [day, DateTime.makeUnsafe("2026-12-06T20:00:00.000Z")])),
+    recipes: shelf.recipes ?? [],
+  };
+
+  const ingredientOf = ({ food, amount, serving }: NewIngredient): Ingredient => {
+    const product = FoodReference.guards.CatalogProduct(food)
+      ? catalog.get(food.barcode)
+      : undefined;
+
+    if (product === undefined) throw new Error("only Catalog Products can be ingredients here");
+
+    return new Ingredient({
+      food,
+      name: product.name,
+      brand: product.brand,
+      amount,
+      serving: serving ?? null,
+      nutritionBasis: product.nutritionBasis,
+      nutritionValues: product.nutritionValues,
+    });
+  };
+
+  const saveRecipe = (id: RecipeId, details: RecipeDetails) => {
+    const recipe = recipeOf({
+      id,
+      name: details.name,
+      ingredients: details.ingredients.map(ingredientOf),
+      cookedWeight: details.cookedWeight,
+      servingCount: details.servingCount,
+    });
+
+    store.recipes = [...store.recipes.filter((other) => other.id !== id), recipe];
+
+    return recipe;
+  };
+
+  const foodOf = (food: FoodReference): Food | undefined => {
+    if (FoodReference.guards.Recipe(food)) {
+      return store.recipes.find((recipe) => recipe.id === food.id);
+    }
+
+    return FoodReference.guards.CatalogProduct(food) ? catalog.get(food.barcode) : undefined;
   };
 
   return {
@@ -248,7 +300,46 @@ export const foodInMemory = (
       return Effect.succeed(created);
     },
     listRecentFoods: Effect.succeed(shelf.recents),
-    listRecipes: Effect.succeed([]),
+    listRecipes: Effect.sync(() => store.recipes),
+    createRecipe: (details) =>
+      Effect.sync(() => {
+        calls.push(
+          `recipe ${details.name} ${details.cookedWeight} ${details.servingCount} ${details.ingredients
+            .map(({ amount, serving }) => `${amount}${servingText(serving)}`)
+            .join(",")}`,
+        );
+
+        return saveRecipe(NEW_RECIPE_ID, details);
+      }),
+    createRecipeFromMeal: ({ day, meal, name, cookedWeight, servingCount }) =>
+      Effect.sync(() => {
+        calls.push(`recipe-from-meal ${day} ${meal} ${name} ${cookedWeight} ${servingCount}`);
+
+        const recipe = recipeOf({
+          id: NEW_RECIPE_ID,
+          name,
+          ingredients: store.entries
+            .filter((entry) => entry.day === day && entry.meal === meal)
+            .map(ingredientOfEntry),
+          cookedWeight: cookedWeight ?? 1,
+          servingCount: servingCount ?? 1,
+        });
+
+        store.recipes = [...store.recipes, recipe];
+
+        return recipe;
+      }),
+    updateRecipe: ({ id, ...details }) =>
+      Effect.sync(() => {
+        calls.push(`update-recipe ${id} ${details.name} ${details.cookedWeight}`);
+
+        return saveRecipe(id, details);
+      }),
+    deleteRecipe: (id) =>
+      Effect.sync(() => {
+        calls.push(`delete-recipe ${id}`);
+        store.recipes = store.recipes.filter((recipe) => recipe.id !== id);
+      }),
     searchProducts: (query) =>
       Effect.sync(() => {
         const found = shelf.catalog.filter((product) =>
@@ -266,26 +357,21 @@ export const foodInMemory = (
           ? entry.food.barcode
           : Barcode.make("0000000000000");
 
-        const product = Option.fromNullishOr(catalog.get(barcode));
+        const product = Option.fromNullishOr(foodOf(entry.food));
 
         if (Option.isNone(product) || entry.eatenAt === undefined || entry.meal === undefined) {
           return Effect.fail(new ProductNotFoundError({ barcode }));
         }
 
-        const serving =
-          entry.serving === undefined || entry.serving === null
-            ? "-"
-            : `${entry.serving.name}x${entry.serving.count}`;
-
         calls.push(
-          `log ${entry.meal} ${DateTime.formatIsoOffset(entry.eatenAt)} ${entry.amount} ${serving}`,
+          `log ${entry.meal} ${DateTime.formatIsoOffset(entry.eatenAt)} ${entry.amount} ${servingText(entry.serving)}`,
         );
 
         const created = new FoodEntry({
           id: entry.id,
           food: entry.food,
           name: product.value.name,
-          brand: product.value.brand,
+          brand: brandOf(product.value),
           nutritionBasis: product.value.nutritionBasis,
           nutritionValues: product.value.nutritionValues,
           amount: entry.amount,

@@ -2,7 +2,7 @@ import { deleteFoodEntry } from "@body-os/client-runtime/nutrition";
 import type { Food } from "@body-os/domain/nutrition/food";
 import { SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { Exit, Option, Schema } from "effect";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -22,15 +22,19 @@ import { dayShortLabel } from "../calendar.ts";
 import { clockText } from "../clock.ts";
 import { useFoodFlows } from "../food-flows.ts";
 import { FoodTarget } from "../food-target.ts";
+import type { MealFoodTarget } from "../food-target.ts";
 import { mealName } from "../labels.ts";
+import { draftOfRecipe, newRecipeDraft, recipeDraft } from "../recipe-draft.ts";
+import type { RecipeDraft } from "../recipe-draft.ts";
 import { AddFoodList } from "./add-food-lists.tsx";
-import type { AddFoodTab } from "./add-food-lists.tsx";
+import type { AddFoodTab, RecipeActions } from "./add-food-lists.tsx";
 import { AddedBar } from "./added-bar.tsx";
 import { CopyYesterdaySheet } from "./copy-yesterday-sheet.tsx";
 import { FoodSearchResults } from "./food-search-results.tsx";
 import { MealTimeSheet } from "./meal-time-sheet.tsx";
 import { SegmentedTabs } from "./segmented-tabs.tsx";
 import { useAddPicked } from "./use-add-picked.ts";
+import type { AddPicked } from "./use-add-picked.ts";
 
 const styles = StyleSheet.create({
   field: {
@@ -158,12 +162,68 @@ const tabs: ReadonlyArray<{ readonly key: AddFoodTab; readonly label: string }> 
   { key: "recipes", label: m.food_add_tab_recipes() },
 ];
 
+const MealHeading = ({
+  target,
+  clock,
+  onTime,
+}: {
+  readonly target: MealFoodTarget;
+  readonly clock: AddPicked["clock"];
+  readonly onTime: () => void;
+}) => {
+  const dayLabel = dayShortLabel(target.day, dayOf(localNow()));
+
+  return (
+    <View className="gap-0.5">
+      <Text
+        className="font-serif-medium text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
+        accessibilityRole="header"
+        testID="food-add-meal"
+      >
+        {mealName[target.meal]()}
+      </Text>
+      <Pressable
+        onPress={onTime}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={m.food_add_when_label({
+          meal: mealName[target.meal](),
+          day: dayLabel,
+          time: clockText(clock),
+        })}
+        testID="food-add-when"
+        className="active:opacity-70"
+      >
+        <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
+          {m.food_add_when({ day: dayLabel, time: clockText(clock) })}
+        </Text>
+      </Pressable>
+    </View>
+  );
+};
+
+const IngredientHeading = () => (
+  <View className="gap-0.5">
+    <Text
+      className="font-serif-medium text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
+      accessibilityRole="header"
+      testID="food-add-ingredient"
+    >
+      {m.food_ingredient_title()}
+    </Text>
+    <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
+      {m.food_ingredient_subtitle()}
+    </Text>
+  </View>
+);
+
 const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
   const navigation = useNavigation();
   const flows = useFoodFlows();
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const setSession = useAtomSet(addFoodSession);
+  const setRecipeDraft = useAtomSet(recipeDraft);
   const [text, setText] = useAtom(searchText);
   const paused = useAtomValue(pausedSearchText);
   const [tab, setTab] = useState<AddFoodTab>("recent");
@@ -172,9 +232,23 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
   const [copying, setCopying] = useState(false);
   const [undoing, undo] = useAtom(deleteFoodEntry, { mode: "promiseExit" });
   const picked = useAddPicked(session);
-  const target = session.target;
+  const mealTarget = FoodTarget.$is("Meal")(session.target) ? session.target : undefined;
   const query = text.trim() === "" ? Option.none() : decodeQuery(paused.trim());
-  const dayLabel = dayShortLabel(target.day, dayOf(localNow()));
+
+  const openRecipe = (draft: RecipeDraft) => {
+    Keyboard.dismiss();
+    setRecipeDraft(draft);
+    navigation.navigate("FoodAdd", { screen: "FoodRecipe" });
+  };
+
+  const recipeActions: RecipeActions | undefined =
+    mealTarget === undefined
+      ? undefined
+      : {
+          onAddServing: picked.addOneServing,
+          onNew: () => openRecipe(newRecipeDraft),
+          onEdit: (recipe) => openRecipe(draftOfRecipe(recipe)),
+        };
 
   const open = (food: Food) => {
     Keyboard.dismiss();
@@ -215,34 +289,18 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
       >
         <View className="h-[5px] w-[38px] self-center rounded-full bg-ink-primary opacity-15" />
         <View className="flex-row items-center justify-between px-1">
-          <View className="gap-0.5">
-            <Text
-              className="font-serif-medium text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
-              accessibilityRole="header"
-              testID="food-add-meal"
-            >
-              {mealName[target.meal]()}
-            </Text>
-            <Pressable
-              onPress={() => {
+          {mealTarget === undefined ? (
+            <IngredientHeading />
+          ) : (
+            <MealHeading
+              target={mealTarget}
+              clock={picked.clock}
+              onTime={() => {
                 Keyboard.dismiss();
                 setTiming(true);
               }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={m.food_add_when_label({
-                meal: mealName[target.meal](),
-                day: dayLabel,
-                time: clockText(picked.clock),
-              })}
-              testID="food-add-when"
-              className="active:opacity-70"
-            >
-              <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
-                {m.food_add_when({ day: dayLabel, time: clockText(picked.clock) })}
-              </Text>
-            </Pressable>
-          </View>
+            />
+          )}
           <Pressable
             className="size-9 items-center justify-center rounded-full bg-surface-divider active:opacity-70"
             onPress={() => navigation.goBack()}
@@ -271,15 +329,17 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
                   onPress={flows.scanLabel}
                   testID="food-add-label"
                 />
-                <Tile
-                  icon="history"
-                  label={m.food_add_yesterday()}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setCopying(true);
-                  }}
-                  testID="food-add-yesterday"
-                />
+                {mealTarget === undefined ? undefined : (
+                  <Tile
+                    icon="history"
+                    label={m.food_add_yesterday()}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setCopying(true);
+                    }}
+                    testID="food-add-yesterday"
+                  />
+                )}
               </View>
               <SegmentedTabs
                 segments={tabs}
@@ -292,6 +352,7 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
                 recents={picked.recents}
                 onOpen={open}
                 onQuickAdd={picked.quickAdd}
+                recipeActions={recipeActions}
               />
             </>
           ),
@@ -327,30 +388,52 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
           onDone={() => navigation.goBack()}
         />
       )}
-      <MealTimeSheet
-        open={timing}
-        dayLabel={dayLabel}
-        initial={{ meal: target.meal, clock: picked.clock }}
-        picksMeal
-        onClose={() => setTiming(false)}
-        onDone={({ meal, clock }) => {
-          haptics.selection();
-          setSession({ ...session, target: FoodTarget.Meal({ day: target.day, meal, clock }) });
-          setTiming(false);
-        }}
-      />
-      <CopyYesterdaySheet
-        open={copying}
-        session={session}
-        picked={picked}
-        onClose={() => setCopying(false)}
-      />
+      {mealTarget === undefined ? undefined : (
+        <>
+          <MealTimeSheet
+            open={timing}
+            dayLabel={dayShortLabel(mealTarget.day, dayOf(localNow()))}
+            initial={{ meal: mealTarget.meal, clock: picked.clock }}
+            picksMeal
+            onClose={() => setTiming(false)}
+            onDone={({ meal, clock }) => {
+              haptics.selection();
+              setSession({
+                ...session,
+                target: FoodTarget.Meal({ day: mealTarget.day, meal, clock }),
+              });
+              setTiming(false);
+            }}
+          />
+          <CopyYesterdaySheet
+            open={copying}
+            target={mealTarget}
+            picked={picked}
+            onClose={() => setCopying(false)}
+          />
+        </>
+      )}
     </SheetKeyboardAvoidingView>
   );
 };
 
-export const AddFoodSheet = (): ReactNode => {
+const useOwnSession = (): AddFoodSession | undefined => {
+  const forIngredient = useRoute().name === "FoodIngredient";
   const session = useAtomValue(addFoodSession);
+  const [last, setLast] = useState(session);
+
+  const own =
+    session !== undefined && FoodTarget.$is("Ingredient")(session.target) === forIngredient
+      ? session
+      : undefined;
+
+  if (own !== undefined && own !== last) setLast(own);
+
+  return own ?? last;
+};
+
+export const AddFoodSheet = (): ReactNode => {
+  const session = useOwnSession();
 
   return session === undefined ? (
     <View className="flex-1 bg-surface-quiet" testID="food-add-sheet" />

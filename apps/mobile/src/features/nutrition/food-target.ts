@@ -1,9 +1,11 @@
 import type { FoodToLog } from "@body-os/client-runtime/nutrition";
+import type { Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import type { LoggedServing } from "@body-os/domain/nutrition/food-entry";
 import type { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { defaultMeal } from "@body-os/domain/nutrition/meal";
 import type { Meal } from "@body-os/domain/nutrition/meal";
+import type { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Data } from "effect";
 import type { DateTime } from "effect";
@@ -15,14 +17,21 @@ import type { MealTarget } from "./food-flows.ts";
 
 export type FoodTarget = Data.TaggedEnum<{
   Meal: { readonly day: Day; readonly meal: Meal; readonly clock: Clock | undefined };
+  Ingredient: {};
 }>;
 
 export const FoodTarget = Data.taggedEnum<FoodTarget>();
 
+export type MealFoodTarget = Data.TaggedEnum.Value<FoodTarget, "Meal">;
+
 export type PickedFood = {
   readonly food: FoodReference;
+  readonly name: ProductName;
+  readonly brand: Brand | null;
   readonly amount: number;
   readonly serving: LoggedServing | null;
+  readonly nutritionBasis: NutritionBasis;
+  readonly nutritionValues: NutritionValues;
 };
 
 export const mealTargetOf = ({ day, meal }: MealTarget): FoodTarget =>
@@ -39,7 +48,7 @@ const isLater = (left: Clock, right: Clock) =>
   left.hours * 60 + left.minutes > right.hours * 60 + right.minutes;
 
 export const clockFor = (
-  target: FoodTarget,
+  target: MealFoodTarget,
   foodDay: FoodDay | undefined,
   now: DateTime.Zoned,
   today: Day,
@@ -59,7 +68,7 @@ export const clockFor = (
   return defaultMeal(now) === target.meal || isLater(typical, current) ? current : typical;
 };
 
-export const toLog = (target: FoodTarget, clock: Clock, picked: PickedFood): FoodToLog => ({
+export const toLog = (target: MealFoodTarget, clock: Clock, picked: PickedFood): FoodToLog => ({
   food: picked.food,
   amount: picked.amount,
   serving: picked.serving,

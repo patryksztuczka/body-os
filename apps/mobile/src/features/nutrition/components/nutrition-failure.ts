@@ -2,6 +2,7 @@ import type { NutritionClientError } from "@body-os/client-runtime/nutrition";
 import { Cause, Match, Option } from "effect";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../food-day-view.ts";
 
 export type NutritionFailure =
   | NutritionClientError
@@ -14,7 +15,8 @@ export type NutritionFailure =
   | { readonly _tag: "PersonalProductNotFoundError" }
   | { readonly _tag: "RecipeNotFoundError" }
   | { readonly _tag: "BarcodeTakenError" }
-  | { readonly _tag: "NutritionValuesInconsistentError" };
+  | { readonly _tag: "NutritionValuesInconsistentError" }
+  | { readonly _tag: "CookedWeightTooLowError"; readonly minimum: number };
 
 export const failureReason = (cause: Cause.Cause<NutritionFailure>): string =>
   Option.match(Cause.findErrorOption(cause), {
@@ -27,6 +29,9 @@ export const failureReason = (cause: Cause.Cause<NutritionFailure>): string =>
         Match.tag("FoodEntryNotFoundError", () => m.food_entry_missing()),
         Match.tag("EatenAtOutsideDayError", () => m.food_time_outside_day()),
         Match.tag("BarcodeTakenError", () => m.food_product_barcode_taken()),
+        Match.tag("CookedWeightTooLowError", ({ minimum }) =>
+          m.food_recipe_too_light({ minimum: formatWhole(minimum) }),
+        ),
         Match.orElse(({ _tag }) => _tag),
       ),
   });

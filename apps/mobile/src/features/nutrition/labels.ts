@@ -46,3 +46,11 @@ export const copyButtonLabel = (count: number, kcal: string): string => {
     ? m.food_yesterday_add_few({ count, kcal })
     : m.food_yesterday_add_many({ count, kcal });
 };
+
+export const recipeServingsLabel = (servingCount: number, amount: string): string => {
+  if (servingCount === 1) return m.food_recipes_servings_one({ amount });
+
+  return isFew(servingCount)
+    ? m.food_recipes_servings_few({ count: servingCount, amount })
+    : m.food_recipes_servings_many({ count: servingCount, amount });
+};
