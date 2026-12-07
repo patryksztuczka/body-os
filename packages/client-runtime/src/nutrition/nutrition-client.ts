@@ -10,6 +10,7 @@ import type {
 } from "@body-os/domain/nutrition/food-entry";
 import type { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import type { Meal } from "@body-os/domain/nutrition/meal";
+import type { NewNutritionGoal, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import type {
   EatenAtOutsideDayError,
   FoodDayClosedError,
@@ -45,6 +46,8 @@ export type FavouriteChange = {
   readonly favourite: boolean;
 };
 
+export type NutritionGoalChange = { readonly day: Day } & NewNutritionGoal;
+
 export interface NutritionClientApi {
   readonly getFoodDay: (day: Day) => Effect.Effect<FoodDay, NutritionClientError>;
   readonly updateFoodEntry: (
@@ -63,6 +66,9 @@ export interface NutritionClientApi {
     day: Day,
   ) => Effect.Effect<DayClosure, FoodDayEmptyError | NutritionClientError>;
   readonly reopenFoodDay: (day: Day) => Effect.Effect<void, NutritionClientError>;
+  readonly setNutritionGoal: (
+    change: NutritionGoalChange,
+  ) => Effect.Effect<NutritionGoal, NutritionClientError>;
   readonly findProductByBarcode: (
     barcode: Barcode,
   ) => Effect.Effect<Product, ProductNotFoundError | NutritionClientError>;
@@ -152,6 +158,15 @@ export const NutritionHttpClientLayer = Layer.effect(
       );
     });
 
+    const setNutritionGoal = Effect.fn("NutritionClient.setNutritionGoal")(function* (
+      change: NutritionGoalChange,
+    ) {
+      return yield* nutrition["body_os.set_nutrition_goal"]({ payload: change }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+    });
+
     const findProductByBarcode = Effect.fn("NutritionClient.findProductByBarcode")(function* (
       barcode: Barcode,
     ) {
@@ -185,6 +200,7 @@ export const NutritionHttpClientLayer = Layer.effect(
       setMealTime,
       closeFoodDay,
       reopenFoodDay,
+      setNutritionGoal,
       findProductByBarcode,
       listFavourites,
       setFavourite,

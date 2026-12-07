@@ -8,6 +8,7 @@ import type {
   ExperimentNotFoundError,
   ExperimentPeriodInvalidError,
 } from "@body-os/domain/diagnostics/diagnostics.errors";
+import type { EnergyBalance } from "@body-os/domain/diagnostics/energy-balance";
 import type {
   Experiment,
   ExperimentAdherence,
@@ -17,6 +18,7 @@ import type {
   NewAdherence,
   NewExperiment,
 } from "@body-os/domain/diagnostics/experiment";
+import type { FoodDayGuidance } from "@body-os/domain/diagnostics/food-day-guidance";
 import type { TagCorrelationReport } from "@body-os/domain/diagnostics/tag-correlation";
 import type { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
 import type { Day } from "@body-os/domain/telemetry/day";
@@ -38,6 +40,8 @@ export type ExperimentEndingInput = {
 
 export interface DiagnosticsClientApi {
   readonly getDailyCockpit: (day: Day) => Effect.Effect<DailyCockpit, DiagnosticsClientError>;
+  readonly getEnergyBalance: (day: Day) => Effect.Effect<EnergyBalance, DiagnosticsClientError>;
+  readonly getFoodDayGuidance: (day: Day) => Effect.Effect<FoodDayGuidance, DiagnosticsClientError>;
   readonly getTagCorrelations: Effect.Effect<
     TagCorrelationReport,
     DiagnosticsPeriodInvalidError | DiagnosticsPeriodTooLongError | DiagnosticsClientError
@@ -94,6 +98,22 @@ export const DiagnosticsHttpClientLayer = Layer.effect(
       );
     });
 
+    const getEnergyBalance = Effect.fn("DiagnosticsClient.getEnergyBalance")(function* (day: Day) {
+      return yield* diagnostics["body_os.get_energy_balance"]({ query: { day } }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+    });
+
+    const getFoodDayGuidance = Effect.fn("DiagnosticsClient.getFoodDayGuidance")(function* (
+      day: Day,
+    ) {
+      return yield* diagnostics["body_os.get_food_day_guidance"]({ query: { day } }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+    });
+
     const getTagCorrelations = diagnostics["body_os.get_tag_correlations"]({ query: {} }).pipe(
       Effect.catchTags(transportFailures),
       reportingExpiry,
@@ -145,6 +165,8 @@ export const DiagnosticsHttpClientLayer = Layer.effect(
 
     return DiagnosticsClient.of({
       getDailyCockpit,
+      getEnergyBalance,
+      getFoodDayGuidance,
       getTagCorrelations,
       listExperiments,
       startExperiment,

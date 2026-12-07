@@ -137,6 +137,54 @@ describe("NutritionHttpClientLayer", () => {
     }),
   );
 
+  it.effect("sets a Nutrition Goal for the User's today with its Pace", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const goal = yield* NutritionClient.use((client) =>
+        client.setNutritionGoal({
+          day: sunday,
+          calories: 2350,
+          proteinPerKilogram: 2,
+          referenceWeight: 82,
+          pace: -0.25,
+        }),
+      ).pipe(
+        Effect.provide(
+          nutrition(
+            apiAnswering(seen, () =>
+              json(
+                200,
+                JSON.stringify({
+                  calories: 2350,
+                  proteinPerKilogram: 2,
+                  referenceWeight: 82,
+                  pace: -0.25,
+                  appliesFrom: "2026-12-07",
+                  setAt: "2026-12-06T20:40:00.000Z",
+                  targets: { protein: 165, fat: 75, carbohydrates: 255, fibre: 30 },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      const [request] = yield* Ref.get(seen);
+
+      assert.strictEqual(request?.method, "PUT");
+      assert.strictEqual(request?.url, "http://api.test/api/nutrition/nutrition-goal");
+      assert.deepStrictEqual(JSON.parse(request?.body ?? "null"), {
+        day: "2026-12-06",
+        calories: 2350,
+        proteinPerKilogram: 2,
+        referenceWeight: 82,
+        pace: -0.25,
+      });
+      assert.strictEqual(goal.appliesFrom, "2026-12-07");
+    }),
+  );
+
   it.effect("closes and reopens a Day", () =>
     Effect.gen(function* () {
       const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);

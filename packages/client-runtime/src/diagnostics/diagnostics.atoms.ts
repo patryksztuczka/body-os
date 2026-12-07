@@ -3,7 +3,9 @@ import type { Day } from "@body-os/domain/telemetry/day";
 import { Atom } from "effect/reactivity";
 
 import { clientRuntime } from "../atom-runtime/index.ts";
+import { bodyReactivity } from "../body/index.ts";
 import { checkInReactivity } from "../context/index.ts";
+import { nutritionReactivity } from "../nutrition/index.ts";
 import { DiagnosticsClient } from "./diagnostics-client.ts";
 import type { AdherenceInput, ExperimentEndingInput } from "./diagnostics-client.ts";
 
@@ -15,6 +17,20 @@ export const dailyCockpit = Atom.family((day: Day) =>
   clientRuntime
     .atom(DiagnosticsClient.use((client) => client.getDailyCockpit(day)))
     .pipe(Atom.withReactivity(readsReactivity)),
+);
+
+const foodReadsReactivity = [...diagnosticsReactivity, ...nutritionReactivity, ...bodyReactivity];
+
+export const energyBalance = Atom.family((day: Day) =>
+  clientRuntime
+    .atom(DiagnosticsClient.use((client) => client.getEnergyBalance(day)))
+    .pipe(Atom.withReactivity(foodReadsReactivity)),
+);
+
+export const foodDayGuidance = Atom.family((day: Day) =>
+  clientRuntime
+    .atom(DiagnosticsClient.use((client) => client.getFoodDayGuidance(day)))
+    .pipe(Atom.withReactivity(foodReadsReactivity)),
 );
 
 export const tagCorrelations = clientRuntime

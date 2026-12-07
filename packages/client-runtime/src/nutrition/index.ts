@@ -6,6 +6,7 @@ export type {
   MealTime,
   NutritionClientApi,
   NutritionClientError,
+  NutritionGoalChange,
 } from "./nutrition-client.ts";
 
 export { NutritionUnavailableError } from "./nutrition-client.errors.ts";
@@ -21,6 +22,7 @@ export {
   reopenFoodDay,
   setFavourite,
   setMealTime,
+  setNutritionGoal,
   undoFoodEntryDeletion,
   updateFoodEntry,
 } from "./nutrition.atoms.ts";

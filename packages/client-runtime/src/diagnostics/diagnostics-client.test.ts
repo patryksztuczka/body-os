@@ -1,8 +1,22 @@
 import { CheckIn, Tag } from "@body-os/domain/context/check-in";
+import {
+  EnergyBalance,
+  EnergyBalanceDay,
+  EnergyExpenditure,
+  GoalProposal,
+} from "@body-os/domain/diagnostics/energy-balance";
 import { ExperimentId, Hypothesis, Intervention } from "@body-os/domain/diagnostics/experiment";
+import {
+  DAY_CLOSED_HINT,
+  FoodDayGuidance,
+  FoodDayHint,
+  MealCutoff,
+} from "@body-os/domain/diagnostics/food-day-guidance";
+import { DerivedTargets } from "@body-os/domain/nutrition/nutrition-goal";
+import type { Pace } from "@body-os/domain/nutrition/nutrition-goal";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Match, Ref } from "effect";
+import { DateTime, Effect, Layer, Match, Ref, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { HttpBody } from "effect/http";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -164,6 +178,55 @@ const TAG_CORRELATIONS = JSON.stringify({
   ],
 });
 
+const goalProposal = (pace: Pace | null, calories: number) =>
+  new GoalProposal({
+    pace,
+    calories,
+    proteinPerKilogram: 2,
+    referenceWeight: 82,
+    targets: new DerivedTargets({ protein: 165, fat: 75, carbohydrates: 255, fibre: 30 }),
+  });
+
+const ENERGY_BALANCE = JSON.stringify(
+  Schema.encodeSync(EnergyBalance)(
+    new EnergyBalance({
+      from: Day.make("2026-11-09"),
+      to: sunday,
+      windowDays: 28,
+      days: [new EnergyBalanceDay({ day: sunday, calories: 2310, full: true, goalCalories: 2400 })],
+      fullDays: 24,
+      weighIns: 20,
+      averageIntake: 2385,
+      weightTrendKg: 82,
+      weightTrendChangeKg: -0.9,
+      expenditure: EnergyExpenditure.cases.Estimated.make({
+        calories: 2630,
+        goalProposals: [goalProposal(-0.25, 2350)],
+      }),
+      startingGoal: goalProposal(null, 2450),
+    }),
+  ),
+);
+
+const WARSAW_WINTER = DateTime.zoneMakeOffset(60 * 60 * 1000);
+
+const GUIDANCE = JSON.stringify(
+  Schema.encodeSync(FoodDayGuidance)(
+    new FoodDayGuidance({
+      day: sunday,
+      mealCutoff: new MealCutoff({
+        at: DateTime.makeZonedUnsafe("2026-12-06T20:10:00+01:00", { timeZone: WARSAW_WINTER }),
+        sleepOnsetAt: DateTime.makeZonedUnsafe("2026-12-06T23:10:00+01:00", {
+          timeZone: WARSAW_WINTER,
+        }),
+        label: "Do 20:10 · 3 h przed snem",
+        sampleCount: 21,
+      }),
+      hint: FoodDayHint.cases.DayClosed.make({ text: DAY_CLOSED_HINT }),
+    }),
+  ),
+);
+
 const requestsOf = (seen: Ref.Ref<ReadonlyArray<Seen>>) =>
   Ref.get(seen).pipe(
     Effect.map((requests) =>
@@ -189,6 +252,38 @@ describe("DiagnosticsHttpClientLayer", () => {
       assert.strictEqual(cockpit.overallSeverity, "watch");
       assert.strictEqual(cockpit.facts[0]?.value, 56);
       assert.strictEqual(cockpit.experiments[0]?.experiment.id, experimentId);
+    }),
+  );
+
+  it.effect("reads the Energy Balance and the Food Day Guidance of the Day asked for", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const layer = diagnostics(
+        apiAnswering(seen, (url) =>
+          json(200, url.pathname.endsWith("/energy-balance") ? ENERGY_BALANCE : GUIDANCE),
+        ),
+      );
+
+      const balance = yield* DiagnosticsClient.use((client) =>
+        client.getEnergyBalance(sunday),
+      ).pipe(Effect.provide(layer));
+
+      const guidance = yield* DiagnosticsClient.use((client) =>
+        client.getFoodDayGuidance(sunday),
+      ).pipe(Effect.provide(layer));
+
+      assert.deepStrictEqual(
+        (yield* requestsOf(seen)).map(({ call }) => call),
+        [
+          "GET http://api.test/api/diagnostics/energy-balance?day=2026-12-06",
+          "GET http://api.test/api/diagnostics/food-day-guidance?day=2026-12-06",
+        ],
+      );
+      assert.strictEqual(balance.expenditure._tag, "Estimated");
+      assert.strictEqual(balance.startingGoal?.calories, 2450);
+      assert.strictEqual(guidance.mealCutoff?.label, "Do 20:10 · 3 h przed snem");
+      assert.strictEqual(guidance.hint?._tag, "DayClosed");
     }),
   );
 

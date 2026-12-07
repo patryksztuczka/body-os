@@ -7,7 +7,12 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 
 import { clientRuntime } from "../atom-runtime/index.ts";
 import { NutritionClient } from "./nutrition-client.ts";
-import type { FavouriteChange, FoodEntryUpdate, MealTime } from "./nutrition-client.ts";
+import type {
+  FavouriteChange,
+  FoodEntryUpdate,
+  MealTime,
+  NutritionGoalChange,
+} from "./nutrition-client.ts";
 
 export const nutritionReactivity = ["nutrition"] as const;
 
@@ -46,6 +51,11 @@ export const closeFoodDay = clientRuntime.fn(
 
 export const reopenFoodDay = clientRuntime.fn(
   (day: Day) => NutritionClient.use((client) => client.reopenFoodDay(day)),
+  { reactivityKeys: nutritionReactivity },
+);
+
+export const setNutritionGoal = clientRuntime.fn(
+  (change: NutritionGoalChange) => NutritionClient.use((client) => client.setNutritionGoal(change)),
   { reactivityKeys: nutritionReactivity },
 );
 
