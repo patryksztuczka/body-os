@@ -1,12 +1,13 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
-import { RegistryContext, RegistryProvider, useAtomValue } from "@effect/atom-react";
+import { foodJournalSync, layerWithFoodJournal } from "@body-os/client-runtime/nutrition";
+import { RegistryContext, RegistryProvider, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { expireSession, useSessionUserId } from "../features/auth/index.ts";
 import { appleHealthLayer } from "../features/body/index.ts";
-import { foodScanner } from "../features/nutrition/index.ts";
+import { foodScanner, phoneFoodJournal } from "../features/nutrition/index.ts";
 import { watchSessionExpiry } from "./session-expiry.ts";
 
 const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) => {
@@ -17,22 +18,39 @@ const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) =>
   return children;
 };
 
+const FoodJournalSync = ({ children }: { readonly children: ReactNode }) => {
+  useAtomMount(foodJournalSync);
+
+  return children;
+};
+
 export const SessionAtoms = ({ children }: { readonly children: ReactNode }) => {
   const layer = useAtomValue(clientLayer);
   const appleHealth = useAtomValue(appleHealthLayer);
   const scanner = useAtomValue(foodScanner);
+  const phone = useAtomValue(phoneFoodJournal);
   const userId = useSessionUserId();
+
+  const sessionLayer = useMemo(
+    () =>
+      phone === undefined || userId === undefined
+        ? layer
+        : layerWithFoodJournal(layer, phone(userId)),
+    [layer, phone, userId],
+  );
 
   return (
     <RegistryProvider
       key={userId ?? "signed-out"}
       initialValues={[
-        Atom.initialValue(clientLayer, layer),
+        Atom.initialValue(clientLayer, sessionLayer),
         Atom.initialValue(appleHealthLayer, appleHealth),
         Atom.initialValue(foodScanner, scanner),
       ]}
     >
-      <SessionExpiryWatcher>{children}</SessionExpiryWatcher>
+      <SessionExpiryWatcher>
+        <FoodJournalSync>{children}</FoodJournalSync>
+      </SessionExpiryWatcher>
     </RegistryProvider>
   );
 };

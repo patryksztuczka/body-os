@@ -11,3 +11,5 @@ export { NutritionFlows } from "./components/nutrition-flows.tsx";
 export { NutritionScreen } from "./components/nutrition-screen.tsx";
 
 export { foodScanner } from "./api/food-scanner.atoms.ts";
+
+export { phoneFoodJournal } from "./api/food-journal.atoms.ts";
