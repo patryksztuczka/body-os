@@ -1,12 +1,12 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import { brandOf, foodReferenceOf } from "@body-os/domain/nutrition/food";
-import { dayOfEatenAt, FoodEntry, foodEntryFields } from "@body-os/domain/nutrition/food-entry";
+import { loggedEntryOf } from "@body-os/domain/nutrition/food";
+import { dayOfEatenAt, movedTo, withChanges } from "@body-os/domain/nutrition/food-entry";
 import type {
+  FoodEntry,
   FoodEntryChanges,
   FoodEntryId,
   NewFoodEntry,
 } from "@body-os/domain/nutrition/food-entry";
-import { defaultMeal } from "@body-os/domain/nutrition/meal";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import {
   EatenAtOutsideDayError,
@@ -86,19 +86,7 @@ export class FoodEntriesService extends Context.Service<
     ) {
       const food = yield* products.findFood(userId, input.food);
 
-      return new FoodEntry({
-        id: input.id,
-        day: dayOfEatenAt(eatenAt),
-        meal: input.meal ?? defaultMeal(eatenAt),
-        eatenAt,
-        food: foodReferenceOf(food),
-        name: food.name,
-        brand: brandOf(food),
-        amount: input.amount,
-        serving: input.serving ?? null,
-        nutritionBasis: food.nutritionBasis,
-        nutritionValues: food.nutritionValues,
-      });
+      return loggedEntryOf(input, food, eatenAt);
     });
 
     const log = Effect.fn("FoodEntriesService.log")(function* (
@@ -153,16 +141,7 @@ export class FoodEntriesService extends Context.Service<
       }
 
       const entry = found.value;
-      const eatenAt = changes.eatenAt ?? entry.eatenAt;
-
-      const changed = new FoodEntry({
-        ...foodEntryFields(entry),
-        day: dayOfEatenAt(eatenAt),
-        meal: changes.meal ?? entry.meal,
-        eatenAt,
-        amount: changes.amount ?? entry.amount,
-        serving: changes.amount === undefined ? entry.serving : (changes.serving ?? null),
-      });
+      const changed = withChanges(entry, changes);
 
       yield* requireOpen(userId, [entry.day, changed.day]);
       yield* entries.update(userId, [changed], yield* DateTime.now);
@@ -199,25 +178,13 @@ export class FoodEntriesService extends Context.Service<
         byEatenAt,
       );
 
-      const first = mealEntries[0];
-
-      if (first === undefined) {
+      if (!Arr.isReadonlyArrayNonEmpty(mealEntries)) {
         return yield* new MealNotFoundError({ day, meal });
       }
 
       yield* requireOpen(userId, [day]);
 
-      const shift = eatenAt.epochMilliseconds - first.eatenAt.epochMilliseconds;
-
-      const moved = mealEntries.map(
-        (entry) =>
-          new FoodEntry({
-            ...foodEntryFields(entry),
-            eatenAt: DateTime.makeZonedUnsafe(entry.eatenAt.epochMilliseconds + shift, {
-              timeZone: eatenAt.zone,
-            }),
-          }),
-      );
+      const moved = movedTo(mealEntries, eatenAt);
 
       const outside = moved.find((entry) => dayOfEatenAt(entry.eatenAt) !== day);
 

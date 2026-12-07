@@ -112,6 +112,26 @@ export const foodDayOf = ({ day, entries, goal, closedAt }: FoodDayParts): FoodD
   });
 };
 
+export const entriesOf = (foodDay: FoodDay): ReadonlyArray<FoodEntry> =>
+  foodDay.meals.flatMap((meal) =>
+    meal.entries.map(
+      (entry) =>
+        new FoodEntry({
+          id: entry.id,
+          day: entry.day,
+          meal: entry.meal,
+          eatenAt: entry.eatenAt,
+          food: entry.food,
+          name: entry.name,
+          brand: entry.brand,
+          amount: entry.amount,
+          serving: entry.serving,
+          nutritionBasis: entry.nutritionBasis,
+          nutritionValues: entry.nutritionValues,
+        }),
+    ),
+  );
+
 export const lastEatenAtOf = (foodDay: FoodDay): DateTime.Zoned | null =>
   foodDay.meals
     .flatMap((meal) => meal.entries)

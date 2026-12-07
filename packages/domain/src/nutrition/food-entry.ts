@@ -1,4 +1,5 @@
 import { DateTime, Schema } from "effect";
+import type { Array as Arr } from "effect";
 
 import { Day } from "../telemetry/day.ts";
 import { Brand, ProductName } from "./catalog-product.ts";
@@ -89,3 +90,33 @@ export const foodEntryFields = (entry: FoodEntry) => ({
 
 export const dayOfEatenAt = (eatenAt: DateTime.Zoned): Day =>
   Day.make(DateTime.formatIsoDate(eatenAt));
+
+export const withChanges = (entry: FoodEntry, changes: FoodEntryChanges): FoodEntry => {
+  const eatenAt = changes.eatenAt ?? entry.eatenAt;
+
+  return new FoodEntry({
+    ...foodEntryFields(entry),
+    day: dayOfEatenAt(eatenAt),
+    meal: changes.meal ?? entry.meal,
+    eatenAt,
+    amount: changes.amount ?? entry.amount,
+    serving: changes.amount === undefined ? entry.serving : (changes.serving ?? null),
+  });
+};
+
+export const movedTo = (
+  mealEntries: Arr.NonEmptyReadonlyArray<FoodEntry>,
+  eatenAt: DateTime.Zoned,
+): ReadonlyArray<FoodEntry> => {
+  const shift = eatenAt.epochMilliseconds - mealEntries[0].eatenAt.epochMilliseconds;
+
+  return mealEntries.map(
+    (entry) =>
+      new FoodEntry({
+        ...foodEntryFields(entry),
+        eatenAt: DateTime.makeZonedUnsafe(entry.eatenAt.epochMilliseconds + shift, {
+          timeZone: eatenAt.zone,
+        }),
+      }),
+  );
+};
