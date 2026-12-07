@@ -1,4 +1,4 @@
-import { foodSearch } from "@body-os/client-runtime/nutrition";
+import { foodSearch, ownFoodSearch } from "@body-os/client-runtime/nutrition";
 import { Food, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import { FoodSearchSection } from "@body-os/domain/nutrition/food-search";
 import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
@@ -137,6 +137,26 @@ const LocalMatches = ({
     </View>
   );
 
+const OwnMatches = ({
+  local,
+  onScan,
+  onCreate,
+  ...rows
+}: RowsProps &
+  Pick<ResultsProps, "onScan" | "onCreate"> & { readonly local: ReadonlyArray<RecentFood> }) => {
+  const own = AsyncResult.getOrElse(useAtomValue(ownFoodSearch(rows.query)), () => undefined);
+  const found = own?.sections.filter((section) => section.count > 0) ?? [];
+
+  if (found.length > 0)
+    return found.map((section) => <Section key={section._tag} section={section} {...rows} />);
+
+  return local.length === 0 ? (
+    <NothingFound onScan={onScan} onCreate={onCreate} />
+  ) : (
+    <LocalMatches foods={local} {...rows} />
+  );
+};
+
 const CatalogLoading = () => (
   <View className="gap-2" testID="food-search-catalog-loading">
     <SectionTitle
@@ -253,11 +273,7 @@ export const FoodSearchResults = ({ onScan, onCreate, ...rows }: ResultsProps) =
         ),
         onFailure: () => (
           <>
-            {local.length === 0 ? (
-              <NothingFound onScan={onScan} onCreate={onCreate} />
-            ) : (
-              <LocalMatches foods={local} {...rows} />
-            )}
+            <OwnMatches local={local} onScan={onScan} onCreate={onCreate} {...rows} />
             <CatalogDown onRetry={retry} />
           </>
         ),

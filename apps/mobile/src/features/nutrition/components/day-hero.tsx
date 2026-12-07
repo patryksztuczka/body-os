@@ -6,6 +6,7 @@ import { Glass } from "../../../shared/ui/glass.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { formatWhole, standingOf } from "../food-day-view.ts";
+import { OfflineChip } from "./food-journal-notice.tsx";
 
 const styles = StyleSheet.create({
   figure: {
@@ -46,6 +47,7 @@ type DayHeroProps = {
   readonly onOpenExpenditure: () => void;
   readonly onReopen: () => void;
   readonly reopening: boolean;
+  readonly offline: boolean;
 };
 
 export const DayHero = ({
@@ -54,6 +56,7 @@ export const DayHero = ({
   onOpenExpenditure,
   onReopen,
   reopening,
+  offline,
 }: DayHeroProps) => {
   const standing = standingOf(foodDay);
   const { goal, intake, remaining } = foodDay;
@@ -129,6 +132,7 @@ export const DayHero = ({
           </Text>
         </Pressable>
       )}
+      {offline ? <OfflineChip day={foodDay.day} /> : undefined}
     </View>
   );
 };

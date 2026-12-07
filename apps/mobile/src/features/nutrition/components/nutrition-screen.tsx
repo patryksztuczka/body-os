@@ -1,4 +1,5 @@
 import { foodDayGuidance as foodDayGuidanceAtom } from "@body-os/client-runtime/diagnostics";
+import type { FoodJournalStatus } from "@body-os/client-runtime/nutrition";
 import {
   closeFoodDay,
   foodDay as foodDayAtom,
@@ -38,6 +39,7 @@ import { DayCardsFor } from "./day-content.tsx";
 import type { DayNoteContent } from "./day-content.tsx";
 import { DayHeader } from "./day-header.tsx";
 import { DayHero } from "./day-hero.tsx";
+import { RejectedWritesCard, useFoodJournalStatus } from "./food-journal-notice.tsx";
 import { failureReason } from "./nutrition-failure.ts";
 import type { NutritionFailure } from "./nutrition-failure.ts";
 import { NutritionSkeleton } from "./nutrition-skeleton.tsx";
@@ -81,7 +83,12 @@ const addHintOf = (
       });
 };
 
-const noteOf = (guidance: FoodDayGuidance | undefined): DayNoteContent | undefined => {
+const noteOf = (
+  guidance: FoodDayGuidance | undefined,
+  offline: boolean,
+): DayNoteContent | undefined => {
+  if (offline) return { text: m.food_offline_note(), testID: "food-day-offline-note" };
+
   const hint = guidance?.hint ?? null;
 
   return hint === null ? undefined : { text: hint.text, testID: `food-day-hint-${hint._tag}` };
@@ -91,9 +98,11 @@ type DayContentProps = {
   readonly foodDay: FoodDay;
   readonly now: DateTime.Zoned;
   readonly today: Day;
+  readonly journal: FoodJournalStatus;
 };
 
-const DayContent = ({ foodDay, now, today }: DayContentProps) => {
+const DayContent = ({ foodDay, now, today, journal }: DayContentProps) => {
+  const offline = !journal.reachable;
   const navigation = useNavigation();
   const flows = useFoodFlows();
   const haptics = useHaptics();
@@ -124,7 +133,13 @@ const DayContent = ({ foodDay, now, today }: DayContentProps) => {
         onOpenExpenditure={() => flows.openExpenditure(foodDay.day)}
         onReopen={() => void reopen(foodDay.day).then(settle)}
         reopening={reopening.waiting}
+        offline={offline}
       />
+      {journal.rejected.length === 0 ? undefined : (
+        <View className="pb-3">
+          <RejectedWritesCard rejected={journal.rejected} />
+        </View>
+      )}
       <DayCardsFor
         foodDay={foodDay}
         standing={standingOf(foodDay)}
@@ -134,7 +149,7 @@ const DayContent = ({ foodDay, now, today }: DayContentProps) => {
         mealToAdd={toAdd}
         addHint={toAdd === undefined ? "" : addHintOf(foodDay, toAdd, guidance)}
         failure={failure}
-        note={isToday ? noteOf(guidance) : undefined}
+        note={isToday || offline ? noteOf(guidance, offline) : undefined}
         onClose={() => void close(foodDay.day).then(settle)}
         onMore={() =>
           toAdd === undefined ? undefined : flows.addFood({ day: foodDay.day, meal: toAdd })
@@ -171,6 +186,7 @@ export const NutritionScreen = () => {
   const deletions = useAtomValue(foodEntryDeletions);
   const trained = useTrainedOn(day);
   const haptics = useHaptics();
+  const journal = useFoodJournalStatus();
 
   const move = (to: Day) => {
     haptics.selection();
@@ -202,6 +218,7 @@ export const NutritionScreen = () => {
             )}
             now={now}
             today={today}
+            journal={journal}
           />
         ),
       })}

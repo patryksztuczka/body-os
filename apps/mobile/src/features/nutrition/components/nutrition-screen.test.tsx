@@ -1,14 +1,19 @@
+import { Connectivity } from "@body-os/client-runtime/connectivity";
+import { layerWithFoodJournal } from "@body-os/client-runtime/nutrition";
 import { createStaticNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Effect, Layer, SubscriptionRef } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { clientsWith, noCheckIns, noDiagnostics } from "../../../test/clients.ts";
 import { renderSignedIn } from "../../../test/render.tsx";
+import { foodJournalStoreLayer } from "../api/food-journal-sqlite.ts";
 import { FoodFlowsProvider, unbuiltFoodFlows } from "../food-flows.ts";
 import type { FoodFlows } from "../food-flows.ts";
 import { dayAgo, entryOf, foodInMemory, startingGoal } from "../testing/food-in-memory.ts";
 import type { FoodCalls } from "../testing/food-in-memory.ts";
+import { phoneDatabase } from "../testing/phone-database.ts";
 import { FoodEntryScreen } from "./food-entry-screen.tsx";
 import { MealScreen } from "./meal-screen.tsx";
 import { NutritionScreen } from "./nutrition-screen.tsx";
@@ -206,5 +211,38 @@ describe("FoodEntryScreen", () => {
       expect(calls).toStrictEqual([`update ${oats.id} {"amount":310,"serving":null}`]),
     );
     expect(await screen.findByTestId("food-meal-screen")).toBeTruthy();
+  });
+
+  it("says the phone is offline and from when its data is, and keeps the day on screen", async () => {
+    const network = Effect.runSync(SubscriptionRef.make(true));
+
+    const phone = Layer.mergeAll(
+      foodJournalStoreLayer(Effect.sync(phoneDatabase)),
+      Layer.succeed(Connectivity, Connectivity.of({ online: SubscriptionRef.changes(network) })),
+    );
+
+    renderSignedIn(
+      <FoodFlowsProvider value={unbuiltFoodFlows}>
+        <FoodStack />
+      </FoodFlowsProvider>,
+      layerWithFoodJournal(
+        clientsWith(noCheckIns, noDiagnostics, undefined, foodInMemory([oats], startingGoal(2350))),
+        phone,
+      ),
+    );
+
+    expect(await screen.findByTestId("food-day-hero-open")).toBeTruthy();
+    expect(screen.queryByTestId("food-day-offline")).toBeNull();
+
+    await act(async () => {
+      Effect.runSync(SubscriptionRef.set(network, false));
+    });
+
+    expect(await screen.findByTestId("food-day-offline")).toBeTruthy();
+    expect(text("food-day-offline")).toMatch(/^Bez sieci · dane z \d{1,2}:\d{2}$/);
+    expect(text("food-day-offline-note")).toBe(
+      "Nowe wpisy zapiszę na telefonie i wyślę, gdy wróci zasięg.",
+    );
+    expect(text("food-day-figure")).toBe("2\u00a0050 kcal");
   });
 });

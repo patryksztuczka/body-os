@@ -1,11 +1,11 @@
-import { findProductByBarcode } from "@body-os/client-runtime/nutrition";
+import { findProductByBarcode, foodJournalStatus } from "@body-os/client-runtime/nutrition";
 import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
 import { cn } from "@body-os/ui/lib/utils";
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { Cause, Data, Exit, Option, Predicate } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ScrollViewInstance } from "react-native";
 import { Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
@@ -40,6 +40,7 @@ type ScanStep = Data.TaggedEnum<{
   Typing: {};
   Searching: { readonly barcode: Barcode };
   Unknown: { readonly barcode: Barcode; readonly scanned: boolean };
+  Offline: { readonly barcode: Barcode; readonly scanned: boolean };
   Failed: { readonly barcode: Barcode; readonly scanned: boolean; readonly reason: string };
 }>;
 
@@ -167,6 +168,7 @@ export const BarcodeScannerScreen = (): ReactNode => {
   const [torch, setTorch] = useState(false);
   const [round, setRound] = useState(0);
   const camera = access === "ready";
+  const registry = useContext(RegistryContext);
 
   const lookUp = (barcode: Barcode, scanned: boolean) => {
     setStep(ScanStep.Searching({ barcode }));
@@ -184,18 +186,30 @@ export const BarcodeScannerScreen = (): ReactNode => {
 
       haptics.failure();
 
-      const notFound = Option.exists(
-        Cause.findErrorOption(exit.cause),
-        Predicate.isTagged("ProductNotFoundError"),
-      );
+      const failed = (tag: string) =>
+        Option.exists(Cause.findErrorOption(exit.cause), Predicate.isTagged(tag));
 
       setStep(
-        notFound
+        failed("ProductNotFoundError")
           ? ScanStep.Unknown({ barcode, scanned })
-          : ScanStep.Failed({ barcode, scanned, reason: failureReason(exit.cause) }),
+          : failed("NutritionUnavailableError")
+            ? ScanStep.Offline({ barcode, scanned })
+            : ScanStep.Failed({ barcode, scanned, reason: failureReason(exit.cause) }),
       );
     });
   };
+
+  const recheck = useEffectEvent(() => {
+    if (ScanStep.$is("Offline")(step)) lookUp(step.barcode, step.scanned);
+  });
+
+  useEffect(
+    () =>
+      registry.subscribe(foodJournalStatus, (status) => {
+        if (AsyncResult.isSuccess(status) && status.value.reachable) recheck();
+      }),
+    [registry],
+  );
 
   const read = (scanned: ScannedBarcode) => {
     if (!ScanStep.$is("Looking")(step)) return;
@@ -254,6 +268,25 @@ export const BarcodeScannerScreen = (): ReactNode => {
           },
         ]}
         testID="food-scanner-unknown"
+      />
+    ),
+    Offline: ({ barcode, scanned }) => (
+      <ResultCard
+        title={m.food_scanner_offline_title()}
+        body={m.food_scanner_offline({ barcode })}
+        primary={{
+          label: m.food_scanner_type_product(),
+          onPress: () => typeProduct(barcode, scanned),
+          id: "food-scanner-offline-type",
+        }}
+        secondary={[
+          {
+            label: m.food_scanner_scan_another(),
+            onPress: scanAnother,
+            id: "food-scanner-offline-another",
+          },
+        ]}
+        testID="food-scanner-offline"
       />
     ),
     Failed: ({ barcode, scanned, reason }) => (
