@@ -12,7 +12,9 @@ export type NutritionFailure =
   | { readonly _tag: "EatenAtOutsideDayError" }
   | { readonly _tag: "ProductNotFoundError" }
   | { readonly _tag: "PersonalProductNotFoundError" }
-  | { readonly _tag: "RecipeNotFoundError" };
+  | { readonly _tag: "RecipeNotFoundError" }
+  | { readonly _tag: "BarcodeTakenError" }
+  | { readonly _tag: "NutritionValuesInconsistentError" };
 
 export const failureReason = (cause: Cause.Cause<NutritionFailure>): string =>
   Option.match(Cause.findErrorOption(cause), {
@@ -24,6 +26,7 @@ export const failureReason = (cause: Cause.Cause<NutritionFailure>): string =>
         Match.tag("FoodDayClosedError", () => m.food_closed_hint()),
         Match.tag("FoodEntryNotFoundError", () => m.food_entry_missing()),
         Match.tag("EatenAtOutsideDayError", () => m.food_time_outside_day()),
+        Match.tag("BarcodeTakenError", () => m.food_product_barcode_taken()),
         Match.orElse(({ _tag }) => _tag),
       ),
   });

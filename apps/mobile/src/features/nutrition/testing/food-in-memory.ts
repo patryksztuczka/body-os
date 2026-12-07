@@ -18,7 +18,11 @@ import { CatalogSection, FoodSearch } from "@body-os/domain/nutrition/food-searc
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import { derivedTargets, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
-import { ProductNotFoundError } from "@body-os/domain/nutrition/nutrition.errors";
+import {
+  BarcodeTakenError,
+  ProductNotFoundError,
+} from "@body-os/domain/nutrition/nutrition.errors";
+import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
 import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { Day } from "@body-os/domain/telemetry/day";
@@ -130,6 +134,7 @@ export type FoodCalls = Array<string>;
 
 type FoodStore = {
   entries: ReadonlyArray<FoodEntry>;
+  personal: ReadonlyArray<PersonalProduct>;
   closed: ReadonlyMap<Day, DateTime.Utc>;
 };
 
@@ -144,6 +149,7 @@ export const foodInMemory = (
 
   const store: FoodStore = {
     entries,
+    personal: [],
     closed: new Map(closed.map((day) => [day, DateTime.makeUnsafe("2026-12-06T20:00:00.000Z")])),
   };
 
@@ -206,7 +212,41 @@ export const foodInMemory = (
         calls.push(`reopen ${day}`);
         store.closed = new Map([...store.closed].filter(([closedDay]) => closedDay !== day));
       }),
-    findProductByBarcode: (barcode) => Effect.fail(new ProductNotFoundError({ barcode })),
+    findProductByBarcode: (barcode) => {
+      const found =
+        store.personal.find((product) => product.barcode === barcode) ?? catalog.get(barcode);
+
+      return found === undefined
+        ? Effect.fail(new ProductNotFoundError({ barcode }))
+        : Effect.succeed(found);
+    },
+    createPersonalProduct: (product) => {
+      const barcode = product.barcode ?? null;
+
+      const taken = store.personal.find((owned) => barcode !== null && owned.barcode === barcode);
+
+      if (barcode !== null && taken !== undefined) {
+        return Effect.fail(new BarcodeTakenError({ barcode, personalProductId: taken.id }));
+      }
+
+      calls.push(`create ${product.name} ${barcode ?? "-"} ${product.nutritionValues.calories}`);
+
+      const created = new PersonalProduct({
+        id: PersonalProductId.make(
+          `00000000-0000-4000-8000-${String(store.personal.length + 1).padStart(12, "0")}`,
+        ),
+        barcode,
+        name: product.name,
+        brand: product.brand ?? null,
+        nutritionBasis: product.nutritionBasis,
+        nutritionValues: product.nutritionValues,
+        servings: product.servings ?? [],
+      });
+
+      store.personal = [...store.personal, created];
+
+      return Effect.succeed(created);
+    },
     listRecentFoods: Effect.succeed(shelf.recents),
     listRecipes: Effect.succeed([]),
     searchProducts: (query) =>

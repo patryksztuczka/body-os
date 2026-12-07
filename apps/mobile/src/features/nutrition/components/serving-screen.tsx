@@ -1,12 +1,14 @@
-import { favourites, setFavourite } from "@body-os/client-runtime/nutrition";
+import { addServing, favourites, setFavourite } from "@body-os/client-runtime/nutrition";
 import { ATTRIBUTION } from "@body-os/domain/nutrition/catalog-product";
 import { Food, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import type { Intake } from "@body-os/domain/nutrition/intake";
+import { referenceOf } from "@body-os/domain/nutrition/product";
 import type { Product } from "@body-os/domain/nutrition/product";
+import type { Serving } from "@body-os/domain/nutrition/serving";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { Exit } from "effect";
+import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -46,6 +48,7 @@ import { FoodStackFrame } from "./food-stack-frame.tsx";
 import { GlassCircleButton } from "./glass-controls.tsx";
 import { MealTimeSheet } from "./meal-time-sheet.tsx";
 import { NewServingSheet } from "./new-serving-sheet.tsx";
+import { failureReason } from "./nutrition-failure.ts";
 import { PortionCard } from "./portion-card.tsx";
 import { useAddPicked } from "./use-add-picked.ts";
 
@@ -107,10 +110,10 @@ const useStar = (food: Food) => {
 
 const ServingEditor = ({
   session,
-  picked: initial,
+  food,
 }: {
   readonly session: AddFoodSession;
-  readonly picked: Food;
+  readonly food: Food;
 }) => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -118,10 +121,10 @@ const ServingEditor = ({
   const flows = useFoodFlows();
   const setSession = useAtomSet(addFoodSession);
   const picked = useAddPicked(session);
-  const [food, setFood] = useState(initial);
+  const saveServing = useAtomSet(addServing, { mode: "promiseExit" });
 
   const [draft, setDraft] = useState<Portion>(() =>
-    defaultPortionOf(initial, recentOf(picked.recents, foodReferenceOf(initial))),
+    defaultPortionOf(food, recentOf(picked.recents, foodReferenceOf(food))),
   );
 
   const [typing, setTyping] = useState(false);
@@ -131,6 +134,16 @@ const ServingEditor = ({
   const target = session.target;
   const product = productOf(food);
   const intake = intakeOfPortion(food, draft);
+
+  const pickServing = (saved: Product, serving: Serving) => {
+    const added = saved.servings.find((candidate) => candidate.name === serving.name);
+
+    setSession({ ...session, picked: saved });
+    setDraft(
+      added === undefined ? draft : { unit: { name: added.name, size: added.amount }, quantity: 1 },
+    );
+    setNaming(false);
+  };
 
   const add = () =>
     void picked.add([pickOf(food, draft)]).then((added) => {
@@ -250,20 +263,22 @@ const ServingEditor = ({
       {product === undefined ? undefined : (
         <NewServingSheet
           open={naming}
-          product={product}
+          basis={product.nutritionBasis}
+          values={product.nutritionValues}
           onClose={() => setNaming(false)}
-          onSaved={(saved, name) => {
-            const serving = saved.servings.find((candidate) => candidate.name === name);
+          onSave={(serving) =>
+            saveServing({
+              product: referenceOf(product),
+              name: serving.name,
+              amount: serving.amount,
+            }).then((exit) => {
+              if (Exit.isFailure(exit)) return Option.some(failureReason(exit.cause));
 
-            setFood(saved);
-            setSession({ ...session, picked: saved });
-            setDraft(
-              serving === undefined
-                ? draft
-                : { unit: { name: serving.name, size: serving.amount }, quantity: 1 },
-            );
-            setNaming(false);
-          }}
+              pickServing(exit.value, serving);
+
+              return Option.none();
+            })
+          }
         />
       )}
     </FoodStackFrame>
@@ -284,6 +299,6 @@ export const ServingScreen = (): ReactNode => {
       <View testID="food-serving-missing" />
     </FoodStackFrame>
   ) : (
-    <ServingEditor key={foodKey(foodReferenceOf(picked))} session={session} picked={picked} />
+    <ServingEditor key={foodKey(foodReferenceOf(picked))} session={session} food={picked} />
   );
 };

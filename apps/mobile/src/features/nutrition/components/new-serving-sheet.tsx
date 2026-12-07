@@ -1,14 +1,12 @@
-import { addServing } from "@body-os/client-runtime/nutrition";
 import { intakeOf } from "@body-os/domain/nutrition/intake";
-import { referenceOf } from "@body-os/domain/nutrition/product";
-import type { Product } from "@body-os/domain/nutrition/product";
+import type { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import {
   AMOUNT_MAX,
   SERVING_NAME_MAX_LENGTH,
+  Serving,
   ServingName,
 } from "@body-os/domain/nutrition/serving";
-import { useAtom } from "@effect/atom-react";
-import { Exit, Option, Schema } from "effect";
+import { Option, Schema } from "effect";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -26,7 +24,6 @@ import { parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { formatWhole } from "../food-day-view.ts";
-import { failureReason } from "./nutrition-failure.ts";
 
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: "rgba(14, 19, 48, 0.45)" },
@@ -40,19 +37,24 @@ const amountFrom = (text: string) =>
   Option.filter(parseDecimal(text), (amount) => amount > 0 && amount <= AMOUNT_MAX);
 
 type NewServingFormProps = {
-  readonly product: Product;
-  readonly onSaved: (product: Product, serving: ServingName) => void;
+  readonly basis: NutritionBasis;
+  readonly values: NutritionValues | undefined;
+  readonly onSave: (serving: Serving) => Promise<Option.Option<string>>;
 };
 
-const NewServingForm = ({ product, onSaved }: NewServingFormProps) => {
+const NewServingForm = ({ basis, values, onSave }: NewServingFormProps) => {
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const [name, setName] = useState("");
   const [amountText, setAmountText] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
-  const [saving, save] = useAtom(addServing, { mode: "promiseExit" });
+  const [saving, setSaving] = useState(false);
   const amount = amountFrom(amountText);
+
+  const kcal = Option.flatMap(amount, (value) =>
+    values === undefined ? Option.none() : Option.some(intakeOf(value, values).calories),
+  );
 
   const submit = () => {
     const serving = decodeName(name.trim());
@@ -65,20 +67,18 @@ const NewServingForm = ({ product, onSaved }: NewServingFormProps) => {
     }
 
     setFailure(undefined);
-    void save({
-      product: referenceOf(product),
-      name: serving.value,
-      amount: amount.value,
-    }).then((exit) => {
-      if (Exit.isSuccess(exit)) {
+    setSaving(true);
+    void onSave(new Serving({ name: serving.value, amount: amount.value })).then((refused) => {
+      setSaving(false);
+
+      if (Option.isNone(refused)) {
         haptics.success();
-        onSaved(exit.value, serving.value);
 
         return;
       }
 
       haptics.failure();
-      setFailure(failureReason(exit.cause));
+      setFailure(refused.value);
     });
   };
 
@@ -141,20 +141,18 @@ const NewServingForm = ({ product, onSaved }: NewServingFormProps) => {
               maxLength={7}
               testID="food-new-serving-amount"
             />
-            <Text className="font-sans-medium text-[15px] leading-5 text-ink-primary">
-              {product.nutritionBasis}
-            </Text>
+            <Text className="font-sans-medium text-[15px] leading-5 text-ink-primary">{basis}</Text>
           </View>
-          {Option.match(amount, {
+          {Option.match(kcal, {
             onNone: () => undefined,
-            onSome: (value) => (
+            onSome: (calories) => (
               <Text
                 className="font-sans text-[13px] leading-[17px] text-ink-secondary"
                 style={styles.numeric}
                 testID="food-new-serving-kcal"
               >
                 {m.food_new_serving_kcal({
-                  kcal: formatWhole(intakeOf(value, product.nutritionValues).calories),
+                  kcal: formatWhole(calories),
                 })}
               </Text>
             ),
@@ -178,9 +176,9 @@ const NewServingForm = ({ product, onSaved }: NewServingFormProps) => {
         </Text>
       )}
       <PrimaryButton
-        label={saving.waiting ? m.food_new_serving_saving() : m.food_new_serving_save()}
+        label={saving ? m.food_new_serving_saving() : m.food_new_serving_save()}
         onPress={submit}
-        disabled={saving.waiting}
+        disabled={saving}
         testID="food-new-serving-save"
       />
     </View>

@@ -1,17 +1,27 @@
-import { useAtomSet } from "@effect/atom-react";
+import { Product } from "@body-os/domain/nutrition/product";
+import { RegistryContext, useAtomSet } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 
 import { dayOf, localNow } from "../../../shared/local-now.ts";
-import { addFoodSession, searchText, sessionFor } from "../add-food-session.ts";
+import { addFoodSession, productForm, searchText, sessionFor } from "../add-food-session.ts";
 import { FoodFlowsProvider, unbuiltFoodFlows } from "../food-flows.ts";
 import type { FoodFlows } from "../food-flows.ts";
 import { mealTargetOf } from "../food-target.ts";
+import { ProductFormStart } from "../product-draft.ts";
 
 export const NutritionFlows = ({ children }: { readonly children: ReactNode }) => {
   const navigation = useNavigation();
+  const registry = useContext(RegistryContext);
   const setSession = useAtomSet(addFoodSession);
   const setSearch = useAtomSet(searchText);
+  const setProductForm = useAtomSet(productForm);
+
+  const openProductForm = (start: ProductFormStart) => {
+    setProductForm(start);
+    navigation.navigate("FoodAdd", { screen: "FoodProduct" });
+  };
 
   const flows: FoodFlows = {
     ...unbuiltFoodFlows,
@@ -23,6 +33,23 @@ export const NutritionFlows = ({ children }: { readonly children: ReactNode }) =
     openExpenditure: (day) => navigation.navigate("FoodExpenditure", { day }),
     setGoal: () =>
       navigation.navigate("FoodExpenditure", { day: dayOf(localNow()), editGoal: true }),
+    scanBarcode: () => navigation.navigate("FoodAdd", { screen: "FoodScanner" }),
+    createProduct: () =>
+      openProductForm(
+        ProductFormStart.New({
+          name: registry.get(searchText).trim(),
+          barcode: null,
+          scanned: false,
+          label: null,
+        }),
+      ),
+    correctProduct: (product) =>
+      openProductForm(
+        Product.match(product, {
+          CatalogProduct: (catalog) => ProductFormStart.Correct({ product: catalog }),
+          PersonalProduct: (personal) => ProductFormStart.Edit({ product: personal }),
+        }),
+      ),
   };
 
   return <FoodFlowsProvider value={flows}>{children}</FoodFlowsProvider>;

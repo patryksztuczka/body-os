@@ -29,6 +29,9 @@ const paths = {
   label:
     "M7.5 3.5h9A2.5 2.5 0 0 1 19 6v12a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18V6a2.5 2.5 0 0 1 2.5-2.5ZM8.5 8h7M8.5 11.5h7M8.5 15h4",
   history: "M4 12a8 8 0 1 0 2.4-5.7M4 4.5v4h4M12 8v4.5l3 1.8",
+  torch: "M8 3h8l-1.5 6h-5ZM9.5 9h5v11a2.5 2.5 0 0 1-5 0ZM12 13v2",
+  cameraOff: "M3 3l18 18M9 5h6l1.5 2H19a2 2 0 0 1 2 2v8M17 19H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2",
+  notFound: "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM16 16l4.5 4.5M8.5 11h5",
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -53,6 +56,9 @@ export const Icon = ({ name, color, size = 22, filled = false }: IconProps) => (
     {name === "body" ? <Circle cx={12} cy={4} r={2} stroke={color} strokeWidth={1.7} /> : undefined}
     {name === "eye" || name === "eyeOff" ? (
       <Circle cx={12} cy={12} r={3} stroke={color} strokeWidth={1.7} />
+    ) : undefined}
+    {name === "cameraOff" ? (
+      <Circle cx={12} cy={13} r={3} stroke={color} strokeWidth={1.7} />
     ) : undefined}
     {name === "account" ? (
       <Circle cx={12} cy={9} r={3.5} stroke={color} strokeWidth={1.7} />

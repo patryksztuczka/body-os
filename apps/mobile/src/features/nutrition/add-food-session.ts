@@ -4,6 +4,7 @@ import { intakeOf } from "@body-os/domain/nutrition/intake";
 import { Atom } from "effect/reactivity";
 
 import type { FoodTarget } from "./food-target.ts";
+import type { ProductFormStart } from "./product-draft.ts";
 
 export type AddFoodSession = {
   readonly target: FoodTarget;
@@ -30,3 +31,5 @@ const SEARCH_PAUSE = "250 millis";
 export const searchText = Atom.make("").pipe(Atom.keepAlive);
 
 export const pausedSearchText = Atom.debounce(searchText, SEARCH_PAUSE);
+
+export const productForm = Atom.make<ProductFormStart | undefined>(undefined).pipe(Atom.keepAlive);
