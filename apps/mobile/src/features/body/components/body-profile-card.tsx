@@ -4,22 +4,28 @@ import type { BodyProfile, Sex } from "@body-os/domain/body/body-profile";
 import { cn } from "@body-os/ui/lib/utils";
 import { Option, Schema } from "effect";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { decimalText, parseDecimal } from "../../../shared/decimal.ts";
-import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { Icon } from "../../../shared/ui/icon.tsx";
+import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { NumberField } from "./number-field.tsx";
 import { SaveStatus } from "./save-status.tsx";
+import { useAutosave } from "./use-autosave.ts";
 import { useSave } from "./use-save.ts";
 
 const isHeightCm = Schema.is(HeightCm);
 
-const SEXES: ReadonlyArray<{ readonly sex: Sex; readonly label: () => string }> = [
-  { sex: "male", label: m.body_profile_sex_male },
-  { sex: "female", label: m.body_profile_sex_female },
+const SEXES: ReadonlyArray<{
+  readonly sex: Sex;
+  readonly icon: "male" | "female";
+  readonly label: () => string;
+}> = [
+  { sex: "male", icon: "male", label: m.body_profile_sex_male },
+  { sex: "female", icon: "female", label: m.body_profile_sex_female },
 ];
 
 export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<BodyProfile> }) => {
@@ -31,15 +37,19 @@ export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<B
     Option.getOrUndefined(Option.map(profile, (current) => current.sex)),
   );
 
-  const { state, saving, run, refuse } = useSave(setBodyProfile);
+  const { state, run, refuse } = useSave(setBodyProfile);
 
-  const save = async () => {
+  const save = () => {
+    if (height.trim() === "" || sex === undefined) return;
+
     const heightCm = Option.filter(parseDecimal(height), isHeightCm);
 
-    if (Option.isNone(heightCm) || sex === undefined) return refuse(m.body_profile_invalid());
+    if (Option.isNone(heightCm)) return refuse(m.body_profile_invalid());
 
-    await run({ heightCm: heightCm.value, sex });
+    void run({ heightCm: heightCm.value, sex });
   };
+
+  const flush = useAutosave(`${height}|${sex ?? ""}`, save);
 
   return (
     <Card testID="body-profile">
@@ -50,13 +60,11 @@ export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<B
           label={m.body_profile_height()}
           value={height}
           onChangeText={setHeight}
+          onBlur={flush}
           placeholder="180"
           testID="body-profile-height"
         />
-        <View
-          className="flex-1 flex-row rounded-full bg-surface-quiet"
-          accessibilityRole="radiogroup"
-        >
+        <View className="flex-row rounded-full bg-surface-quiet" accessibilityRole="radiogroup">
           {SEXES.map((option) => {
             const checked = option.sex === sex;
 
@@ -64,38 +72,26 @@ export const BodyProfileCard = ({ profile }: { readonly profile: Option.Option<B
               <Pressable
                 key={option.sex}
                 className={cn(
-                  "min-h-11 flex-1 items-center justify-center rounded-full active:opacity-80",
+                  "size-11 items-center justify-center rounded-full active:opacity-80",
                   checked ? "bg-tint-primary" : undefined,
                 )}
                 onPress={() => setSex(option.sex)}
                 accessibilityRole="radio"
+                accessibilityLabel={option.label()}
                 accessibilityState={{ checked }}
                 testID={`body-profile-sex-${option.sex}`}
               >
-                <Text
-                  className={cn(
-                    "font-sans-medium text-[14px] leading-5",
-                    checked ? "text-ink-on-haze" : "text-ink-secondary",
-                  )}
-                >
-                  {option.label()}
-                </Text>
+                <Icon
+                  name={option.icon}
+                  color={checked ? palette.inkOnHaze : palette.inkSecondary}
+                  size={20}
+                />
               </Pressable>
             );
           })}
         </View>
       </View>
-      <View className="flex-row items-center justify-between gap-3">
-        <View className="flex-1">
-          <SaveStatus state={state} testID="body-profile-status" />
-        </View>
-        <PrimaryButton
-          label={m.body_profile_save()}
-          onPress={() => void save()}
-          disabled={saving}
-          testID="body-profile-save"
-        />
-      </View>
+      <SaveStatus state={state} testID="body-profile-status" />
     </Card>
   );
 };

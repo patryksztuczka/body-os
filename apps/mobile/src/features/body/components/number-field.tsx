@@ -13,6 +13,7 @@ type NumberFieldProps = {
   readonly onChangeText: (text: string) => void;
   readonly testID: string;
   readonly placeholder?: string | undefined;
+  readonly onBlur?: (() => void) | undefined;
 };
 
 export const NumberField = ({
@@ -21,6 +22,7 @@ export const NumberField = ({
   onChangeText,
   testID,
   placeholder,
+  onBlur,
 }: NumberFieldProps) => (
   <View className="flex-1 gap-1">
     <Typography variant="caption">{label}</Typography>
@@ -29,6 +31,7 @@ export const NumberField = ({
       style={styles.input}
       value={value}
       onChangeText={onChangeText}
+      onBlur={onBlur}
       placeholder={placeholder}
       placeholderTextColor={palette.inkSecondary}
       keyboardType="decimal-pad"

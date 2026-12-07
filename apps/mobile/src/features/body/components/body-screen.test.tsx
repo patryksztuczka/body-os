@@ -25,7 +25,7 @@ import {
 } from "@body-os/domain/body/lab-panel";
 import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { RegistryProvider } from "@effect/atom-react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
@@ -181,6 +181,15 @@ const renderBody = (
 const type = (testID: string, value: string) =>
   fireEvent.change(screen.getByTestId(testID), { target: { value } });
 
+const saved = async (testID: string) =>
+  (
+    await screen.findByText(
+      "Zapisano.",
+      { selector: `[data-testid="${testID}"]` },
+      { timeout: 2000 },
+    )
+  ).textContent;
+
 describe("BodyScreen", () => {
   it("shows the Weight Trend, its Weekly Change, WHtR and the US Navy Estimate", async () => {
     renderBody(fakeBody(tracked).client);
@@ -195,22 +204,27 @@ describe("BodyScreen", () => {
     expect(screen.getByTestId("body-us-navy").textContent).toBe("17,2%");
   });
 
-  it("logs a manual Weigh-in and reads the body again", async () => {
+  it("saves a manual Weigh-in after a pause and keeps correcting the same one", async () => {
     const { client, recorded } = fakeBody(tracked);
     renderBody(client);
     await screen.findByTestId("body-weight-trend-kg");
 
     type("body-weigh-in-weight", "81,9");
-    fireEvent.click(screen.getByTestId("body-weigh-in-save"));
 
-    expect((await screen.findByTestId("body-weigh-in-status")).textContent).toBe("Zapisano.");
-    expect(
-      recorded.measurements.flatMap((input) =>
-        (input.weighIns ?? []).map((saved) => [saved.weightKg, saved.source]),
-      ),
-    ).toStrictEqual([[81.9, "manual"]]);
+    expect(await saved("body-weigh-in-status")).toBe("Zapisano.");
     expect(recorded.reads.count).toBe(2);
-    expect(screen.getByTestId("body-weigh-in-weight")).toHaveProperty("value", "");
+
+    type("body-weigh-in-weight", "82,1");
+
+    await waitFor(() => expect(recorded.measurements).toHaveLength(2), { timeout: 2000 });
+
+    const weighIns = recorded.measurements.flatMap((input) => input.weighIns ?? []);
+
+    expect(weighIns.map(({ weightKg, source }) => [weightKg, source])).toStrictEqual([
+      [81.9, "manual"],
+      [82.1, "manual"],
+    ]);
+    expect(new Set(weighIns.map(({ takenAt }) => DateTime.formatIso(takenAt))).size).toBe(1);
   });
 
   it("refuses a weight outside what a scale can show", async () => {
@@ -219,7 +233,7 @@ describe("BodyScreen", () => {
     await screen.findByTestId("body-weight-trend-kg");
 
     type("body-weigh-in-weight", "8");
-    fireEvent.click(screen.getByTestId("body-weigh-in-save"));
+    fireEvent.blur(screen.getByTestId("body-weigh-in-weight"));
 
     expect(screen.getByTestId("body-weigh-in-status").textContent).toBe(
       "Podaj wagę od 20 do 400 kg, np. 82,4.",
@@ -234,9 +248,8 @@ describe("BodyScreen", () => {
 
     type("body-circumference-waist", "85,5");
     type("body-circumference-neck", "39");
-    fireEvent.click(screen.getByTestId("body-circumferences-save"));
 
-    expect((await screen.findByTestId("body-circumferences-status")).textContent).toBe("Zapisano.");
+    expect(await saved("body-circumferences-status")).toBe("Zapisano.");
 
     const today = DateTime.formatIsoDate(
       DateTime.makeZonedUnsafe(DateTime.nowUnsafe(), { timeZone: DateTime.zoneMakeLocal() }),
@@ -262,12 +275,21 @@ describe("BodyScreen", () => {
 
     type("body-profile-height", "176");
     fireEvent.click(screen.getByTestId("body-profile-sex-female"));
-    fireEvent.click(screen.getByTestId("body-profile-save"));
 
-    expect((await screen.findByTestId("body-profile-status")).textContent).toBe("Zapisano.");
+    expect(await saved("body-profile-status")).toBe("Zapisano.");
     expect(recorded.profiles.map(({ heightCm, sex }) => [heightCm, sex])).toStrictEqual([
       [176, "female"],
     ]);
+  });
+
+  it("shows only what to measure while WHtR and US Navy cannot be counted", async () => {
+    renderBody(fakeBody(empty).client);
+
+    expect(
+      await screen.findByText("Uzupełnij dane ciała, żeby policzyć WHtR i US Navy."),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("body-whtr")).toBeNull();
+    expect(screen.queryByTestId("body-us-navy")).toBeNull();
   });
 
   it("says Apple Health is unavailable instead of failing where HealthKit is missing", async () => {

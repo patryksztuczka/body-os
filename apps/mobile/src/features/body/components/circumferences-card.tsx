@@ -11,12 +11,12 @@ import { View } from "react-native";
 import { m } from "../../../paraglide/messages.js";
 import { formatDecimal, parseDecimal } from "../../../shared/decimal.ts";
 import { localNow } from "../../../shared/local-now.ts";
-import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { BODY_SITES, bodySiteLabel } from "../labels.ts";
 import { NumberField } from "./number-field.tsx";
 import { SaveStatus } from "./save-status.tsx";
+import { useAutosave } from "./use-autosave.ts";
 import { useSave } from "./use-save.ts";
 
 const isCentimetres = Schema.is(Centimetres);
@@ -32,7 +32,7 @@ const Metric = ({
   divided,
 }: {
   readonly label: string;
-  readonly value: string;
+  readonly value: Option.Option<string>;
   readonly testID: string;
   readonly divided: boolean;
 }) => (
@@ -45,9 +45,18 @@ const Metric = ({
     <Typography variant="caption" numberOfLines={1} className="flex-1">
       {label}
     </Typography>
-    <Typography variant="title" numeric testID={testID}>
-      {value}
-    </Typography>
+    {Option.match(value, {
+      onNone: () => (
+        <Typography variant="caption" accessibilityLabel={m.body_metric_missing()} testID={testID}>
+          —
+        </Typography>
+      ),
+      onSome: (shown) => (
+        <Typography variant="title" numeric testID={testID}>
+          {shown}
+        </Typography>
+      ),
+    })}
   </View>
 );
 
@@ -77,28 +86,30 @@ export const CircumferencesCard = ({
   readonly hasProfile: boolean;
 }) => {
   const [entries, setEntries] = useState<Entries>({});
-  const { state, saving, run, refuse } = useSave(logBodyMeasurement);
+  const { state, run, refuse } = useSave(logBodyMeasurement);
 
   const latest = (site: BodySite) =>
     Option.fromNullishOr(
       circumferences.latest.find((circumference) => circumference.site === site),
     );
 
-  const save = async () => {
+  const save = () => {
+    if (Object.values(entries).every((text) => (text ?? "").trim() === "")) return;
+
     const parsed = parseEntries(entries);
 
     if (Option.isNone(parsed)) return refuse(m.body_circumferences_invalid());
 
     const day = Day.make(DateTime.formatIsoDate(localNow()));
 
-    const saved = await run({
+    void run({
       circumferences: parsed.value.map(
         ([site, centimetres]) => new Circumference({ day, site, centimetres }),
       ),
     });
-
-    if (saved) setEntries({});
   };
+
+  const flush = useAutosave(JSON.stringify(entries), save);
 
   const hint = hasProfile ? m.body_needs_waist() : m.body_needs_profile();
 
@@ -108,27 +119,26 @@ export const CircumferencesCard = ({
   return (
     <Card testID="body-circumferences">
       <Typography variant="title">{m.body_circumferences_title()}</Typography>
-      <View className="rounded-[20px] bg-surface-quiet px-4 py-1">
-        <Metric
-          label={m.body_whtr()}
-          value={Option.match(circumferences.whtr, {
-            onNone: () => m.body_metric_missing(),
-            onSome: (whtr) => formatDecimal(whtr, 2),
-          })}
-          testID="body-whtr"
-          divided={false}
-        />
-        <Metric
-          label={m.body_us_navy()}
-          value={Option.match(circumferences.usNavyEstimatePercent, {
-            onNone: () => m.body_metric_missing(),
-            onSome: (percent) => m.body_us_navy_value({ value: formatDecimal(percent, 1) }),
-          })}
-          testID="body-us-navy"
-          divided
-        />
-      </View>
-      {missing ? <Typography variant="caption">{hint}</Typography> : undefined}
+      {missing ? (
+        <Typography variant="caption">{hint}</Typography>
+      ) : (
+        <View className="rounded-[20px] bg-surface-quiet px-4 py-1">
+          <Metric
+            label={m.body_whtr()}
+            value={Option.map(circumferences.whtr, (whtr) => formatDecimal(whtr, 2))}
+            testID="body-whtr"
+            divided={false}
+          />
+          <Metric
+            label={m.body_us_navy()}
+            value={Option.map(circumferences.usNavyEstimatePercent, (percent) =>
+              m.body_us_navy_value({ value: formatDecimal(percent, 1) }),
+            )}
+            testID="body-us-navy"
+            divided
+          />
+        </View>
+      )}
       <Typography variant="caption">{m.body_circumferences_body()}</Typography>
       <View className="gap-3">
         {SITE_ROWS.map((row) => (
@@ -139,6 +149,7 @@ export const CircumferencesCard = ({
                 label={bodySiteLabel[site]()}
                 value={entries[site] ?? ""}
                 onChangeText={(text) => setEntries((current) => ({ ...current, [site]: text }))}
+                onBlur={flush}
                 placeholder={Option.match(latest(site), {
                   onNone: () => m.body_cm_unit(),
                   onSome: (circumference) =>
@@ -151,17 +162,7 @@ export const CircumferencesCard = ({
           </View>
         ))}
       </View>
-      <View className="flex-row items-center justify-between gap-3">
-        <View className="flex-1">
-          <SaveStatus state={state} testID="body-circumferences-status" />
-        </View>
-        <PrimaryButton
-          label={m.body_circumferences_save()}
-          onPress={() => void save()}
-          disabled={saving}
-          testID="body-circumferences-save"
-        />
-      </View>
+      <SaveStatus state={state} testID="body-circumferences-status" />
     </Card>
   );
 };
