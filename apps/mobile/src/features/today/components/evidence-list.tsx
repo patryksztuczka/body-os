@@ -1,5 +1,6 @@
 import type { EvidenceItem } from "@body-os/domain/diagnostics/diagnostics";
 import { BASELINE_WINDOW_DAYS } from "@body-os/domain/diagnostics/diagnostics";
+import { cn } from "@body-os/ui/lib/utils";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
@@ -8,16 +9,20 @@ import { formatDeviation, formatSignalSpread, formatSignalValue } from "../../di
 
 const dash = () => m.today_fact_missing();
 
+const unbroken = (text: string) => text.replaceAll(" ", "\u00A0");
+
 const Column = ({
   label,
   value,
   testID,
+  wide = false,
 }: {
   readonly label: string;
   readonly value: string;
   readonly testID: string;
+  readonly wide?: boolean;
 }) => (
-  <View className="flex-1 gap-0.5">
+  <View className={cn("gap-0.5", wide ? "flex-[1.6]" : "flex-1")}>
     <Typography variant="caption" className="text-[12px] leading-4">
       {label}
     </Typography>
@@ -30,13 +35,13 @@ const Column = ({
 const baselineOf = (item: EvidenceItem) => {
   if (item.baselineMean === null) return dash();
 
-  const mean = formatSignalValue(item.signal, item.baselineMean, item.unit);
+  const mean = unbroken(formatSignalValue(item.signal, item.baselineMean, item.unit));
 
   return item.baselineStandardDeviation === null
     ? mean
     : m.today_evidence_baseline_value({
         value: mean,
-        spread: formatSignalSpread(item.baselineStandardDeviation, item.unit),
+        spread: unbroken(formatSignalSpread(item.baselineStandardDeviation, item.unit)),
       });
 };
 
@@ -71,6 +76,7 @@ const EvidenceRow = ({ item }: { readonly item: EvidenceItem }) => {
           label={m.today_evidence_baseline()}
           value={baselineOf(item)}
           testID={`${testID}-baseline`}
+          wide
         />
         <Column
           label={m.today_evidence_deviation()}

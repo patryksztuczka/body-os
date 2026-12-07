@@ -312,7 +312,7 @@ describe("TodayScreen", () => {
     tap("today-evidence-toggle");
 
     expect(textOf("today-evidence-resting_heart_rate-value")).toBe("56 bpm");
-    expect(textOf("today-evidence-resting_heart_rate-baseline")).toBe("51 bpm ± 3 bpm");
+    expect(textOf("today-evidence-resting_heart_rate-baseline")).toBe("51\u00A0bpm ± 3\u00A0bpm");
     expect(textOf("today-evidence-resting_heart_rate-deviation")).toBe("+2,0 σ");
     expect(textOf("today-evidence-resting_heart_rate-sample")).toBe("n = 45 z 60 dni");
     expect(textOf("today-evidence-hrv-value")).toBe("brak");
