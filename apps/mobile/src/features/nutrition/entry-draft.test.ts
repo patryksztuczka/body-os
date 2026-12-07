@@ -57,7 +57,7 @@ describe("draftOf", () => {
     expect(draft.unit).toStrictEqual({ name: ServingName.make("opakowanie"), size: 150 });
     expect(draft.quantity).toBe(2);
     expect(amountOf(draft)).toBe(300);
-    expect(quantityCaption(yoghurt, draft)).toBe("opakowania · 300 g");
+    expect(quantityCaption(yoghurt.nutritionBasis, draft)).toBe("opakowania · 300 g");
     expect(hasChanges(yoghurt, draft)).toBe(false);
   });
 
@@ -66,7 +66,7 @@ describe("draftOf", () => {
 
     expect(draft.unit).toBeNull();
     expect(draft.quantity).toBe(120);
-    expect(quantityCaption(rice, draft)).toBe("g");
+    expect(quantityCaption(rice.nutritionBasis, draft)).toBe("g");
   });
 });
 

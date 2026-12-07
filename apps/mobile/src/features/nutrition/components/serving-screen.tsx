@@ -1,0 +1,292 @@
+import { favourites, setFavourite } from "@body-os/client-runtime/nutrition";
+import { ATTRIBUTION } from "@body-os/domain/nutrition/catalog-product";
+import { Food, foodReferenceOf } from "@body-os/domain/nutrition/food";
+import type { FoodDay } from "@body-os/domain/nutrition/food-day";
+import type { Intake } from "@body-os/domain/nutrition/intake";
+import type { Product } from "@body-os/domain/nutrition/product";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
+import { Exit } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { KeyboardAvoidingView, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { m } from "../../../paraglide/messages.js";
+import { useHaptics } from "../../../shared/haptics.tsx";
+import { dayOf, localNow } from "../../../shared/local-now.ts";
+import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
+import { Card } from "../../../shared/ui/card.tsx";
+import { Icon } from "../../../shared/ui/icon.tsx";
+import { palette } from "../../../shared/ui/palette.ts";
+import { addFoodSession } from "../add-food-session.ts";
+import type { AddFoodSession } from "../add-food-session.ts";
+import { dayShortLabel } from "../calendar.ts";
+import { clockText } from "../clock.ts";
+import { amountOf, quantityCaption } from "../entry-draft.ts";
+import type { Portion } from "../entry-draft.ts";
+import { formatTenths, formatWhole } from "../food-day-view.ts";
+import { useFoodFlows } from "../food-flows.ts";
+import {
+  afterAdding,
+  defaultPortionOf,
+  equivalentCaption,
+  foodUnitsOf,
+  intakeOfPortion,
+  per100Line,
+  pickOf,
+  recentOf,
+} from "../food-portion.ts";
+import { foodKey, isFavourite } from "../food-reference.ts";
+import { FoodTarget } from "../food-target.ts";
+import { addToMealLabel, mealName } from "../labels.ts";
+import { FoodStackFrame } from "./food-stack-frame.tsx";
+import { GlassCircleButton } from "./glass-controls.tsx";
+import { MealTimeSheet } from "./meal-time-sheet.tsx";
+import { NewServingSheet } from "./new-serving-sheet.tsx";
+import { PortionCard } from "./portion-card.tsx";
+import { useAddPicked } from "./use-add-picked.ts";
+
+const detailsOf = (food: Food): string =>
+  Food.match(food, {
+    CatalogProduct: ({ brand, barcode }) => [brand, ATTRIBUTION, barcode],
+    PersonalProduct: ({ brand, barcode }) => [brand, barcode],
+    Recipe: () => [m.food_add_recipe_source()],
+  })
+    .filter((part) => part !== null)
+    .join(" · ");
+
+const productOf = (food: Food): Product | undefined =>
+  Food.guards.Recipe(food) ? undefined : food;
+
+const AfterCard = ({ foodDay, adding }: { readonly foodDay: FoodDay; readonly adding: Intake }) => (
+  <Card className="flex-row items-center gap-3 p-3" testID="food-serving-after">
+    <View className="size-11 items-center justify-center rounded-[14px] bg-status-ok-bg">
+      <Icon name="check" color={palette.statusOk} size={18} />
+    </View>
+    <View className="flex-1 gap-0.5">
+      <Text className="font-sans-medium text-[12px] leading-4 text-status-ok">
+        {m.food_serving_after_title()}
+      </Text>
+      <Text
+        className="font-sans-medium text-[15px] leading-5 text-ink-primary"
+        testID="food-serving-after-value"
+      >
+        {afterAdding(foodDay, adding)}
+      </Text>
+    </View>
+  </Card>
+);
+
+const useStar = (food: Food) => {
+  const haptics = useHaptics();
+  const reference = foodReferenceOf(food);
+
+  const starred = AsyncResult.map(useAtomValue(favourites), (foods) =>
+    isFavourite(foods, reference),
+  );
+
+  const [override, setOverride] = useState<boolean | undefined>(undefined);
+  const star = useAtomSet(setFavourite, { mode: "promiseExit" });
+  const favourite = override ?? AsyncResult.getOrElse(starred, () => false);
+
+  const toggle = () => {
+    const next = !favourite;
+
+    haptics.selection();
+    setOverride(next);
+    void star({ food: reference, favourite: next }).then((exit) => {
+      if (Exit.isFailure(exit)) setOverride(undefined);
+    });
+  };
+
+  return { favourite, toggle };
+};
+
+const ServingEditor = ({
+  session,
+  picked: initial,
+}: {
+  readonly session: AddFoodSession;
+  readonly picked: Food;
+}) => {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const haptics = useHaptics();
+  const flows = useFoodFlows();
+  const setSession = useAtomSet(addFoodSession);
+  const picked = useAddPicked(session);
+  const [food, setFood] = useState(initial);
+
+  const [draft, setDraft] = useState<Portion>(() =>
+    defaultPortionOf(initial, recentOf(picked.recents, foodReferenceOf(initial))),
+  );
+
+  const [typing, setTyping] = useState(false);
+  const [timing, setTiming] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const { favourite, toggle } = useStar(food);
+  const target = session.target;
+  const product = productOf(food);
+  const intake = intakeOfPortion(food, draft);
+
+  const add = () =>
+    void picked.add([pickOf(food, draft)]).then((added) => {
+      if (added) navigation.goBack();
+    });
+
+  const label = typing
+    ? m.food_serving_add_amount({
+        amount: formatTenths(amountOf(draft)),
+        basis: food.nutritionBasis,
+        kcal: formatWhole(intake.calories),
+      })
+    : addToMealLabel[target.meal]();
+
+  return (
+    <FoodStackFrame
+      title={m.food_serving_title({
+        meal: mealName[target.meal](),
+        time: clockText(picked.clock),
+      })}
+      onTitle={() => setTiming(true)}
+      onBack={() => navigation.goBack()}
+      testID="food-serving-screen"
+      trailing={
+        <GlassCircleButton
+          icon="star"
+          label={favourite ? m.food_entry_favourite_remove() : m.food_entry_favourite_add()}
+          onPress={toggle}
+          filled={favourite}
+          testID="food-serving-favourite"
+        />
+      }
+      footer={
+        <KeyboardAvoidingView
+          behavior="padding"
+          className="absolute inset-0 justify-end"
+          style={{ pointerEvents: "box-none" }}
+        >
+          <View
+            className="px-4"
+            style={{ paddingBottom: typing ? 10 : Math.max(insets.bottom, 16) }}
+          >
+            <PrimaryButton
+              label={picked.adding ? m.food_serving_adding() : label}
+              onPress={add}
+              disabled={picked.adding}
+              testID="food-serving-add"
+            />
+          </View>
+        </KeyboardAvoidingView>
+      }
+    >
+      <View className="gap-3">
+        <View className="gap-1 pb-2">
+          <Text
+            className="font-serif text-[36px] leading-[40px] tracking-[-0.7px] text-ink-on-haze"
+            testID="food-serving-name"
+          >
+            {food.name}
+          </Text>
+          <Text
+            className="font-sans-medium text-[12px] leading-4 text-white/85"
+            testID="food-serving-details"
+          >
+            {detailsOf(food)}
+          </Text>
+        </View>
+        <PortionCard
+          basis={food.nutritionBasis}
+          values={food.nutritionValues}
+          draft={draft}
+          units={foodUnitsOf(food, draft)}
+          caption={
+            draft.unit === null
+              ? equivalentCaption(food, draft)
+              : quantityCaption(food.nutritionBasis, draft)
+          }
+          editable
+          onDraft={setDraft}
+          testID="food-serving"
+          onNewServing={product === undefined ? undefined : () => setNaming(true)}
+          onTyping={setTyping}
+          footnote={per100Line(food)}
+        />
+        {picked.foodDay === undefined ? undefined : (
+          <AfterCard foodDay={picked.foodDay} adding={intake} />
+        )}
+        {product === undefined ? undefined : (
+          <Pressable
+            className="items-center py-2 active:opacity-70"
+            onPress={() => flows.correctProduct(product)}
+            accessibilityRole="button"
+            testID="food-serving-correct"
+          >
+            <Text className="font-sans-medium text-[13px] leading-[17px] text-white/85">
+              {m.food_serving_correct()}
+            </Text>
+          </Pressable>
+        )}
+        {picked.failure === undefined ? undefined : (
+          <Text
+            className="font-sans text-[15px] leading-5 text-ink-on-haze"
+            testID="food-serving-failure"
+          >
+            {m.food_failed({ reason: picked.failure })}
+          </Text>
+        )}
+      </View>
+      <MealTimeSheet
+        open={timing}
+        dayLabel={dayShortLabel(target.day, dayOf(localNow()))}
+        initial={{ meal: target.meal, clock: picked.clock }}
+        picksMeal
+        onClose={() => setTiming(false)}
+        onDone={({ meal, clock }) => {
+          haptics.selection();
+          setSession({ ...session, target: FoodTarget.Meal({ day: target.day, meal, clock }) });
+          setTiming(false);
+        }}
+      />
+      {product === undefined ? undefined : (
+        <NewServingSheet
+          open={naming}
+          product={product}
+          onClose={() => setNaming(false)}
+          onSaved={(saved, name) => {
+            const serving = saved.servings.find((candidate) => candidate.name === name);
+
+            setFood(saved);
+            setSession({ ...session, picked: saved });
+            setDraft(
+              serving === undefined
+                ? draft
+                : { unit: { name: serving.name, size: serving.amount }, quantity: 1 },
+            );
+            setNaming(false);
+          }}
+        />
+      )}
+    </FoodStackFrame>
+  );
+};
+
+export const ServingScreen = (): ReactNode => {
+  const navigation = useNavigation();
+  const session = useAtomValue(addFoodSession);
+  const picked = session?.picked;
+
+  return session === undefined || picked === undefined ? (
+    <FoodStackFrame
+      title={m.food_serving_missing()}
+      onBack={() => navigation.goBack()}
+      testID="food-serving-screen"
+    >
+      <View testID="food-serving-missing" />
+    </FoodStackFrame>
+  ) : (
+    <ServingEditor key={foodKey(foodReferenceOf(picked))} session={session} picked={picked} />
+  );
+};

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView, StatusBar, Text, View } from "react-native";
+import { Pressable, ScrollView, StatusBar, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
@@ -9,6 +9,7 @@ import { GlassCircleButton } from "./glass-controls.tsx";
 type FoodStackFrameProps = {
   readonly title: string;
   readonly subtitle?: string | undefined;
+  readonly onTitle?: (() => void) | undefined;
   readonly onBack: () => void;
   readonly trailing?: ReactNode;
   readonly footer?: ReactNode | undefined;
@@ -21,6 +22,7 @@ const TRAILING_SLOT = 40;
 export const FoodStackFrame = ({
   title,
   subtitle,
+  onTitle,
   onBack,
   trailing,
   footer,
@@ -51,13 +53,30 @@ export const FoodStackFrame = ({
             testID={`${testID}-back`}
           />
           <View className="flex-1 items-center gap-0.5 px-2">
-            <Text
-              className="text-center font-serif text-[26px] leading-[30px] tracking-[-0.4px] text-ink-on-haze"
-              accessibilityRole="header"
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
+            {onTitle === undefined ? (
+              <Text
+                className="text-center font-serif text-[26px] leading-[30px] tracking-[-0.4px] text-ink-on-haze"
+                accessibilityRole="header"
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+            ) : (
+              <Pressable
+                onPress={onTitle}
+                hitSlop={8}
+                accessibilityRole="button"
+                testID={`${testID}-title`}
+                className="active:opacity-70"
+              >
+                <Text
+                  className="text-center font-sans-medium text-[13px] leading-[17px] text-ink-on-haze"
+                  numberOfLines={1}
+                >
+                  {title}
+                </Text>
+              </Pressable>
+            )}
             {subtitle === undefined ? undefined : (
               <Text
                 className="text-center font-sans-medium text-[12px] leading-4 text-white/85"

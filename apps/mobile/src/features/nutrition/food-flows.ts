@@ -1,4 +1,5 @@
 import type { Meal } from "@body-os/domain/nutrition/meal";
+import type { Product } from "@body-os/domain/nutrition/product";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { createContext, useContext } from "react";
 
@@ -9,6 +10,10 @@ export type FoodFlows = {
   readonly saveMealAsRecipe: (target: MealTarget) => void;
   readonly openExpenditure: (day: Day) => void;
   readonly setGoal: () => void;
+  readonly scanBarcode: () => void;
+  readonly scanLabel: () => void;
+  readonly createProduct: () => void;
+  readonly correctProduct: (product: Product) => void;
 };
 
 const notYetBuilt = () => undefined;
@@ -18,6 +23,10 @@ export const unbuiltFoodFlows: FoodFlows = {
   saveMealAsRecipe: notYetBuilt,
   openExpenditure: notYetBuilt,
   setGoal: notYetBuilt,
+  scanBarcode: notYetBuilt,
+  scanLabel: notYetBuilt,
+  createProduct: notYetBuilt,
+  correctProduct: notYetBuilt,
 };
 
 const FoodFlowsContext = createContext<FoodFlows>(unbuiltFoodFlows);

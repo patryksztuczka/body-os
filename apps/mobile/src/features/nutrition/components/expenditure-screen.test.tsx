@@ -26,14 +26,14 @@ import { nextDay } from "../calendar.ts";
 import { eatenAtOn } from "../clock.ts";
 import { dayAgo, entryOf, foodInMemory, startingGoal } from "../testing/food-in-memory.ts";
 import { ExpenditureScreen } from "./expenditure-screen.tsx";
-import { FoodFlowsLayout } from "./food-flows-layout.tsx";
 import { MealScreen } from "./meal-screen.tsx";
+import { NutritionFlows } from "./nutrition-flows.tsx";
 import { NutritionScreen } from "./nutrition-screen.tsx";
 
 const FoodStack = createStaticNavigation(
   createNativeStackNavigator({
     screenOptions: { headerShown: false },
-    screenLayout: ({ children }) => <FoodFlowsLayout>{children}</FoodFlowsLayout>,
+    layout: ({ children }) => <NutritionFlows>{children}</NutritionFlows>,
     screens: { Food: NutritionScreen, FoodMeal: MealScreen, FoodExpenditure: ExpenditureScreen },
   }),
 );

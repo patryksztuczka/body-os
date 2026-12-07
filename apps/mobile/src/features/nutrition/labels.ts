@@ -22,3 +22,27 @@ export const addToMealLabel: Readonly<Record<Meal, () => string>> = {
   dinner: m.food_add_to_dinner,
   snack: m.food_add_to_snack,
 };
+
+export const copyIntoLabel: Readonly<Record<Meal, (inputs: { readonly day: string }) => string>> = {
+  breakfast: m.food_yesterday_into_breakfast,
+  lunch: m.food_yesterday_into_lunch,
+  dinner: m.food_yesterday_into_dinner,
+  snack: m.food_yesterday_into_snack,
+};
+
+const isFew = (count: number) => {
+  const lastDigit = count % 10;
+  const lastTwoDigits = count % 100;
+
+  return lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14);
+};
+
+export const copyButtonLabel = (count: number, kcal: string): string => {
+  if (count === 0) return m.food_yesterday_add_none();
+
+  if (count === 1) return m.food_yesterday_add_one({ kcal });
+
+  return isFew(count)
+    ? m.food_yesterday_add_few({ count, kcal })
+    : m.food_yesterday_add_many({ count, kcal });
+};

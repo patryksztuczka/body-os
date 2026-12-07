@@ -4,6 +4,7 @@ import { LoggedServing, SERVING_COUNT_MAX } from "@body-os/domain/nutrition/food
 import type { FoodEntryChanges } from "@body-os/domain/nutrition/food-entry";
 import { addIntakes, Intake, intakeOf } from "@body-os/domain/nutrition/intake";
 import type { Meal } from "@body-os/domain/nutrition/meal";
+import type { NutritionBasis } from "@body-os/domain/nutrition/nutrition-values";
 import type { Product } from "@body-os/domain/nutrition/product";
 import { AMOUNT_MAX } from "@body-os/domain/nutrition/serving";
 import type { ServingName } from "@body-os/domain/nutrition/serving";
@@ -13,9 +14,12 @@ export type ServingUnit = { readonly name: ServingName; readonly size: number };
 
 export type EntryUnit = ServingUnit | null;
 
-export type EntryDraft = {
+export type Portion = {
   readonly unit: EntryUnit;
   readonly quantity: number;
+};
+
+export type EntryDraft = Portion & {
   readonly meal: Meal;
   readonly eatenAt: DateTime.Zoned;
 };
@@ -53,7 +57,7 @@ export const unitsOf = (
   return [...withLogged, null];
 };
 
-export const isUnit = (draft: EntryDraft, unit: EntryUnit): boolean =>
+export const isUnit = (draft: Portion, unit: EntryUnit): boolean =>
   draft.unit === null || unit === null ? draft.unit === unit : sameName(draft.unit.name, unit.name);
 
 export const draftOf = (entry: FoodDayEntry): EntryDraft => ({
@@ -63,10 +67,10 @@ export const draftOf = (entry: FoodDayEntry): EntryDraft => ({
   eatenAt: entry.eatenAt,
 });
 
-export const amountOf = (draft: EntryDraft): number =>
+export const amountOf = (draft: Portion): number =>
   draft.unit === null ? draft.quantity : toTenths(draft.quantity * draft.unit.size);
 
-const servingOf = (draft: EntryDraft): LoggedServing | null =>
+export const servingOf = (draft: Portion): LoggedServing | null =>
   draft.unit === null ? null : new LoggedServing({ name: draft.unit.name, count: draft.quantity });
 
 const countFor = (amount: number, unit: ServingUnit) =>
@@ -75,7 +79,7 @@ const countFor = (amount: number, unit: ServingUnit) =>
     Math.max(SERVING_STEP, Math.round(amount / unit.size / SERVING_STEP) * SERVING_STEP),
   );
 
-export const withUnit = (draft: EntryDraft, unit: EntryUnit): EntryDraft => {
+export const withUnit = <D extends Portion>(draft: D, unit: EntryUnit): D => {
   const amount = amountOf(draft);
 
   return {
@@ -85,21 +89,21 @@ export const withUnit = (draft: EntryDraft, unit: EntryUnit): EntryDraft => {
   };
 };
 
-const stepOf = (draft: EntryDraft) => (draft.unit === null ? BASIS_STEP : SERVING_STEP);
+const stepOf = (draft: Portion) => (draft.unit === null ? BASIS_STEP : SERVING_STEP);
 
-const maximumOf = (draft: EntryDraft) => (draft.unit === null ? AMOUNT_MAX : SERVING_COUNT_MAX);
+const maximumOf = (draft: Portion) => (draft.unit === null ? AMOUNT_MAX : SERVING_COUNT_MAX);
 
-export const canStepDown = (draft: EntryDraft): boolean => draft.quantity > stepOf(draft);
+export const canStepDown = (draft: Portion): boolean => draft.quantity > stepOf(draft);
 
-export const canStepUp = (draft: EntryDraft): boolean => draft.quantity < maximumOf(draft);
+export const canStepUp = (draft: Portion): boolean => draft.quantity < maximumOf(draft);
 
-export const steppedDown = (draft: EntryDraft): EntryDraft => {
+export const steppedDown = <D extends Portion>(draft: D): D => {
   const step = stepOf(draft);
 
   return { ...draft, quantity: Math.max(Math.min(draft.quantity, step), draft.quantity - step) };
 };
 
-export const steppedUp = (draft: EntryDraft): EntryDraft => ({
+export const steppedUp = <D extends Portion>(draft: D): D => ({
   ...draft,
   quantity: Math.min(maximumOf(draft), draft.quantity + stepOf(draft)),
 });
@@ -119,10 +123,10 @@ export const changeOf = (entry: FoodDayEntry, draft: EntryDraft): Intake =>
     }),
   ]);
 
-export const quantityCaption = (entry: FoodDayEntry, draft: EntryDraft): string => {
-  if (draft.unit === null) return entry.nutritionBasis;
+export const quantityCaption = (basis: NutritionBasis, draft: Portion): string => {
+  if (draft.unit === null) return basis;
 
-  const label = amountLabel(amountOf(draft), servingOf(draft), entry.nutritionBasis);
+  const label = amountLabel(amountOf(draft), servingOf(draft), basis);
 
   return label.slice(label.indexOf(" ") + 1);
 };

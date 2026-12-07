@@ -49,6 +49,7 @@ const skyr = entryOf({
 });
 
 const recordingFlows = (opened: Array<string>): FoodFlows => ({
+  ...unbuiltFoodFlows,
   addFood: ({ day, meal }) => opened.push(`add ${day} ${meal}`),
   saveMealAsRecipe: ({ day, meal }) => opened.push(`recipe ${day} ${meal}`),
   openExpenditure: (day) => opened.push(`expenditure ${day}`),

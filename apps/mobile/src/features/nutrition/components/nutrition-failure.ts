@@ -11,7 +11,8 @@ export type NutritionFailure =
   | { readonly _tag: "MealNotFoundError" }
   | { readonly _tag: "EatenAtOutsideDayError" }
   | { readonly _tag: "ProductNotFoundError" }
-  | { readonly _tag: "PersonalProductNotFoundError" };
+  | { readonly _tag: "PersonalProductNotFoundError" }
+  | { readonly _tag: "RecipeNotFoundError" };
 
 export const failureReason = (cause: Cause.Cause<NutritionFailure>): string =>
   Option.match(Cause.findErrorOption(cause), {
