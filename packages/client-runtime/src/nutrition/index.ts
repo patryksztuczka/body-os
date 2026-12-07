@@ -15,6 +15,28 @@ export type {
 
 export { NutritionUnavailableError } from "./nutrition-client.errors.ts";
 
+export { FoodJournal, FoodJournalLayer, layerWithFoodJournal } from "./food-journal.ts";
+
+export type { FoodJournalApi, FoodJournalStatus } from "./food-journal.ts";
+
+export { FoodJournalStorageError } from "./food-journal.errors.ts";
+
+export { FoodJournalStore } from "./food-journal.store.ts";
+
+export type {
+  CachePatch,
+  DayClosureChange,
+  FoodJournalStoreApi,
+  SavedFoodDay,
+  SavedList,
+} from "./food-journal.store.ts";
+
+export { JournalWrite } from "./food-journal-write.ts";
+
+export type { Amendment, QueuedWrite, RejectedWrite } from "./food-journal-write.ts";
+
+export { foldText, searchWords } from "./search-words.ts";
+
 export {
   addServing,
   catalogProduct,
@@ -26,13 +48,18 @@ export {
   deleteFoodEntryAfterUndoWindow,
   deletePersonalProduct,
   deleteRecipe,
+  dismissRejectedWrites,
   favourites,
   findProductByBarcode,
   foodDay,
+  foodDaySavedAt,
   foodEntryDeletions,
+  foodJournalStatus,
+  foodJournalSync,
   foodSearch,
   logFood,
   nutritionReactivity,
+  ownFoodSearch,
   recentFoods,
   recipes,
   reopenFoodDay,

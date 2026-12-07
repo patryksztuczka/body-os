@@ -3,6 +3,7 @@ import type { FoodDayEntry } from "@body-os/domain/nutrition/food-day";
 import { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
 import type { RecipeId } from "@body-os/domain/nutrition/food-reference";
+import { FoodSearch } from "@body-os/domain/nutrition/food-search";
 import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
 import type {
   NewPersonalProduct,
@@ -10,10 +11,12 @@ import type {
 } from "@body-os/domain/nutrition/personal-product";
 import type { RecipeDetails } from "@body-os/domain/nutrition/recipe";
 import type { Day } from "@body-os/domain/telemetry/day";
-import { Array as Arr, Duration, Effect, Random } from "effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { Array as Arr, Duration, Effect, Option, Random, Stream } from "effect";
+import { Atom, AtomRegistry, Reactivity } from "effect/reactivity";
 
 import { clientRuntime } from "../atom-runtime/index.ts";
+import { FoodJournal, REACHABLE } from "./food-journal.ts";
+import type { FoodJournalApi } from "./food-journal.ts";
 import { NutritionClient } from "./nutrition-client.ts";
 import type {
   FavouriteChange,
@@ -62,6 +65,54 @@ export const foodSearch = Atom.family((query: SearchQuery) =>
   clientRuntime
     .atom(NutritionClient.use((client) => client.searchProducts(query)))
     .pipe(Atom.withReactivity(productKeys)),
+);
+
+const withJournal = <A, E, R>(
+  use: (journal: FoodJournalApi) => Effect.Effect<A, E, R>,
+  otherwise: Effect.Effect<A, E, R>,
+) =>
+  Effect.flatMap(
+    Effect.serviceOption(FoodJournal),
+    Option.match({ onNone: () => otherwise, onSome: use }),
+  );
+
+export const foodJournalStatus = clientRuntime.atom(
+  Stream.unwrap(
+    withJournal(
+      (journal) => Effect.succeed(journal.status),
+      Effect.succeed(Stream.make(REACHABLE)),
+    ),
+  ),
+);
+
+export const foodJournalSync = clientRuntime
+  .atom(
+    withJournal(
+      (journal) => journal.sync(Reactivity.invalidate(nutritionReactivity)),
+      Effect.never,
+    ),
+  )
+  .pipe(Atom.keepAlive);
+
+export const foodDaySavedAt = Atom.family((day: Day) =>
+  clientRuntime
+    .atom(withJournal((journal) => journal.savedAt(day), Effect.succeed(null)))
+    .pipe(Atom.withReactivity(nutritionReactivity)),
+);
+
+export const ownFoodSearch = Atom.family((query: SearchQuery) =>
+  clientRuntime
+    .atom(
+      withJournal(
+        (journal) => journal.searchOwnFoods(query),
+        Effect.succeed(new FoodSearch({ query, sections: [] })),
+      ),
+    )
+    .pipe(Atom.withReactivity([...nutritionReactivity, ...productKeys, ...recipeKeys])),
+);
+
+export const dismissRejectedWrites = clientRuntime.fn(() =>
+  withJournal((journal) => journal.dismissRejected, Effect.void),
 );
 
 export const catalogProduct = Atom.family((barcode: Barcode) =>
