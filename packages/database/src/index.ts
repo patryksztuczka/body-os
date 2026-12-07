@@ -10,6 +10,8 @@ export { DayClosureRepository } from "./day-closure.repository.ts";
 
 export { DiagnosticsRepository } from "./diagnostics.repository.ts";
 
+export { DrinkRepository } from "./drink.repository.ts";
+
 export { ExperimentRepository } from "./experiment.repository.ts";
 
 export { FavouriteRepository } from "./favourite.repository.ts";

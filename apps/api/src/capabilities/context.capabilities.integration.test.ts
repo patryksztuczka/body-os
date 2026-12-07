@@ -1,4 +1,5 @@
 import { BUILT_IN_TAGS, CheckIn } from "@body-os/domain/context/check-in";
+import { Drink, DrinkDay, WaterGoal } from "@body-os/domain/context/drink";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 
@@ -11,7 +12,7 @@ const serve = serveApp(TelemetryProviderUnused);
 
 const api = (
   cookie: SessionCookie,
-  method: "GET" | "PUT",
+  method: "GET" | "PUT" | "DELETE",
   path: string,
   body?: { readonly [key: string]: Json },
 ) =>
@@ -31,6 +32,10 @@ const CheckInList = Schema.Struct({ checkIns: Schema.Array(CheckIn) });
 const TagList = Schema.Struct({ tags: Schema.Array(Schema.String) });
 
 const ALICE = "Bearer alice-token";
+
+const COFFEE_ID = "00000000-0000-4000-8000-000000000101";
+
+const WATER_ID = "00000000-0000-4000-8000-000000000102";
 
 describe("Context capabilities on Postgres", () => {
   layer(layerSeededPostgres)((it) => {
@@ -230,6 +235,110 @@ describe("Context capabilities on Postgres", () => {
         assert.include(result.structuredContent.result, "zimny prysznic");
         assert.deepStrictEqual(overHttp.tags, [...BUILT_IN_TAGS]);
       }),
+    );
+
+    it.effect("logs a Drink once over HttpApi, reads it on its Day and deletes it twice", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        const first = yield* send(
+          handler,
+          api("session=alice", "PUT", `/drinks/${COFFEE_ID}`, {
+            kind: "coffee",
+            drunkAt: "2026-12-07T00:30:00+01:00",
+          }),
+        );
+
+        const logged = yield* json(Drink, first);
+
+        const again = yield* json(
+          Drink,
+          yield* send(
+            handler,
+            api("session=alice", "PUT", `/drinks/${COFFEE_ID}`, { kind: "alcohol" }),
+          ),
+        );
+
+        const day = yield* json(
+          DrinkDay,
+          yield* send(handler, api("session=alice", "GET", "/drink-days/2026-12-07")),
+        );
+
+        const forBob = yield* json(
+          DrinkDay,
+          yield* send(handler, api("session=bob", "GET", "/drink-days/2026-12-07")),
+        );
+
+        const deleted = yield* send(
+          handler,
+          api("session=alice", "DELETE", `/drinks/${COFFEE_ID}`),
+        );
+
+        const deletedAgain = yield* send(
+          handler,
+          api("session=alice", "DELETE", `/drinks/${COFFEE_ID}`),
+        );
+
+        const afterDelete = yield* json(
+          DrinkDay,
+          yield* send(handler, api("session=alice", "GET", "/drink-days/2026-12-07")),
+        );
+
+        assert.strictEqual(first.status, 200);
+        assert.strictEqual(logged.day, "2026-12-07");
+        assert.strictEqual(logged.kind, "coffee");
+        assert.deepStrictEqual(again, logged);
+        assert.deepStrictEqual(day.drinks, [logged]);
+        assert.deepStrictEqual([day.waterGoal.glasses, day.waterGoal.glassMl], [8, 250]);
+        assert.deepStrictEqual(forBob.drinks, []);
+        assert.isBelow(deleted.status, 300);
+        assert.isBelow(deletedAgain.status, 300);
+        assert.deepStrictEqual(afterDelete.drinks, []);
+      }),
+    );
+
+    it.effect(
+      "sets the Water Goal over MCP, which HttpApi then reads, and refuses one out of range",
+      () =>
+        Effect.gen(function* () {
+          const handler = yield* serve;
+
+          const { result } = yield* read(
+            ToolResult(WaterGoal),
+            yield* send(
+              handler,
+              callTool(ALICE, "body_os.set_water_goal", { glasses: 10, glassMl: 300 }),
+            ),
+          );
+
+          yield* send(
+            handler,
+            callTool(ALICE, "body_os.log_drink", {
+              id: WATER_ID,
+              kind: "water",
+              drunkAt: "2026-12-06T09:00:00+01:00",
+            }),
+          );
+
+          const day = yield* json(
+            DrinkDay,
+            yield* send(handler, api("session=alice", "GET", "/drink-days/2026-12-06")),
+          );
+
+          const tooMany = yield* send(
+            handler,
+            api("session=alice", "PUT", "/water-goal", { glasses: 21, glassMl: 250 }),
+          );
+
+          assert.isFalse(result.isError ?? false);
+          assert.strictEqual(result.structuredContent.glasses, 10);
+          assert.deepStrictEqual([day.waterGoal.glasses, day.waterGoal.glassMl], [10, 300]);
+          assert.deepStrictEqual(
+            day.drinks.map((drink) => drink.kind),
+            ["water"],
+          );
+          assert.strictEqual(tooMany.status, 400);
+        }),
     );
   });
 });

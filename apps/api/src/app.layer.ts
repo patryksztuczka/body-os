@@ -1,7 +1,7 @@
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database";
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
-import { CheckInsService } from "@body-os/core/context";
+import { CheckInsService, DrinksService } from "@body-os/core/context";
 import {
   AdherenceService,
   DiagnosticsService,
@@ -26,6 +26,7 @@ import {
   CheckInRepository,
   DayClosureRepository,
   DiagnosticsRepository,
+  DrinkRepository,
   ExperimentRepository,
   FavouriteRepository,
   FoodEntryRepository,
@@ -99,6 +100,8 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(BodyRepository.layer),
   Layer.provide(CheckInsService.layer),
   Layer.provide(CheckInRepository.layer),
+  Layer.provide(DrinksService.layer),
+  Layer.provide(DrinkRepository.layer),
   Layer.provide(TelemetryLayer),
   Layer.provide(TrainingService.layer),
   Layer.provide(TrainingRepository.layer),

@@ -1,6 +1,6 @@
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { BodyService } from "@body-os/core/body";
-import { CheckInsService } from "@body-os/core/context";
+import { CheckInsService, DrinksService } from "@body-os/core/context";
 import {
   DiagnosticsService,
   EnergyBalanceService,
@@ -43,6 +43,7 @@ const serve = (sessionOf: typeof Auth.Service.sessionOf, logged: Array<LoggedErr
       HttpLayer.pipe(
         Layer.provide(Layer.mock(BodyService)({})),
         Layer.provide(Layer.mock(CheckInsService)({})),
+        Layer.provide(Layer.mock(DrinksService)({})),
         Layer.provide(Layer.mock(TelemetryService)({})),
         Layer.provide(Layer.mock(TrainingService)({})),
         Layer.provide(Layer.mock(ProductsService)({})),
