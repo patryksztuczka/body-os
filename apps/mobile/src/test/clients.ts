@@ -16,6 +16,7 @@ import {
 } from "@body-os/domain/body/body-and-labs";
 import { BUILT_IN_TAGS } from "@body-os/domain/context/check-in";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
+import { FoodDayGuidance } from "@body-os/domain/diagnostics/food-day-guidance";
 import { foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { Day } from "@body-os/domain/telemetry/day";
 import { TrainingLoad } from "@body-os/domain/training/training-load";
@@ -43,6 +44,8 @@ export const noDiagnostics: Partial<DiagnosticsClientApi> = {
   getDailyCockpit: (day) => Effect.succeed(cockpitFor(day)),
   getTagCorrelations: Effect.succeed(correlationReportOf([])),
   listExperiments: Effect.succeed([]),
+  getFoodDayGuidance: (day) =>
+    Effect.succeed(new FoodDayGuidance({ day, mealCutoff: null, hint: null })),
 };
 
 const nothingTrained: Partial<TrainingClientApi> = {

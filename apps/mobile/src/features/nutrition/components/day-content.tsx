@@ -10,6 +10,8 @@ import { DayNote, EveningCard, GoalPromptCard } from "./day-cards.tsx";
 import { MacroCard } from "./macro-card.tsx";
 import { MealsCard } from "./meals-card.tsx";
 
+export type DayNoteContent = { readonly text: string; readonly testID: string };
+
 type DayCardsProps = {
   readonly foodDay: FoodDay;
   readonly standing: DayStanding;
@@ -19,26 +21,12 @@ type DayCardsProps = {
   readonly mealToAdd: Meal | undefined;
   readonly addHint: string;
   readonly failure: string | undefined;
+  readonly note: DayNoteContent | undefined;
   readonly onClose: () => void;
   readonly onMore: () => void;
   readonly onAdd: (meal: Meal) => void;
   readonly onSetGoal: () => void;
   readonly onOpenMeal: (meal: Meal) => void;
-};
-
-const noteOf = (foodDay: FoodDay, standing: DayStanding) => {
-  switch (standing) {
-    case "closed":
-      return { text: m.food_note_closed(), testID: "food-day-note-closed" };
-    case "over":
-      return { text: m.food_note_over(), testID: "food-day-note-over" };
-    case "noGoal":
-      return hasEntries(foodDay)
-        ? undefined
-        : { text: m.food_note_first(), testID: "food-day-note-first" };
-    case "open":
-      return undefined;
-  }
 };
 
 export const DayCardsFor = ({
@@ -50,13 +38,13 @@ export const DayCardsFor = ({
   mealToAdd,
   addHint,
   failure,
+  note,
   onClose,
   onMore,
   onAdd,
   onSetGoal,
   onOpenMeal,
 }: DayCardsProps) => {
-  const note = noteOf(foodDay, standing);
   const closed = standing === "closed";
 
   return (

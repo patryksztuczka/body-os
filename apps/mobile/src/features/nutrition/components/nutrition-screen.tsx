@@ -1,3 +1,4 @@
+import { foodDayGuidance as foodDayGuidanceAtom } from "@body-os/client-runtime/diagnostics";
 import {
   closeFoodDay,
   foodDay as foodDayAtom,
@@ -5,6 +6,7 @@ import {
   reopenFoodDay,
 } from "@body-os/client-runtime/nutrition";
 import { weekTrainingLoad } from "@body-os/client-runtime/training";
+import type { FoodDayGuidance } from "@body-os/domain/diagnostics/food-day-guidance";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
@@ -33,6 +35,7 @@ import {
 } from "../food-day-view.ts";
 import { useFoodFlows } from "../food-flows.ts";
 import { DayCardsFor } from "./day-content.tsx";
+import type { DayNoteContent } from "./day-content.tsx";
 import { DayHeader } from "./day-header.tsx";
 import { DayHero } from "./day-hero.tsx";
 import { failureReason } from "./nutrition-failure.ts";
@@ -54,13 +57,35 @@ const useTrainedOn = (day: Day): boolean | undefined =>
     onSuccess: ({ value }) => value.recentSessions.some((session) => session.day === day),
   });
 
-const addHintOf = (foodDay: FoodDay, meal: keyof typeof MEAL_HOURS) =>
-  hasEntries(foodDay)
-    ? m.food_add_hint({
+const useGuidanceOf = (day: Day): FoodDayGuidance | undefined =>
+  AsyncResult.match(useAtomValue(foodDayGuidanceAtom(day)), {
+    onInitial: () => undefined,
+    onFailure: () => undefined,
+    onSuccess: ({ value }) => value,
+  });
+
+const addHintOf = (
+  foodDay: FoodDay,
+  meal: keyof typeof MEAL_HOURS,
+  guidance: FoodDayGuidance | undefined,
+) => {
+  if (!hasEntries(foodDay)) return m.food_add_hint_first();
+
+  const cutoff = guidance?.mealCutoff ?? null;
+
+  return meal === "dinner" && cutoff !== null
+    ? cutoff.label
+    : m.food_add_hint({
         from: clockText({ hours: MEAL_HOURS[meal].from, minutes: 0 }),
         to: clockText({ hours: MEAL_HOURS[meal].to, minutes: 0 }),
-      })
-    : m.food_add_hint_first();
+      });
+};
+
+const noteOf = (guidance: FoodDayGuidance | undefined): DayNoteContent | undefined => {
+  const hint = guidance?.hint ?? null;
+
+  return hint === null ? undefined : { text: hint.text, testID: `food-day-hint-${hint._tag}` };
+};
 
 type DayContentProps = {
   readonly foodDay: FoodDay;
@@ -77,6 +102,7 @@ const DayContent = ({ foodDay, now, today }: DayContentProps) => {
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const isToday = foodDay.day === today;
   const toAdd = mealToAdd(foodDay, now, today);
+  const guidance = useGuidanceOf(foodDay.day);
 
   const settle = (exit: Exit.Exit<unknown, NutritionFailure>) => {
     if (Exit.isSuccess(exit)) {
@@ -106,8 +132,9 @@ const DayContent = ({ foodDay, now, today }: DayContentProps) => {
         asksToClose={asksToClose(foodDay, now, today)}
         closing={closing.waiting}
         mealToAdd={toAdd}
-        addHint={toAdd === undefined ? "" : addHintOf(foodDay, toAdd)}
+        addHint={toAdd === undefined ? "" : addHintOf(foodDay, toAdd, guidance)}
         failure={failure}
+        note={isToday ? noteOf(guidance) : undefined}
         onClose={() => void close(foodDay.day).then(settle)}
         onMore={() =>
           toAdd === undefined ? undefined : flows.addFood({ day: foodDay.day, meal: toAdd })
