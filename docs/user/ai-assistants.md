@@ -1,6 +1,6 @@
 # Łączenie asystenta AI
 
-Asystent AI, który obsługuje MCP, na przykład Claude, Claude Code albo Cursor, może działać w Twoim imieniu. Potrafi sprawdzić, na jakim koncie działa, prowadzić Twój [codzienny check-in](check-in.md), zapisywać i odczytywać ważenia, obwody i badania krwi ([Ciało i badania krwi](body.md)), zapisywać i czytać Twoje treningi siłowe ([Trening siłowy](training.md)), prowadzić dziennik jedzenia i cel ([Jedzenie](nutrition.md)), szukać wzorców w Twoich nocach i prowadzić eksperymenty ([Wzorce i eksperymenty](patterns-and-experiments.md)) oraz powiedzieć, jak stoisz dziś i co działo się w wybranym okresie ([Dziś i analiza okresu](today-and-analysis.md)).
+Asystent AI, który obsługuje MCP, na przykład Claude, Claude Code albo Cursor, może działać w Twoim imieniu. Potrafi sprawdzić, na jakim koncie działa, prowadzić Twój [codzienny check-in](check-in.md), zapisywać i odczytywać ważenia, obwody i badania krwi ([Ciało i badania krwi](body.md)), zapisywać i czytać Twoje treningi siłowe ([Trening siłowy](training.md)), prowadzić dziennik jedzenia i cel oraz zapisywać kawę, alkohol i wodę ([Jedzenie](nutrition.md)), szukać wzorców w Twoich nocach i prowadzić eksperymenty ([Wzorce i eksperymenty](patterns-and-experiments.md)) oraz powiedzieć, jak stoisz dziś i co działo się w wybranym okresie ([Dziś i analiza okresu](today-and-analysis.md)).
 
 Gdy pytasz o ogólny obraz, na przykład „Jak mi idzie?”, asystent dostaje analizę okresu w jednym kroku: trendy, wnioski, wzorce, check-iny i eksperymenty naraz.
 

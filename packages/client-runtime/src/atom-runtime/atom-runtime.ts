@@ -2,7 +2,7 @@ import { Effect, Layer } from "effect";
 import { Atom } from "effect/reactivity";
 
 import type { BodyClient } from "../body/index.ts";
-import type { CheckIns } from "../context/index.ts";
+import type { CheckIns, Drinks } from "../context/index.ts";
 import type { DiagnosticsClient } from "../diagnostics/index.ts";
 import type { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import type { NutritionClient } from "../nutrition/index.ts";
@@ -15,6 +15,7 @@ export type ClientServices =
   | McpClientDirectory
   | BodyClient
   | CheckIns
+  | Drinks
   | DiagnosticsClient
   | TrainingClient
   | NutritionClient;

@@ -2,7 +2,7 @@ import { ApiOrigin } from "@body-os/client-runtime/api-origin";
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import type { ClientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyHttpClientLayer } from "@body-os/client-runtime/body";
-import { CheckInsHttpLayer } from "@body-os/client-runtime/context";
+import { CheckInsHttpLayer, DrinksHttpLayer } from "@body-os/client-runtime/context";
 import { DiagnosticsHttpClientLayer } from "@body-os/client-runtime/diagnostics";
 import {
   McpClientDirectoryHttpLayer,
@@ -33,6 +33,7 @@ const MobileClientLayer: ClientLayer = Layer.mergeAll(
   McpClientDirectoryHttpLayer,
   BodyHttpClientLayer,
   CheckInsHttpLayer,
+  DrinksHttpLayer,
   DiagnosticsHttpClientLayer,
   TrainingHttpClientLayer,
   NutritionHttpClientLayer,

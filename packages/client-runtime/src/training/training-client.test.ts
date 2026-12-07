@@ -9,7 +9,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { ApiOrigin } from "../api-origin/index.ts";
 import { clientLayer } from "../atom-runtime/index.ts";
 import { BodyClient } from "../body/index.ts";
-import { CheckIns } from "../context/index.ts";
+import { CheckIns, Drinks } from "../context/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
@@ -443,6 +443,7 @@ describe("training atoms", () => {
                 Layer.mock(BodyClient, {}),
                 Layer.mock(CheckIns, {}),
                 Layer.mock(DiagnosticsClient, {}),
+                Layer.mock(Drinks, {}),
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
               ),

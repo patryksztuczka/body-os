@@ -1,7 +1,7 @@
 import type { ClientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyClient } from "@body-os/client-runtime/body";
-import { CheckIns } from "@body-os/client-runtime/context";
-import type { CheckInsApi } from "@body-os/client-runtime/context";
+import { CheckIns, Drinks } from "@body-os/client-runtime/context";
+import type { CheckInsApi, DrinksApi } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
 import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
@@ -16,6 +16,7 @@ import {
 } from "@body-os/domain/body/body-and-labs";
 import { BUILT_IN_TAGS } from "@body-os/domain/context/check-in";
 import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
+import { DEFAULT_WATER_GOAL, DrinkDay } from "@body-os/domain/context/drink";
 import { FoodDayGuidance } from "@body-os/domain/diagnostics/food-day-guidance";
 import { foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { Day } from "@body-os/domain/telemetry/day";
@@ -69,15 +70,21 @@ const nothingEaten: Partial<NutritionClientApi> = {
   listFavourites: Effect.succeed([]),
 };
 
+export const noDrinks: Partial<DrinksApi> = {
+  getDay: (day) => Effect.succeed(new DrinkDay({ day, drinks: [], waterGoal: DEFAULT_WATER_GOAL })),
+};
+
 export const clientsWith = (
   checkIns: Partial<CheckInsApi>,
   diagnostics: Partial<DiagnosticsClientApi> = noDiagnostics,
   training: Partial<TrainingClientApi> = nothingTrained,
   nutrition: Partial<NutritionClientApi> = nothingEaten,
+  drinks: Partial<DrinksApi> = noDrinks,
 ): ClientLayer =>
   Layer.mergeAll(
     Layer.mock(BodyClient, { getBodyAndLabs: Effect.succeed(emptyBodyAndLabs) }),
     Layer.mock(CheckIns, checkIns),
+    Layer.mock(Drinks, drinks),
     Layer.mock(DiagnosticsClient, diagnostics),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),

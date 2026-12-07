@@ -11,10 +11,10 @@ import type {
 } from "@body-os/domain/nutrition/personal-product";
 import type { RecipeDetails } from "@body-os/domain/nutrition/recipe";
 import type { Day } from "@body-os/domain/telemetry/day";
-import { Array as Arr, Duration, Effect, Option, Random, Stream } from "effect";
+import { Array as Arr, Duration, Effect, Option, Stream } from "effect";
 import { Atom, AtomRegistry, Reactivity } from "effect/reactivity";
 
-import { clientRuntime } from "../atom-runtime/index.ts";
+import { clientRuntime, randomUuid } from "../atom-runtime/index.ts";
 import { FoodJournal, REACHABLE } from "./food-journal.ts";
 import type { FoodJournalApi } from "./food-journal.ts";
 import { NutritionClient } from "./nutrition-client.ts";
@@ -142,30 +142,7 @@ export const deletePersonalProduct = clientRuntime.fn(
   { reactivityKeys: personalProductKeys },
 );
 
-const hexDigits = (count: number) =>
-  Effect.map(
-    Effect.forEach(
-      Arr.makeBy(count, () => 15),
-      (highest) => Random.nextIntBetween(0, highest),
-    ),
-    (digits) => digits.map((digit) => digit.toString(16)).join(""),
-  );
-
-const UUID_VARIANT_DIGITS = ["8", "9", "a", "b"] as const;
-
-const newFoodEntryId = Effect.gen(function* () {
-  const variant = yield* Random.choice(UUID_VARIANT_DIGITS);
-
-  const [first, second, third, fourth, fifth] = yield* Effect.all([
-    hexDigits(8),
-    hexDigits(4),
-    hexDigits(3),
-    hexDigits(3),
-    hexDigits(12),
-  ]);
-
-  return FoodEntryId.make(`${first}-${second}-4${third}-${variant}${fourth}-${fifth}`);
-});
+const newFoodEntryId = Effect.map(randomUuid, (uuid) => FoodEntryId.make(uuid));
 
 export const logFood = clientRuntime.fn(
   Effect.fnUntraced(function* ([first, ...rest]: readonly [FoodToLog, ...Array<FoodToLog>]) {

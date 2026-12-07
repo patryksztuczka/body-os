@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { Typography } from "../../../shared/ui/typography.tsx";
+import { DrinksCard } from "../../context/index.ts";
 import type { DayStanding } from "../food-day-view.ts";
 import { hasEntries } from "../food-day-view.ts";
 import { DayNote, EveningCard, GoalPromptCard } from "./day-cards.tsx";
@@ -55,6 +56,7 @@ export const DayCardsFor = ({
         ) : undefined}
         {standing === "noGoal" ? <GoalPromptCard onSetGoal={onSetGoal} /> : undefined}
         {foodDay.goal === null ? undefined : <MacroCard foodDay={foodDay} goal={foodDay.goal} />}
+        {isToday ? <DrinksCard today={foodDay.day} /> : undefined}
         {closed && !hasEntries(foodDay) ? undefined : (
           <MealsCard
             meals={foodDay.meals}

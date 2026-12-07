@@ -14,6 +14,7 @@ import { NutritionClient } from "../nutrition/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { checkIn, logCheckIn, tags } from "./check-ins.atoms.ts";
 import { CheckIns } from "./check-ins.ts";
+import { Drinks } from "./drinks.ts";
 
 const monday = Day.make("2026-12-07");
 
@@ -63,6 +64,7 @@ const checkInsInMemory = (stored: Ref.Ref<ReadonlyMap<Day, CheckIn>>) =>
     ),
     Layer.mock(BodyClient, {}),
     Layer.mock(DiagnosticsClient, {}),
+    Layer.mock(Drinks, {}),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
     Layer.mock(TrainingClient, {}),
@@ -73,6 +75,7 @@ const registryWith = (
   layer: Layer.Layer<
     | BodyClient
     | CheckIns
+    | Drinks
     | DiagnosticsClient
     | SignInMethodsClient
     | McpClientDirectory
@@ -147,6 +150,7 @@ describe("check-in atoms", () => {
           Layer.mock(BodyClient, {}),
           Layer.mock(DiagnosticsClient, {}),
           Layer.mock(CheckIns, { log: () => Effect.fail(new UnauthorizedError()) }),
+          Layer.mock(Drinks, {}),
           Layer.mock(SignInMethodsClient, {}),
           Layer.mock(McpClientDirectory, {}),
           Layer.mock(TrainingClient, {}),

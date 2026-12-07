@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AnalysisScreen } from "../features/analysis/index.ts";
 import { BodyScreen } from "../features/body/index.ts";
+import { DrinkLoggedBar } from "../features/context/index.ts";
 import { NutritionScreen } from "../features/nutrition/index.ts";
 import { TodayScreen } from "../features/today/index.ts";
 import { TrainingScreen } from "../features/training/index.ts";
@@ -106,6 +107,10 @@ const styles = StyleSheet.create({
 
 const TAB_FADE_MS = 180;
 
+const ISLAND_HEIGHT = 64;
+
+const BAR_GAP = 12;
+
 type HazeShifts = Readonly<Record<string, HazeVariant | undefined>>;
 
 const HazeShiftsContext = createContext<
@@ -148,6 +153,9 @@ const TabsLayout = ({
       <HazeShiftsContext.Provider value={shift}>{children}</HazeShiftsContext.Provider>
       <View style={[styles.edge, styles.topEdge, { height: insets.top + 24 }]} />
       <View style={[styles.edge, styles.bottomEdge, { height: insets.bottom + 96 }]} />
+      {routeName === "Food" ? (
+        <DrinkLoggedBar bottom={Math.max(insets.bottom, 16) + ISLAND_HEIGHT + BAR_GAP} />
+      ) : undefined}
     </HazeBackground>
   );
 };

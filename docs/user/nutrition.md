@@ -12,6 +12,16 @@ Pod posiłkami dzisiejszy dzień ma jedno zdanie podpowiedzi: od czego zacząć,
 
 Od 20:00, a dla minionych dni o każdej porze, aplikacja pyta „To wszystko na dziś?” („To wszystko tego dnia?” dla minionego dnia), jeśli dzień ma choć jeden wpis i nie jest zamknięty. **Tak, dzień pełny** zamyka dzień (zobacz [Zamknij dzień](#zamknij-dzień)). Zamknięty dzień ma kłódkę z przyciskiem **otwórz ponownie**.
 
+## Kawa, alkohol i woda
+
+Na dzisiejszym dniu, nad posiłkami, jest karta **Szybkie wpisy**. Dotknij **Kawa** albo **Alkohol**, a zapiszesz jedną kawę albo jedną porcję alkoholu z bieżącą godziną. **+ Szklanka** zapisuje szklankę wody, a pasek pokazuje, ile szklanek wypiłeś z dziennego celu. Na dole przez chwilę widać, co zapisałeś, z przyciskiem **Cofnij**.
+
+Kawa oznacza każdy napój z kofeiną: kawę, herbatę albo energetyk. Szybkie wpisy nie mają kalorii i nie zmieniają „Zostało na dziś”. Jeśli chcesz policzyć kalorie latte albo piwa, dodaj je do posiłku jak zwykły produkt.
+
+Przytrzymaj kafelek albo wiersz wody, żeby zobaczyć dzisiejsze wpisy z godzinami. **×** usuwa wpis, a pod listą dodasz kolejny teraz, 15 minut albo godzinę temu, albo o innej godzinie. Przy wodzie ustawisz też cel na dzień i to, ile mililitrów ma jedna szklanka. Bez ustawienia cel to 8 szklanek po 250 ml.
+
+Szybkie wpisy potrzebują sieci. Bez zasięgu karta mówi, że wrócą, gdy będzie sieć. Asystent AI też zapisze kawę, alkohol albo szklankę wody, na przykład „wypiłem kawę o 16:20”.
+
 ## Popraw posiłek w aplikacji
 
 Stuknij posiłek, żeby zobaczyć jego wpisy. **Zmień godzinę** przesuwa cały posiłek na inną godzinę tego samego dnia.
