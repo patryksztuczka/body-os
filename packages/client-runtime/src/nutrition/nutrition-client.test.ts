@@ -2,10 +2,11 @@ import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product"
 import { FoodDay, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import { FoodReference } from "@body-os/domain/nutrition/food-reference";
+import { FoodSearch, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Duration, Effect, Layer, Match, Ref, Schema } from "effect";
+import { DateTime, Duration, Effect, Layer, Match, Random, Ref, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpBody } from "effect/http";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -23,6 +24,7 @@ import { NutritionClient, NutritionHttpClientLayer } from "./nutrition-client.ts
 import {
   deleteFoodEntryAfterUndoWindow,
   foodEntryDeletions,
+  logFood,
   undoFoodEntryDeletion,
 } from "./nutrition.atoms.ts";
 
@@ -208,6 +210,106 @@ describe("NutritionHttpClientLayer", () => {
         ],
       );
     }),
+  );
+});
+
+describe("NutritionHttpClientLayer for adding food", () => {
+  it.effect("searches by the query in the URL", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+      const query = SearchQuery.make("twaróg");
+
+      const answer = JSON.stringify(
+        Schema.encodeSync(FoodSearch)(new FoodSearch({ query, sections: [] })),
+      );
+
+      const found = yield* NutritionClient.use((client) => client.searchProducts(query)).pipe(
+        Effect.provide(nutrition(apiAnswering(seen, () => json(200, answer)))),
+      );
+
+      const [request] = yield* Ref.get(seen);
+      assert.strictEqual(request?.method, "GET");
+      assert.strictEqual(new URL(request?.url ?? "").pathname, "/api/nutrition/products");
+      assert.strictEqual(new URL(request?.url ?? "").searchParams.get("query"), "twaróg");
+      assert.deepStrictEqual(found.sections, []);
+    }),
+  );
+
+  it.effect("logs entries with the ids it was given", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const logged = yield* NutritionClient.use((client) =>
+        client.logFood([{ id: kefirId, food: kefir.food, amount: 250 }]),
+      ).pipe(
+        Effect.provide(nutrition(apiAnswering(seen, () => json(201, `{"entries":[${KEFIR}]}`)))),
+      );
+
+      const [request] = yield* Ref.get(seen);
+      assert.strictEqual(request?.method, "POST");
+      assert.strictEqual(new URL(request?.url ?? "").pathname, "/api/nutrition/food-entries");
+      assert.deepStrictEqual(JSON.parse(request?.body ?? "null"), {
+        entries: [{ id: kefirId, food: Schema.encodeSync(FoodReference)(kefir.food), amount: 250 }],
+      });
+      assert.deepStrictEqual(
+        logged.map(({ id }) => id),
+        [kefirId],
+      );
+    }),
+  );
+});
+
+describe("logFood", () => {
+  it.effect("gives every entry its own new UUID", () =>
+    Effect.gen(function* () {
+      const sent = yield* Ref.make<ReadonlyArray<string>>([]);
+      const testServices = yield* Effect.context<never>();
+
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          AtomRegistry.make({
+            initialValues: [
+              Atom.initialValue(
+                clientLayer,
+                Layer.mergeAll(
+                  Layer.succeedContext(testServices),
+                  Layer.mock(NutritionClient, {
+                    logFood: (entries) =>
+                      Ref.update(sent, (ids) => [...ids, ...entries.map(({ id }) => id)]).pipe(
+                        Effect.as([]),
+                      ),
+                  }),
+                  Layer.mock(BodyClient, {}),
+                  Layer.mock(CheckIns, {}),
+                  Layer.mock(DiagnosticsClient, {}),
+                  Layer.mock(SignInMethodsClient, {}),
+                  Layer.mock(McpClientDirectory, {}),
+                  Layer.mock(TrainingClient, {}),
+                ),
+              ),
+            ],
+          }),
+        ),
+        (made) => Effect.sync(() => made.dispose()),
+      );
+
+      registry.mount(logFood);
+      registry.set(logFood, [
+        { food: kefir.food, amount: 250 },
+        { food: kefir.food, amount: 100 },
+      ]);
+      yield* Effect.yieldNow;
+      yield* Effect.yieldNow;
+      const ids = yield* Ref.get(sent);
+      assert.strictEqual(ids.length, 2);
+      assert.isTrue(ids.every((id) => Schema.is(FoodEntryId)(id)));
+      assert.isTrue(
+        ids.every((id) =>
+          /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(id),
+        ),
+      );
+      assert.notStrictEqual(ids[0], ids[1]);
+    }).pipe(Random.withSeed("log-food")),
   );
 });
 

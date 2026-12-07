@@ -7,8 +7,10 @@ import type {
   FoodEntry,
   FoodEntryChanges,
   FoodEntryId,
+  NewFoodEntry,
 } from "@body-os/domain/nutrition/food-entry";
 import type { FoodReference } from "@body-os/domain/nutrition/food-reference";
+import type { FoodSearch, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import type { NewNutritionGoal, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import type {
@@ -21,7 +23,10 @@ import type {
   ProductNotFoundError,
   RecipeNotFoundError,
 } from "@body-os/domain/nutrition/nutrition.errors";
-import type { Product } from "@body-os/domain/nutrition/product";
+import type { Product, ProductReference } from "@body-os/domain/nutrition/product";
+import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
+import type { Recipe } from "@body-os/domain/nutrition/recipe";
+import type { ServingName } from "@body-os/domain/nutrition/serving";
 import type { Day } from "@body-os/domain/telemetry/day";
 import type { DateTime } from "effect";
 import { Context, Effect, Layer } from "effect";
@@ -48,6 +53,12 @@ export type FavouriteChange = {
 
 export type NutritionGoalChange = { readonly day: Day } & NewNutritionGoal;
 
+export type NewServing = {
+  readonly product: ProductReference;
+  readonly name: ServingName;
+  readonly amount: number;
+};
+
 export interface NutritionClientApi {
   readonly getFoodDay: (day: Day) => Effect.Effect<FoodDay, NutritionClientError>;
   readonly updateFoodEntry: (
@@ -72,6 +83,25 @@ export interface NutritionClientApi {
   readonly findProductByBarcode: (
     barcode: Barcode,
   ) => Effect.Effect<Product, ProductNotFoundError | NutritionClientError>;
+  readonly searchProducts: (query: SearchQuery) => Effect.Effect<FoodSearch, NutritionClientError>;
+  readonly listRecentFoods: Effect.Effect<ReadonlyArray<RecentFood>, NutritionClientError>;
+  readonly listRecipes: Effect.Effect<ReadonlyArray<Recipe>, NutritionClientError>;
+  readonly logFood: (
+    entries: readonly [NewFoodEntry, ...Array<NewFoodEntry>],
+  ) => Effect.Effect<
+    ReadonlyArray<FoodEntry>,
+    | FoodDayClosedError
+    | ProductNotFoundError
+    | PersonalProductNotFoundError
+    | RecipeNotFoundError
+    | NutritionClientError
+  >;
+  readonly addServing: (
+    serving: NewServing,
+  ) => Effect.Effect<
+    Product,
+    ProductNotFoundError | PersonalProductNotFoundError | NutritionClientError
+  >;
   readonly listFavourites: Effect.Effect<ReadonlyArray<Food>, NutritionClientError>;
   readonly setFavourite: (
     change: FavouriteChange,
@@ -177,6 +207,49 @@ export const NutritionHttpClientLayer = Layer.effect(
       return product;
     });
 
+    const searchProducts = Effect.fn("NutritionClient.searchProducts")(function* (
+      query: SearchQuery,
+    ) {
+      return yield* nutrition["body_os.search_products"]({ query: { query } }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+    });
+
+    const listRecentFoods = nutrition["body_os.list_recent_foods"]({ query: {} }).pipe(
+      Effect.catchTags(transportFailures),
+      reportingExpiry,
+      Effect.map(({ foods }) => foods),
+      Effect.withSpan("NutritionClient.listRecentFoods"),
+    );
+
+    const listRecipes = nutrition["body_os.list_recipes"]().pipe(
+      Effect.catchTags(transportFailures),
+      reportingExpiry,
+      Effect.map(({ recipes }) => recipes),
+      Effect.withSpan("NutritionClient.listRecipes"),
+    );
+
+    const logFood = Effect.fn("NutritionClient.logFood")(function* (
+      entries: readonly [NewFoodEntry, ...Array<NewFoodEntry>],
+    ) {
+      const logged = yield* nutrition["body_os.log_food"]({ payload: { entries } }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+
+      return logged.entries;
+    });
+
+    const addServing = Effect.fn("NutritionClient.addServing")(function* (serving: NewServing) {
+      const { product } = yield* nutrition["body_os.add_serving"]({ payload: serving }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+
+      return product;
+    });
+
     const listFavourites = nutrition["body_os.list_favourites"]().pipe(
       Effect.catchTags(transportFailures),
       reportingExpiry,
@@ -202,6 +275,11 @@ export const NutritionHttpClientLayer = Layer.effect(
       reopenFoodDay,
       setNutritionGoal,
       findProductByBarcode,
+      searchProducts,
+      listRecentFoods,
+      listRecipes,
+      logFood,
+      addServing,
       listFavourites,
       setFavourite,
     });

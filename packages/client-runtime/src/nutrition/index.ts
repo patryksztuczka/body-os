@@ -4,6 +4,7 @@ export type {
   FavouriteChange,
   FoodEntryUpdate,
   MealTime,
+  NewServing,
   NutritionClientApi,
   NutritionClientError,
   NutritionGoalChange,
@@ -12,13 +13,19 @@ export type {
 export { NutritionUnavailableError } from "./nutrition-client.errors.ts";
 
 export {
+  addServing,
   catalogProduct,
   closeFoodDay,
+  deleteFoodEntry,
   deleteFoodEntryAfterUndoWindow,
   favourites,
   foodDay,
   foodEntryDeletions,
+  foodSearch,
+  logFood,
   nutritionReactivity,
+  recentFoods,
+  recipes,
   reopenFoodDay,
   setFavourite,
   setMealTime,
@@ -27,4 +34,4 @@ export {
   updateFoodEntry,
 } from "./nutrition.atoms.ts";
 
-export type { FoodEntryDeletion } from "./nutrition.atoms.ts";
+export type { FoodEntryDeletion, FoodToLog } from "./nutrition.atoms.ts";

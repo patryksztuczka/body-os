@@ -1,8 +1,10 @@
 import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
 import type { FoodDayEntry } from "@body-os/domain/nutrition/food-day";
-import type { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
+import { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
+import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
+import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
 import type { Day } from "@body-os/domain/telemetry/day";
-import { Array as Arr, Duration, Effect } from "effect";
+import { Array as Arr, Duration, Effect, Random } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
 import { clientRuntime } from "../atom-runtime/index.ts";
@@ -11,12 +13,17 @@ import type {
   FavouriteChange,
   FoodEntryUpdate,
   MealTime,
+  NewServing,
   NutritionGoalChange,
 } from "./nutrition-client.ts";
 
 export const nutritionReactivity = ["nutrition"] as const;
 
 const favouriteKeys = ["nutrition-favourites"];
+
+const recipeKeys = ["nutrition-recipes"];
+
+export type FoodToLog = Omit<NewFoodEntry, "id">;
 
 const UNDO_SECONDS = 5;
 
@@ -30,8 +37,66 @@ export const favourites = clientRuntime
   .atom(NutritionClient.use((client) => client.listFavourites))
   .pipe(Atom.withReactivity(favouriteKeys));
 
+export const recentFoods = clientRuntime
+  .atom(NutritionClient.use((client) => client.listRecentFoods))
+  .pipe(Atom.withReactivity(nutritionReactivity));
+
+export const recipes = clientRuntime
+  .atom(NutritionClient.use((client) => client.listRecipes))
+  .pipe(Atom.withReactivity(recipeKeys));
+
+export const foodSearch = Atom.family((query: SearchQuery) =>
+  clientRuntime.atom(NutritionClient.use((client) => client.searchProducts(query))),
+);
+
 export const catalogProduct = Atom.family((barcode: Barcode) =>
   clientRuntime.atom(NutritionClient.use((client) => client.findProductByBarcode(barcode))),
+);
+
+const hexDigits = (count: number) =>
+  Effect.map(
+    Effect.forEach(
+      Arr.makeBy(count, () => 15),
+      (highest) => Random.nextIntBetween(0, highest),
+    ),
+    (digits) => digits.map((digit) => digit.toString(16)).join(""),
+  );
+
+const UUID_VARIANT_DIGITS = ["8", "9", "a", "b"] as const;
+
+const newFoodEntryId = Effect.gen(function* () {
+  const variant = yield* Random.choice(UUID_VARIANT_DIGITS);
+
+  const [first, second, third, fourth, fifth] = yield* Effect.all([
+    hexDigits(8),
+    hexDigits(4),
+    hexDigits(3),
+    hexDigits(3),
+    hexDigits(12),
+  ]);
+
+  return FoodEntryId.make(`${first}-${second}-4${third}-${variant}${fourth}-${fifth}`);
+});
+
+export const logFood = clientRuntime.fn(
+  Effect.fnUntraced(function* ([first, ...rest]: readonly [FoodToLog, ...Array<FoodToLog>]) {
+    const withId = (food: FoodToLog) => Effect.map(newFoodEntryId, (id) => ({ ...food, id }));
+    const head = yield* withId(first);
+    const tail = yield* Effect.forEach(rest, withId);
+
+    return yield* NutritionClient.use((client) => client.logFood([head, ...tail]));
+  }),
+  { reactivityKeys: nutritionReactivity },
+);
+
+export const deleteFoodEntry = clientRuntime.fn(
+  (id: FoodEntryId) => NutritionClient.use((client) => client.deleteFoodEntry(id)),
+  { reactivityKeys: nutritionReactivity },
+);
+
+export const addServing = clientRuntime.fn(
+  (serving: NewServing) => NutritionClient.use((client) => client.addServing(serving)),
+  { reactivityKeys: nutritionReactivity },
 );
 
 export const updateFoodEntry = clientRuntime.fn(
