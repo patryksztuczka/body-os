@@ -36,7 +36,17 @@ Stuknij **Kod** w arkuszu dodawania. Za pierwszym razem iPhone pyta o dostęp do
 
 **Wpisz kod ręcznie** pozwala przepisać cyfry spod kodu. Licznik pokazuje, ile cyfr już masz. Gdy ostatnia cyfra nie zgadza się z resztą, aplikacja prosi o sprawdzenie kodu, zanim cokolwiek wyszuka. Gdy nie pozwoliłeś na dostęp do aparatu, skaner od razu pokazuje pole na kod i **Otwórz Ustawienia**, gdzie możesz włączyć aparat.
 
-Gdy kodu nie ma w bazie, wybierz **Wpisz ręcznie**, przepisz wartości z etykiety i stuknij **Zapisz i wybierz porcję**. Produkt zapisuje się z tym kodem, więc następnym razem skaner znajdzie go od razu. **Skanuj inny kod** wraca do aparatu. Skanowanie etykiety przyjdzie w następnej wersji.
+Gdy kodu nie ma w bazie, wybierz **Wpisz ręcznie**, przepisz wartości z etykiety i stuknij **Zapisz i wybierz porcję**. Produkt zapisuje się z tym kodem, więc następnym razem skaner znajdzie go od razu. **Zeskanuj etykietę** odczytuje wartości z opakowania i zapisuje produkt z tym kodem. **Skanuj inny kod** wraca do aparatu.
+
+## Zeskanuj etykietę
+
+Stuknij **Etykieta** w arkuszu dodawania albo przełącz skaner kodu na **Etykieta**. Skieruj aparat na tabelę wartości odżywczych i trzymaj telefon nieruchomo. Telefon czyta tabelę na żywo i podświetla komórki, które już rozpoznał. Wartość trafia na kartę „Odczytane z etykiety” dopiero wtedy, gdy kilka razy z rzędu wyjdzie tak samo. Do tego czasu pole pokazuje „potwierdzam…”.
+
+Skaner bierze kolumnę „w 100 g” albo „w 100 ml”, a kolumnę na porcję i %RWS pomija. Kalorie zapisuje w kcal i sprawdza je z białkiem, węglowodanami i tłuszczem tak samo jak formularz. Gdy się nie zgadzają, pole pokazuje „nie zgadza się” i zostaje puste. Wartości z dopiskiem, na przykład „<0,5 g” albo „około 2 g”, oraz tabele dla produktu po przygotowaniu zostają puste, bo skaner niczego nie zgaduje.
+
+Karta liczy podstawę, kalorie, białko, węglowodany i tłuszcz, na przykład „4 z 5”, a w polu **Dodatkowo** pokazuje cukry, sól, błonnik i kwasy nasycone. Przy 5 z 5 telefon zawibruje i włączy się **Sprawdź i zapisz**, które otwiera formularz z odczytanymi liczbami. Kropka przy polu znaczy, że przyszło z etykiety. Nazwę wpisujesz sam. **Wpisz ręcznie** otwiera formularz od razu, z tym, co już jest potwierdzone.
+
+Gdy przez kilka sekund nic nowego się nie potwierdza, zwykle przez odblask na folii, skaner podpowiada, żeby włączyć latarkę albo przechylić opakowanie, a brakujące pola oznacza jako „nieczytelne”. **Jeszcze raz** zaczyna odczyt od nowa. **Uzupełnij brakujące** otwiera formularz z odczytanymi liczbami i pustymi polami do wpisania. Etykietę czyta sam telefon: zdjęcie nie wychodzi z iPhone’a, a do aplikacji trafiają tylko liczby.
 
 ## Własny produkt
 
