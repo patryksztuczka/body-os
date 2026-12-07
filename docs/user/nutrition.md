@@ -1,6 +1,6 @@
 # Jedzenie
 
-Dziennik jedzenia zapisuje, co i o której zjadłeś, liczy dzień względem Twojego celu i pamięta, które dni są pełne. Dzień przeglądasz, poprawiasz i zamykasz w zakładce **Jedzenie** w aplikacji na iPhone'a. Jedzenie zapisujesz na razie przez [asystenta AI](ai-assistants.md); dodawanie w aplikacji jest w drodze.
+Dziennik jedzenia zapisuje, co i o której zjadłeś, liczy dzień względem Twojego celu i pamięta, które dni są pełne. Jedzenie dodajesz, a dzień przeglądasz, poprawiasz i zamykasz w zakładce **Jedzenie** w aplikacji na iPhone'a. Możesz też zapisywać jedzenie przez [asystenta AI](ai-assistants.md).
 
 ## Dzień w zakładce Jedzenie
 
@@ -19,6 +19,18 @@ Stuknij posiłek, żeby zobaczyć jego wpisy. **Zmień godzinę** przesuwa cały
 Przesuń wpis w lewo i stuknij **Usuń**. Na dole przez 5 sekund widać „Usunięto” z przyciskiem **Cofnij**. Wpis znika na dobre dopiero po tych 5 sekundach, więc **Cofnij** przywraca go bez śladu.
 
 Stuknij wpis, żeby go edytować: zmień ilość przyciskami − i +, przełącz między porcjami a gramami albo przenieś wpis do innego posiłku i godziny w **Posiłek i godzina**. Karta „Zmiana względem zapisanego” pokazuje, o ile zmienią się kalorie i makroskładniki. **Zapisz zmiany** zapisuje poprawkę, **Usuń wpis** usuwa wpis z tym samym 5-sekundowym **Cofnij**, a gwiazdka dodaje produkt do ulubionych. Wpisów zamkniętego dnia nie zmienisz, dopóki go nie otworzysz ponownie.
+
+## Dodaj jedzenie w aplikacji
+
+Stuknij **Dodaj <posiłek>** pod posiłkami albo **Dodaj do <posiłku>** na ekranie posiłku. Arkusz u góry pokazuje posiłek, dzień i godzinę. **zmień** przenosi to, co dodajesz, do innego posiłku albo na inną godzinę. Bez zmiany dzisiejszy posiłek dostaje bieżącą godzinę, jeśli to jego pora, a minionego dnia jego zwykłą godzinę: śniadanie 8:00, obiad 13:00, kolacja 19:00, przekąska 22:00. Posiłek, który już ma wpisy, zachowuje swoją godzinę.
+
+Pod wyszukiwarką są trzy listy: **Ostatnie** to produkty z ostatnich 30 dni, **Ulubione** to produkty i przepisy z gwiazdką, **Przepisy** to Twoje przepisy. **+** przy pozycji dodaje ją od razu w porcji, którą jadłeś ostatnio, a gdy jej jeszcze nie jadłeś, w pierwszej porcji produktu albo 100 g. Na dole widać, co już dodałeś i ile to kalorii. **Cofnij ostatnie** usuwa ostatnią pozycję, **Gotowe** zamyka arkusz.
+
+Wpisz nazwę albo markę, żeby szukać. Wyniki są podzielone na przepisy, Twoje produkty, to, co już jadłeś, i produkty z bazy Open Food Facts sprzedawane w Polsce; pasujące litery są wyróżnione. Gdy baza nie odpowiada, aplikacja szuka tylko w tym, co jadłeś, a **Ponów** pyta bazę jeszcze raz. **Dodaj własny produkt** i skanowanie kodu będą działać w następnej wersji.
+
+Stuknij pozycję, żeby wybrać ilość. Przyciski − i + zmieniają liczbę porcji, a **Gramy** pozwala wpisać wagę. Karta pokazuje kalorie i makroskładniki tej ilości, a „Po dodaniu” to, ile białka będziesz mieć i ile kalorii zostanie do celu. **+** wśród porcji zapisuje nową porcję produktu, na przykład „Miseczka · 180 g”, i od razu ją wybiera. Gwiazdka dodaje produkt do ulubionych.
+
+**Wczoraj** pokazuje posiłki dnia poprzedniego. Wybierz posiłek, odznacz to, czego nie chcesz, i stuknij **Dodaj … pozycji**. Pozycje trafiają do posiłku, do którego dodajesz, jako nowe wpisy.
 
 ## Zapisz jedzenie przez asystenta
 
