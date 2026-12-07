@@ -27,17 +27,20 @@ export const AddedBar = ({ added, undoing, bottom, onUndo, onDone }: AddedBarPro
       testID="food-added-bar"
     >
       <View className="flex-1 gap-px">
-        <Text
-          className="font-sans-semibold text-[14px] leading-[19px] text-ink-on-haze"
-          style={styles.numeric}
-          numberOfLines={1}
-          testID="food-added-summary"
-        >
-          {m.food_added({
-            names: addedNames(added),
-            kcal: formatWhole(addedCalories(added)),
-          })}
-        </Text>
+        <View className="flex-row" testID="food-added-summary">
+          <Text
+            className="shrink font-sans-semibold text-[14px] leading-[19px] text-ink-on-haze"
+            numberOfLines={1}
+          >
+            {m.food_added({ names: addedNames(added) })}
+          </Text>
+          <Text
+            className="font-sans-semibold text-[14px] leading-[19px] text-ink-on-haze"
+            style={styles.numeric}
+          >
+            {m.food_added_kcal({ kcal: formatWhole(addedCalories(added)) })}
+          </Text>
+        </View>
         <Pressable
           className="self-start active:opacity-70 disabled:opacity-50"
           onPress={onUndo}

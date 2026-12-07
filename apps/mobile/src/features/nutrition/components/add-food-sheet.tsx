@@ -6,15 +6,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Exit, Option, Schema } from "effect";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
@@ -23,6 +15,7 @@ import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import type { IconName } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { SheetKeyboardAvoidingView } from "../../../shared/ui/sheet-keyboard-avoiding-view.tsx";
 import { addFoodSession, pausedSearchText, searchText } from "../add-food-session.ts";
 import type { AddFoodSession } from "../add-food-session.ts";
 import { dayShortLabel } from "../calendar.ts";
@@ -184,6 +177,7 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
   const dayLabel = dayShortLabel(target.day, dayOf(localNow()));
 
   const open = (food: Food) => {
+    Keyboard.dismiss();
     setSession({ ...session, picked: food });
     navigation.navigate("FoodAdd", { screen: "FoodServing" });
   };
@@ -210,7 +204,7 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-surface-quiet" behavior="padding">
+    <SheetKeyboardAvoidingView className="flex-1 bg-surface-quiet">
       <ScrollView
         className="flex-1"
         contentContainerClassName="gap-4 px-5 pt-2.5"
@@ -230,7 +224,10 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
               {mealName[target.meal]()}
             </Text>
             <Pressable
-              onPress={() => setTiming(true)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setTiming(true);
+              }}
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={m.food_add_when_label({
@@ -277,7 +274,10 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
                 <Tile
                   icon="history"
                   label={m.food_add_yesterday()}
-                  onPress={() => setCopying(true)}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setCopying(true);
+                  }}
                   testID="food-add-yesterday"
                 />
               </View>
@@ -345,7 +345,7 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
         picked={picked}
         onClose={() => setCopying(false)}
       />
-    </KeyboardAvoidingView>
+    </SheetKeyboardAvoidingView>
   );
 };
 

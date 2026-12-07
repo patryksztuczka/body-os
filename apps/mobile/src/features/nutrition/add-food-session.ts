@@ -23,9 +23,7 @@ export const addedCalories = (added: ReadonlyArray<FoodEntry>): number =>
   added.reduce((total, entry) => total + intakeOf(entry.amount, entry.nutritionValues).calories, 0);
 
 export const addedNames = (added: ReadonlyArray<FoodEntry>): string =>
-  [...new Set(added.map((entry) => (entry.name.split(" ")[0] ?? entry.name).toLowerCase()))].join(
-    ", ",
-  );
+  [...new Set(added.map((entry) => entry.name))].join(", ");
 
 const SEARCH_PAUSE = "250 millis";
 

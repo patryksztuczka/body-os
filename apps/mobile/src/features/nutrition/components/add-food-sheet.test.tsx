@@ -1,10 +1,11 @@
+import { NutritionUnavailableError } from "@body-os/client-runtime/nutrition";
 import { LoggedServing } from "@body-os/domain/nutrition/food-entry";
 import { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import { ServingName } from "@body-os/domain/nutrition/serving";
 import { createStaticNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { DateTime } from "effect";
+import { DateTime, Effect } from "effect";
 import { Pressable, Text } from "react-native";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -77,14 +78,22 @@ const App = createStaticNavigation(
 const dinnerAt = (hours: number, minutes: number) =>
   DateTime.formatIsoOffset(eatenAtOn(yesterday, { hours, minutes }));
 
-const openSheet = async (calls: FoodCalls, entries = [entryOf(lastNight)]) => {
+const openSheet = async (calls: FoodCalls, entries = [entryOf(lastNight)], catalogDown = false) => {
+  const nutrition = foodInMemory(entries, startingGoal(2200), calls, [], shelf);
+
   renderSignedIn(
     <App />,
     clientsWith(
       noCheckIns,
       noDiagnostics,
       undefined,
-      foodInMemory(entries, startingGoal(2200), calls, [], shelf),
+      catalogDown
+        ? {
+            ...nutrition,
+            searchProducts: () =>
+              Effect.fail(new NutritionUnavailableError({ reason: "catalog down" })),
+          }
+        : nutrition,
     ),
   );
 
@@ -122,7 +131,7 @@ describe("AddFoodSheet", () => {
 
     await waitFor(() => expect(calls).toStrictEqual([`log dinner ${dinnerAt(19, 0)} 300 Kubekx2`]));
     expect(await screen.findByTestId("food-added-summary")).toBeTruthy();
-    expect(text("food-added-summary")).toContain("skyr");
+    expect(text("food-added-summary")).toContain("Dodane: Skyr Natural");
     expect(text("food-added-summary")).toContain("189 kcal");
   });
 
@@ -146,6 +155,18 @@ describe("AddFoodSheet", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatch(new RegExp(`^log dinner ${dinnerAt(19, 0).replace("+", "\\+")} `));
     expect(calls[0]).toMatch(/ Opakowaniex/);
+  });
+
+  it("keeps what the user ate before when the catalog does not answer", async () => {
+    await openSheet([], [entryOf(lastNight)], true);
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-add-search"), { target: { value: "sky" } });
+    });
+
+    expect(await screen.findByTestId("food-search-failed")).toBeTruthy();
+    expect(screen.getByTestId("food-search-eaten-catalog-4056489000017")).toBeTruthy();
+    expect(screen.getByTestId("food-search-retry")).toBeTruthy();
   });
 
   it("says when nothing is starred yet", async () => {

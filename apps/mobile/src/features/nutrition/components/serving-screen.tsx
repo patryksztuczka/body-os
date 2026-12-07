@@ -10,7 +10,7 @@ import { Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
@@ -20,6 +20,7 @@ import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { SheetKeyboardAvoidingView } from "../../../shared/ui/sheet-keyboard-avoiding-view.tsx";
 import { addFoodSession } from "../add-food-session.ts";
 import type { AddFoodSession } from "../add-food-session.ts";
 import { dayShortLabel } from "../calendar.ts";
@@ -163,11 +164,7 @@ const ServingEditor = ({
         />
       }
       footer={
-        <KeyboardAvoidingView
-          behavior="padding"
-          className="absolute inset-0 justify-end"
-          style={{ pointerEvents: "box-none" }}
-        >
+        <SheetKeyboardAvoidingView className="absolute inset-0 justify-end">
           <View
             className="px-4"
             style={{ paddingBottom: typing ? 10 : Math.max(insets.bottom, 16) }}
@@ -179,7 +176,7 @@ const ServingEditor = ({
               testID="food-serving-add"
             />
           </View>
-        </KeyboardAvoidingView>
+        </SheetKeyboardAvoidingView>
       }
     >
       <View className="gap-3">
