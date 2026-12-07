@@ -34,7 +34,9 @@ The label scanner (C3) is the full-screen modal `id="food-label-screen"`: `id="f
 
 The iOS Simulator has no camera, so VisionKit reports the scanner unsupported or, after the camera prompt, denied: the simulator drives the manual-code path only. The camera prompt is a system alert; `alert dismiss` denies it, and the app then remembers the denial until `settings permission reset camera` or a reinstall. With the number pad up, iOS 27 floats its own "Search" key over the right end of the field's button; it submits the code too.
 
-Code: `apps/mobile/src/features/nutrition/`, `apps/mobile/modules/food-scanner/` (the VisionKit module), `packages/client-runtime/src/nutrition/`, `packages/client-runtime/src/diagnostics/` (energy balance, guidance).
+Offline (F3, F6): the phone keeps a SQLite food journal per user (`food-journal-<user id>.db`). When the api cannot be reached, the hero shows `id="food-day-offline"` ("Bez sieci · dane z 13:05", the time the Day was last fetched), the note at the bottom is `id="food-day-offline-note"`, and writes wait in a queue on the phone. A write the api refuses when the queue is sent (a Day closed meanwhile) shows `id="food-journal-rejected"` under the hero with `id="food-journal-rejected-dismiss"`. Offline search lists the user's own sections plus `food-search-failed`; the scanner finds Personal Products and eaten catalog products by code and shows `id="food-scanner-offline"` (`id="food-scanner-offline-type"`, `id="food-scanner-offline-another"`) for any other code, then looks it up again by itself when the api answers.
+
+Code: `apps/mobile/src/features/nutrition/` (`api/food-journal-sqlite.ts` is the phone's store), `apps/mobile/modules/food-scanner/` (the VisionKit module), `packages/client-runtime/src/nutrition/`, `packages/client-runtime/src/diagnostics/` (energy balance, guidance).
 
 ## Seed
 
@@ -75,3 +77,20 @@ For the expenditure screen, skip step 1 (no goal shows the first-use Day). Log a
 22. C3 and F9 need frames. `label-scanner-screen.test.tsx` feeds recorded frames through a fake camera. To see them on the simulator, put a fake `FoodScanner` with `access: "ready"` whose `Camera` calls `onText` every 250 ms with `linesOf(twarogPolttlusty.text)` from `testing/label-texts.ts` into `clientAtoms` in `src/runtime.ts`, uncommitted: "4 z 5" while one field alternates between two values, "nie mogę odczytać" with "nieczytelne" six seconds later, and "5 z 5" with **Sprawdź i zapisz** opening the form with the dots when every field repeats. Revert it before you commit. Reading a real label needs a physical iPhone.
 
 `keyboard enter` can leave the runner stuck for a minute on this sheet; relaunch the app with `open … --relaunch` instead of waiting.
+
+### Offline
+
+The simulator shares the Mac's network, so take the api away instead of the network: freeze the process that listens on this checkout's api port and thaw it afterwards. A frozen api accepts the connection and never answers, so each request gives up after the journal's 10 s timeout, the way a phone with no reach does.
+
+```sh
+API_PID="$(lsof -nP -t -iTCP:"$(node -p 'require("./.dev/state.json").ports.api')" -sTCP:LISTEN)"
+kill -STOP "$API_PID"   # offline
+kill -CONT "$API_PID"   # back online
+```
+
+21. With the api answering, open Jedzenie for today, open the add sheet and type `twar`, so the phone saves the Day, Ostatnie and the Personal Product from step 14. Freeze the api and tap `food-day-previous`: after the 10 s timeout `food-day-offline` reads "Bez sieci" (a Day the phone never fetched) and `food-day-offline-note` is at the bottom. Tap `food-day-next`: today reads "Bez sieci · dane z <the time of the last fetch>".
+22. Add two foods from Ostatnie with "+" (`label="Dodaj od razu: <name>"`) and change the amount of one entry on the Food Entry screen. Each shows at once on the Day and in "Zostało na dziś"; `.dev/logs/api.log` shows nothing new. Once the phone knows the api is away, lists and Days open at once from the phone.
+23. Type `twar` in `food-add-search`: the Personal Products and "Jadłeś wcześniej" sections, and `food-search-failed` below them (scroll; the keyboard hides it). In the scanner type `5900820000165`, the Personal Product: B3 opens. Type `5900120070059`, a catalog code the phone has not seen: `food-scanner-offline`.
+24. Thaw the api. Within a minute (the queue retries with a backoff of 2 s doubling up to 1 min) the chip goes, the scanner looks the code up again and opens B3 "Twaróg tłusty", and the api log shows `POST /api/nutrition/food-entries` for each add and then the `PATCH /api/nutrition/food-entries/<id>`. A frozen api answers every request it held after the thaw, so the same POST can show several times; Postgres must still have each entry once, with the changed amount: `select "id", "name", "amount" from "foodEntries" where "day" = '<today>' order by "eatenAt"`.
+25. Relaunch the app: the Day reads the same as before, now from the api.
+26. Rejected Write: freeze the api, add a food to yesterday from its Meal screen (`food-meal-add`), close yesterday behind the phone's back (`insert into "dayClosures" ("userId", "day", "closedAt") select "id", '<yesterday>', now() from "users" where "email" = 'demo@example.com'`), thaw. The api answers the POST once with 409, yesterday turns closed without the entry, and `food-journal-rejected` ("dzień był już zamknięty") shows under the hero until `food-journal-rejected-dismiss`.

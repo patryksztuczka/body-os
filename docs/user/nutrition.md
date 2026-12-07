@@ -26,9 +26,19 @@ Stuknij **Dodaj <posiłek>** pod posiłkami albo **Dodaj do <posiłku>** na ekra
 
 Pod wyszukiwarką są trzy listy: **Ostatnie** to produkty z ostatnich 30 dni, **Ulubione** to produkty i przepisy z gwiazdką, **Przepisy** to Twoje przepisy. **+** przy pozycji dodaje ją od razu w porcji, którą jadłeś ostatnio, a gdy jej jeszcze nie jadłeś, w pierwszej porcji produktu albo 100 g. Na dole widać, co już dodałeś i ile to kalorii. **Cofnij ostatnie** usuwa ostatnią pozycję, **Gotowe** zamyka arkusz.
 
-Wpisz nazwę albo markę, żeby szukać. Wyniki są podzielone na przepisy, Twoje produkty, to, co już jadłeś, i produkty z bazy Open Food Facts sprzedawane w Polsce; pasujące litery są wyróżnione. Gdy baza nie odpowiada, aplikacja szuka tylko w tym, co jadłeś, a **Ponów** pyta bazę jeszcze raz. **Dodaj własny produkt** otwiera formularz nowego produktu z wpisaną nazwą.
+Wpisz nazwę albo markę, żeby szukać. Wyniki są podzielone na przepisy, Twoje produkty, to, co już jadłeś, i produkty z bazy Open Food Facts sprzedawane w Polsce; pasujące litery są wyróżnione. Gdy baza nie odpowiada, aplikacja szuka tylko w Twoich przepisach, produktach i tym, co jadłeś, a **Ponów** pyta bazę jeszcze raz. **Dodaj własny produkt** otwiera formularz nowego produktu z wpisaną nazwą.
 
 Stuknij pozycję, żeby wybrać ilość. Przyciski − i + zmieniają liczbę porcji, a **Gramy** pozwala wpisać wagę. Karta pokazuje kalorie i makroskładniki tej ilości, a „Po dodaniu” to, ile białka będziesz mieć i ile kalorii zostanie do celu. **+** wśród porcji zapisuje nową porcję produktu, na przykład „Miseczka · 180 g”, i od razu ją wybiera. Gwiazdka dodaje produkt do ulubionych. **Popraw dane produktu** otwiera formularz z liczbami produktu: produkt z bazy zapisujesz jako własną wersję z tym samym kodem, a własny produkt poprawiasz albo usuwasz.
+
+## Bez sieci
+
+Dziennik jedzenia działa też bez zasięgu. Telefon pamięta ostatnio otwarte dni, Ostatnie, Ulubione, Twoje produkty i przepisy. Gdy serwer nie odpowiada, pod dużą liczbą widać „Bez sieci · dane z 13:05”, czyli godzinę, o której telefon ostatnio pobrał ten dzień, a na dole zdanie „Nowe wpisy zapiszę na telefonie i wyślę, gdy wróci zasięg”.
+
+Bez sieci dodajesz, poprawiasz i usuwasz wpisy, zmieniasz godzinę posiłku, zamykasz i otwierasz dzień tak jak zwykle. Zmiany widać od razu, a „Zostało na dziś” i makroskładniki liczą się na telefonie. Gdy zasięg wraca, telefon wysyła zmiany w tej kolejności, w jakiej je zrobiłeś, i każdy wpis trafia do dziennika raz, nawet gdy połączenie zerwie się w połowie.
+
+Gdy serwer nie przyjmie zmiany, na przykład bo ten dzień zamknąłeś w międzyczasie na innym urządzeniu, pod dużą liczbą pojawia się karta, że część zmian nie trafiła do dziennika. **Rozumiem** ją zamyka. Pozostałe zmiany wysyłają się dalej.
+
+Wyszukiwarka bez sieci szuka w Twoich przepisach, Twoich produktach i tym, co już jadłeś, a sekcja bazy Open Food Facts mówi, że baza nie odpowiada. Skaner bez sieci znajduje kody Twoich produktów i tych, które już jadłeś. Inny kod pokazuje „Sprawdzę ten kod, gdy wróci zasięg”, a gdy sieć wróci, skaner sprawdza go w bazie sam. **Wpisz ręcznie** pozwala zapisać produkt od razu.
 
 ## Zeskanuj kod kreskowy
 

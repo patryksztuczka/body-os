@@ -219,3 +219,20 @@ _Polski_: Etykieta; Skaner etykiety, Odczytane z etykiety
 A value the Label Scan read the same in several frames in a row. Only Confirmed Fields leave the scanner; a field it cannot confirm stays empty.
 _Avoid_: Detected value, recognised field, guess
 _Polski_: odczytane i potwierdzone; potwierdzam…; nieczytelne
+
+### On the phone
+
+**Food Journal**:
+The phone's own copy of the User's nutrition data: the Food Days it fetched, Recent Foods, Favourites, Personal Products, Recipes and the Nutrition Goals, with the Journal Writes it has not sent yet. The Day the app shows is the saved Day with the Journal Writes applied (Nutrition ADR 0009).
+_Avoid_: Cache (alone), offline store, local DB
+_Polski_: Bez sieci · dane z 13:05
+
+**Journal Write**:
+One change the User made on the phone, kept until the api has it: logging Food Entries, changing or deleting one, moving a Meal, closing or reopening a Food Day. Journal Writes are sent one at a time, in the order they were made.
+_Avoid_: Mutation, outbox item, pending request, sync job
+_Polski_: Nowe wpisy zapiszę na telefonie i wyślę, gdy wróci zasięg
+
+**Rejected Write**:
+A Journal Write the api refused for a reason a retry cannot fix, such as a Food Day closed meanwhile. It is set aside and shown to the User; the Journal Writes after it are still sent.
+_Avoid_: Failed write, conflict, error
+_Polski_: Część zmian z telefonu nie trafiła do dziennika
