@@ -14,11 +14,19 @@ export const AddFoodStack = createNativeStackNavigator({
     FoodServing: ServingScreen,
     FoodScanner: {
       screen: BarcodeScannerScreen,
-      options: { presentation: "fullScreenModal", animation: "slide_from_bottom" },
+      options: {
+        presentation: "fullScreenModal",
+        animation: "slide_from_bottom",
+        statusBarStyle: "light",
+      },
     },
     FoodLabelScanner: {
       screen: LabelScannerScreen,
-      options: { presentation: "fullScreenModal", animation: "slide_from_bottom" },
+      options: {
+        presentation: "fullScreenModal",
+        animation: "slide_from_bottom",
+        statusBarStyle: "light",
+      },
     },
     FoodProduct: {
       screen: ProductFormScreen,
