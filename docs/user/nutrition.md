@@ -60,6 +60,16 @@ Potem dodawaj przepis porcją („porcja kurczaka z ryżem na obiad”) albo w g
 
 Przepisy są w Ostatnich, w Ulubionych i w wyszukiwarce, w osobnej sekcji przed Twoimi produktami. Zmiana albo usunięcie przepisu nie zmienia zapisanych wpisów. Gdy zmieniasz przepis, składniki, które już w nim były, zachowują swoje wartości.
 
+## Przepisy w aplikacji
+
+Zakładka **Przepisy** w arkuszu dodawania pokazuje każdy przepis z liczbą porcji, wagą porcji, białkiem i kaloriami porcji. **+** dodaje jedną porcję do posiłku. Stuknij przepis, żeby wybrać ilość: porcje albo **Gramy**, gdy resztę dania ważysz. Przytrzymaj przepis, żeby go **Edytować** albo **Usunąć**.
+
+**Nowy przepis** otwiera kreator. Wpisz nazwę i stuknij **Dodaj składnik**: szukasz i wybierasz ilość tak samo jak przy posiłku, ale składnik wraca do przepisu, a nie do dziennika. Przesuń składnik w lewo, żeby go usunąć. Nad listą widać, ile kalorii mają razem.
+
+Waga po ugotowaniu to na początek suma składników. Zważ gotowe danie i wpisz jego wagę, potem liczbę porcji. Linia pod spodem od razu pokazuje porcję, na przykład „Porcja 420 g · 590 kcal · 48 g białka”. Gdy wpiszesz wagę mniejszą, niż mogą ważyć same składniki, aplikacja podaje najmniejszą możliwą i nie zapisze przepisu. **Zapisz przepis** wraca do arkusza.
+
+Na ekranie posiłku **Zapisz jako przepis** otwiera kreator z wpisami tego posiłku jako składnikami. Nadaj nazwę, popraw wagę i porcje, zapisz. Gdy nie zmieniasz składników, przepis bierze wartości wprost z wpisów, nawet jeśli któregoś produktu już nie ma w bazie.
+
 ## Popraw albo usuń wpis
 
 Asystent zmieni ilość, przeniesie wpis do innego posiłku albo na inną godzinę, przesunie cały posiłek na inną godzinę i usunie wpis. Przesunięcie posiłku zachowuje odstępy między jego wpisami.

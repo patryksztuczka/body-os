@@ -107,6 +107,7 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **The build opens as `com.bodyos.app`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.
 - **`undefined is not a function` in the simulator while the jsdom test passes.** The app runs Hermes, which lacks some newer built-ins such as `Array.prototype.toSorted`; `@body-os/frontend/hermes-array-methods` catches the ones we hit.
 - **A sheet that ignores every tap after a reload.** `metro reload` while a page sheet is open leaves the native sheet on screen without its JavaScript. Relaunch with `open --relaunch` instead.
+- **An edit that never reaches the app.** Metro started with `CI=1`, for example to run it in the background, prints "reloads are disabled" and serves the first bundle until it restarts. Start it without `CI`, or restart it after each edit.
 - **A reload right after `git checkout` of app files** can serve a bundle that mixes old and new modules, such as "Service not found" for a client the new code added. Wait a few seconds after the checkout, then relaunch.
 
 When you find a new one, add it here in one line with how to see it.
