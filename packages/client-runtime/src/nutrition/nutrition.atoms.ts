@@ -3,6 +3,10 @@ import type { FoodDayEntry } from "@body-os/domain/nutrition/food-day";
 import { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
 import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
+import type {
+  NewPersonalProduct,
+  PersonalProductId,
+} from "@body-os/domain/nutrition/personal-product";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Array as Arr, Duration, Effect, Random } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -15,6 +19,7 @@ import type {
   MealTime,
   NewServing,
   NutritionGoalChange,
+  PersonalProductUpdate,
 } from "./nutrition-client.ts";
 
 export const nutritionReactivity = ["nutrition"] as const;
@@ -22,6 +27,10 @@ export const nutritionReactivity = ["nutrition"] as const;
 const favouriteKeys = ["nutrition-favourites"];
 
 const recipeKeys = ["nutrition-recipes"];
+
+const productKeys = ["nutrition-products"];
+
+const personalProductKeys = [...nutritionReactivity, ...favouriteKeys, ...productKeys];
 
 export type FoodToLog = Omit<NewFoodEntry, "id">;
 
@@ -46,11 +55,36 @@ export const recipes = clientRuntime
   .pipe(Atom.withReactivity(recipeKeys));
 
 export const foodSearch = Atom.family((query: SearchQuery) =>
-  clientRuntime.atom(NutritionClient.use((client) => client.searchProducts(query))),
+  clientRuntime
+    .atom(NutritionClient.use((client) => client.searchProducts(query)))
+    .pipe(Atom.withReactivity(productKeys)),
 );
 
 export const catalogProduct = Atom.family((barcode: Barcode) =>
-  clientRuntime.atom(NutritionClient.use((client) => client.findProductByBarcode(barcode))),
+  clientRuntime
+    .atom(NutritionClient.use((client) => client.findProductByBarcode(barcode)))
+    .pipe(Atom.withReactivity(productKeys)),
+);
+
+export const findProductByBarcode = clientRuntime.fn((barcode: Barcode) =>
+  NutritionClient.use((client) => client.findProductByBarcode(barcode)),
+);
+
+export const createPersonalProduct = clientRuntime.fn(
+  (product: NewPersonalProduct) =>
+    NutritionClient.use((client) => client.createPersonalProduct(product)),
+  { reactivityKeys: personalProductKeys },
+);
+
+export const updatePersonalProduct = clientRuntime.fn(
+  (update: PersonalProductUpdate) =>
+    NutritionClient.use((client) => client.updatePersonalProduct(update)),
+  { reactivityKeys: personalProductKeys },
+);
+
+export const deletePersonalProduct = clientRuntime.fn(
+  (id: PersonalProductId) => NutritionClient.use((client) => client.deletePersonalProduct(id)),
+  { reactivityKeys: personalProductKeys },
 );
 
 const hexDigits = (count: number) =>
@@ -96,7 +130,7 @@ export const deleteFoodEntry = clientRuntime.fn(
 
 export const addServing = clientRuntime.fn(
   (serving: NewServing) => NutritionClient.use((client) => client.addServing(serving)),
-  { reactivityKeys: nutritionReactivity },
+  { reactivityKeys: [...nutritionReactivity, ...productKeys] },
 );
 
 export const updateFoodEntry = clientRuntime.fn(

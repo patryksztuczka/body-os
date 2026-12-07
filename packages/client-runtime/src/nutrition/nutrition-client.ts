@@ -14,15 +14,23 @@ import type { FoodSearch, SearchQuery } from "@body-os/domain/nutrition/food-sea
 import type { Meal } from "@body-os/domain/nutrition/meal";
 import type { NewNutritionGoal, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import type {
+  BarcodeTakenError,
   EatenAtOutsideDayError,
   FoodDayClosedError,
   FoodDayEmptyError,
   FoodEntryNotFoundError,
   MealNotFoundError,
+  NutritionValuesInconsistentError,
   PersonalProductNotFoundError,
   ProductNotFoundError,
   RecipeNotFoundError,
 } from "@body-os/domain/nutrition/nutrition.errors";
+import type {
+  NewPersonalProduct,
+  PersonalProduct,
+  PersonalProductDetails,
+  PersonalProductId,
+} from "@body-os/domain/nutrition/personal-product";
 import type { Product, ProductReference } from "@body-os/domain/nutrition/product";
 import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import type { Recipe } from "@body-os/domain/nutrition/recipe";
@@ -58,6 +66,8 @@ export type NewServing = {
   readonly name: ServingName;
   readonly amount: number;
 };
+
+export type PersonalProductUpdate = { readonly id: PersonalProductId } & PersonalProductDetails;
 
 export interface NutritionClientApi {
   readonly getFoodDay: (day: Day) => Effect.Effect<FoodDay, NutritionClientError>;
@@ -102,6 +112,24 @@ export interface NutritionClientApi {
     Product,
     ProductNotFoundError | PersonalProductNotFoundError | NutritionClientError
   >;
+  readonly createPersonalProduct: (
+    product: NewPersonalProduct,
+  ) => Effect.Effect<
+    PersonalProduct,
+    NutritionValuesInconsistentError | BarcodeTakenError | NutritionClientError
+  >;
+  readonly updatePersonalProduct: (
+    update: PersonalProductUpdate,
+  ) => Effect.Effect<
+    PersonalProduct,
+    | PersonalProductNotFoundError
+    | NutritionValuesInconsistentError
+    | BarcodeTakenError
+    | NutritionClientError
+  >;
+  readonly deletePersonalProduct: (
+    id: PersonalProductId,
+  ) => Effect.Effect<void, PersonalProductNotFoundError | NutritionClientError>;
   readonly listFavourites: Effect.Effect<ReadonlyArray<Food>, NutritionClientError>;
   readonly setFavourite: (
     change: FavouriteChange,
@@ -250,6 +278,34 @@ export const NutritionHttpClientLayer = Layer.effect(
       return product;
     });
 
+    const createPersonalProduct = Effect.fn("NutritionClient.createPersonalProduct")(function* (
+      product: NewPersonalProduct,
+    ) {
+      return yield* nutrition["body_os.create_personal_product"]({ payload: product }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+    });
+
+    const updatePersonalProduct = Effect.fn("NutritionClient.updatePersonalProduct")(function* ({
+      id,
+      ...details
+    }: PersonalProductUpdate) {
+      return yield* nutrition["body_os.update_personal_product"]({
+        params: { id },
+        payload: details,
+      }).pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const deletePersonalProduct = Effect.fn("NutritionClient.deletePersonalProduct")(function* (
+      id: PersonalProductId,
+    ) {
+      return yield* nutrition["body_os.delete_personal_product"]({ params: { id } }).pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+      );
+    });
+
     const listFavourites = nutrition["body_os.list_favourites"]().pipe(
       Effect.catchTags(transportFailures),
       reportingExpiry,
@@ -280,6 +336,9 @@ export const NutritionHttpClientLayer = Layer.effect(
       listRecipes,
       logFood,
       addServing,
+      createPersonalProduct,
+      updatePersonalProduct,
+      deletePersonalProduct,
       listFavourites,
       setFavourite,
     });

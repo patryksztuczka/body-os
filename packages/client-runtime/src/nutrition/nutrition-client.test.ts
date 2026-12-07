@@ -4,6 +4,8 @@ import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { FoodSearch, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
+import { NutritionValuesInconsistentError } from "@body-os/domain/nutrition/nutrition.errors";
+import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Duration, Effect, Layer, Match, Random, Ref, Schema } from "effect";
@@ -408,6 +410,120 @@ describe("deleteFoodEntryAfterUndoWindow", () => {
 
       assert.deepStrictEqual(yield* Ref.get(deleted), []);
       assert.deepStrictEqual(registry.get(foodEntryDeletions), []);
+    }),
+  );
+});
+
+const twarogId = PersonalProductId.make("0b9a7c55-2f1e-4d3c-8b6a-5e4f3d2c1b0a");
+
+const twarogValues = new NutritionValues({
+  calories: 133,
+  protein: 18,
+  carbohydrates: 3.5,
+  fat: 4,
+  sugars: 3.5,
+  saturatedFat: null,
+  fibre: null,
+  salt: 0.1,
+});
+
+const twarog = new PersonalProduct({
+  id: twarogId,
+  barcode: Barcode.make("5900820000165"),
+  name: ProductName.make("Twaróg półtłusty"),
+  brand: null,
+  nutritionBasis: "g",
+  nutritionValues: twarogValues,
+  servings: [],
+});
+
+const TWAROG = JSON.stringify(Schema.encodeSync(PersonalProduct)(twarog));
+
+describe("NutritionHttpClientLayer for Personal Products", () => {
+  it.effect("creates, updates and deletes a Personal Product", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const api = nutrition(
+        apiAnswering(seen, (url) => json(url.pathname.endsWith(twarogId) ? 200 : 201, TWAROG)),
+      );
+
+      const details = {
+        name: twarog.name,
+        barcode: twarog.barcode,
+        nutritionBasis: twarog.nutritionBasis,
+        nutritionValues: twarogValues,
+      };
+
+      const created = yield* NutritionClient.use((client) =>
+        client.createPersonalProduct(details),
+      ).pipe(Effect.provide(api));
+
+      yield* NutritionClient.use((client) =>
+        client.updatePersonalProduct({ id: twarogId, ...details }),
+      ).pipe(Effect.provide(api));
+
+      yield* NutritionClient.use((client) => client.deletePersonalProduct(twarogId)).pipe(
+        Effect.provide(nutrition(apiAnswering(seen, () => new Response(null, { status: 204 })))),
+      );
+
+      const requests = yield* Ref.get(seen);
+      assert.strictEqual(created.id, twarogId);
+      assert.deepStrictEqual(
+        requests.map(({ method, url }) => `${method} ${new URL(url).pathname}`),
+        [
+          "POST /api/nutrition/personal-products",
+          `PUT /api/nutrition/personal-products/${twarogId}`,
+          `DELETE /api/nutrition/personal-products/${twarogId}`,
+        ],
+      );
+      assert.deepStrictEqual(JSON.parse(requests[0]?.body ?? "null"), {
+        name: "Twaróg półtłusty",
+        barcode: "5900820000165",
+        nutritionBasis: "g",
+        nutritionValues: {
+          calories: 133,
+          protein: 18,
+          carbohydrates: 3.5,
+          fat: 4,
+          sugars: 3.5,
+          saturatedFat: null,
+          fibre: null,
+          salt: 0.1,
+        },
+      });
+    }),
+  );
+
+  it.effect("names the field the api found inconsistent", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const refusal = JSON.stringify(
+        yield* Schema.encodeEffect(NutritionValuesInconsistentError)(
+          new NutritionValuesInconsistentError({ field: "calories", actual: 300, expected: 122 }),
+        ),
+      );
+
+      const error = yield* NutritionClient.use((client) =>
+        client.createPersonalProduct({
+          name: twarog.name,
+          nutritionBasis: "g",
+          nutritionValues: twarogValues,
+        }),
+      ).pipe(Effect.flip, Effect.provide(nutrition(apiAnswering(seen, () => json(422, refusal)))));
+
+      assert.deepStrictEqual(
+        Match.value(error).pipe(
+          Match.tag("NutritionValuesInconsistentError", ({ field, actual, expected }) => [
+            field,
+            actual,
+            expected,
+          ]),
+          Match.orElse(({ _tag }) => [_tag]),
+        ),
+        ["calories", 300, 122],
+      );
     }),
   );
 });

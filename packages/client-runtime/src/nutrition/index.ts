@@ -8,6 +8,7 @@ export type {
   NutritionClientApi,
   NutritionClientError,
   NutritionGoalChange,
+  PersonalProductUpdate,
 } from "./nutrition-client.ts";
 
 export { NutritionUnavailableError } from "./nutrition-client.errors.ts";
@@ -16,9 +17,12 @@ export {
   addServing,
   catalogProduct,
   closeFoodDay,
+  createPersonalProduct,
   deleteFoodEntry,
   deleteFoodEntryAfterUndoWindow,
+  deletePersonalProduct,
   favourites,
+  findProductByBarcode,
   foodDay,
   foodEntryDeletions,
   foodSearch,
@@ -32,6 +36,7 @@ export {
   setNutritionGoal,
   undoFoodEntryDeletion,
   updateFoodEntry,
+  updatePersonalProduct,
 } from "./nutrition.atoms.ts";
 
 export type { FoodEntryDeletion, FoodToLog } from "./nutrition.atoms.ts";
