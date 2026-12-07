@@ -220,7 +220,7 @@ describe("NutritionHttpClientLayer for adding food", () => {
       const query = SearchQuery.make("twaróg");
 
       const answer = JSON.stringify(
-        Schema.encodeSync(FoodSearch)(new FoodSearch({ query, sections: [] })),
+        yield* Schema.encodeEffect(FoodSearch)(new FoodSearch({ query, sections: [] })),
       );
 
       const found = yield* NutritionClient.use((client) => client.searchProducts(query)).pipe(
@@ -246,10 +246,11 @@ describe("NutritionHttpClientLayer for adding food", () => {
       );
 
       const [request] = yield* Ref.get(seen);
+      const food = yield* Schema.encodeEffect(FoodReference)(kefir.food);
       assert.strictEqual(request?.method, "POST");
       assert.strictEqual(new URL(request?.url ?? "").pathname, "/api/nutrition/food-entries");
       assert.deepStrictEqual(JSON.parse(request?.body ?? "null"), {
-        entries: [{ id: kefirId, food: Schema.encodeSync(FoodReference)(kefir.food), amount: 250 }],
+        entries: [{ id: kefirId, food, amount: 250 }],
       });
       assert.deepStrictEqual(
         logged.map(({ id }) => id),
