@@ -26,9 +26,21 @@ Stuknij **Dodaj <posiłek>** pod posiłkami albo **Dodaj do <posiłku>** na ekra
 
 Pod wyszukiwarką są trzy listy: **Ostatnie** to produkty z ostatnich 30 dni, **Ulubione** to produkty i przepisy z gwiazdką, **Przepisy** to Twoje przepisy. **+** przy pozycji dodaje ją od razu w porcji, którą jadłeś ostatnio, a gdy jej jeszcze nie jadłeś, w pierwszej porcji produktu albo 100 g. Na dole widać, co już dodałeś i ile to kalorii. **Cofnij ostatnie** usuwa ostatnią pozycję, **Gotowe** zamyka arkusz.
 
-Wpisz nazwę albo markę, żeby szukać. Wyniki są podzielone na przepisy, Twoje produkty, to, co już jadłeś, i produkty z bazy Open Food Facts sprzedawane w Polsce; pasujące litery są wyróżnione. Gdy baza nie odpowiada, aplikacja szuka tylko w tym, co jadłeś, a **Ponów** pyta bazę jeszcze raz. **Dodaj własny produkt** i skanowanie kodu będą działać w następnej wersji.
+Wpisz nazwę albo markę, żeby szukać. Wyniki są podzielone na przepisy, Twoje produkty, to, co już jadłeś, i produkty z bazy Open Food Facts sprzedawane w Polsce; pasujące litery są wyróżnione. Gdy baza nie odpowiada, aplikacja szuka tylko w tym, co jadłeś, a **Ponów** pyta bazę jeszcze raz. **Dodaj własny produkt** otwiera formularz nowego produktu z wpisaną nazwą.
 
-Stuknij pozycję, żeby wybrać ilość. Przyciski − i + zmieniają liczbę porcji, a **Gramy** pozwala wpisać wagę. Karta pokazuje kalorie i makroskładniki tej ilości, a „Po dodaniu” to, ile białka będziesz mieć i ile kalorii zostanie do celu. **+** wśród porcji zapisuje nową porcję produktu, na przykład „Miseczka · 180 g”, i od razu ją wybiera. Gwiazdka dodaje produkt do ulubionych.
+Stuknij pozycję, żeby wybrać ilość. Przyciski − i + zmieniają liczbę porcji, a **Gramy** pozwala wpisać wagę. Karta pokazuje kalorie i makroskładniki tej ilości, a „Po dodaniu” to, ile białka będziesz mieć i ile kalorii zostanie do celu. **+** wśród porcji zapisuje nową porcję produktu, na przykład „Miseczka · 180 g”, i od razu ją wybiera. Gwiazdka dodaje produkt do ulubionych. **Popraw dane produktu** otwiera formularz z liczbami produktu: produkt z bazy zapisujesz jako własną wersję z tym samym kodem, a własny produkt poprawiasz albo usuwasz.
+
+## Zeskanuj kod kreskowy
+
+Stuknij **Kod** w arkuszu dodawania. Za pierwszym razem iPhone pyta o dostęp do aparatu. Skieruj aparat na kod kreskowy z opakowania (EAN-13, EAN-8, UPC-A albo UPC-E). Gdy telefon odczyta kod, lekko zawibruje, a gdy produkt jest w bazie albo wśród Twoich produktów, od razu otwiera się wybór ilości. Latarka w prawym górnym rogu pomaga przy słabym świetle.
+
+**Wpisz kod ręcznie** pozwala przepisać cyfry spod kodu. Licznik pokazuje, ile cyfr już masz. Gdy ostatnia cyfra nie zgadza się z resztą, aplikacja prosi o sprawdzenie kodu, zanim cokolwiek wyszuka. Gdy nie pozwoliłeś na dostęp do aparatu, skaner od razu pokazuje pole na kod i **Otwórz Ustawienia**, gdzie możesz włączyć aparat.
+
+Gdy kodu nie ma w bazie, wybierz **Wpisz ręcznie**, przepisz wartości z etykiety i stuknij **Zapisz i wybierz porcję**. Produkt zapisuje się z tym kodem, więc następnym razem skaner znajdzie go od razu. **Skanuj inny kod** wraca do aparatu. Skanowanie etykiety przyjdzie w następnej wersji.
+
+## Własny produkt
+
+W formularzu wpisz nazwę, markę (nieobowiązkowo) i kod (nieobowiązkowo). Wybierz, czy wartości są na 100 g czy na 100 ml, i wpisz kalorie, białko, węglowodany i tłuszcz. **Edytuj** pokazuje cukry, sól, błonnik i kwasy nasycone. Gdy kalorie nie zgadzają się z makroskładnikami, cukrów jest więcej niż węglowodanów albo kwasów nasyconych więcej niż tłuszczu, aplikacja podkreśla to pole na czerwono i mówi, ile wychodzi z pozostałych liczb. **+ Dodaj porcję** zapisuje porcję, na przykład „Opakowanie · 200 g”. Wpisy już dodane zachowują swoje liczby, gdy później poprawisz produkt.
 
 **Wczoraj** pokazuje posiłki dnia poprzedniego. Wybierz posiłek, odznacz to, czego nie chcesz, i stuknij **Dodaj … pozycji**. Pozycje trafiają do posiłku, do którego dodajesz, jako nowe wpisy.
 
