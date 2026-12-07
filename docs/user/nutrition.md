@@ -8,6 +8,8 @@ Zakładka otwiera się na dzisiejszym dniu. Strzałki obok daty przechodzą do d
 
 Duża liczba mówi, ile kalorii **zostało na dziś** do Twojego celu, a gdy cel jest przekroczony, o ile jesteś **ponad cel**. Pod nią jest linia „Zjedzone … z …”. Niżej białko z paskiem postępu i g/kg Twojej masy, węglowodany, tłuszcz i błonnik, a pod nimi posiłki z godziną i kaloriami. Bez celu dzień pokazuje tylko, ile zjadłeś.
 
+Pod posiłkami dzisiejszy dzień ma jedno zdanie podpowiedzi: od czego zacząć, ile białka brakuje do celu i co je domknie, co zrobić po przekroczeniu celu albo że pełny dzień liczy się do wydatku. Gdy aplikacja zna Twoją zwykłą porę zasypiania z zegarka, wiersz „Dodaj kolację” mówi, do której zjeść, na przykład „Do 20:10 · 3 h przed snem”. Minione dni nie mają podpowiedzi.
+
 Od 20:00, a dla minionych dni o każdej porze, aplikacja pyta „To wszystko na dziś?” („To wszystko tego dnia?” dla minionego dnia), jeśli dzień ma choć jeden wpis i nie jest zamknięty. **Tak, dzień pełny** zamyka dzień (zobacz [Zamknij dzień](#zamknij-dzień)). Zamknięty dzień ma kłódkę z przyciskiem **otwórz ponownie**.
 
 ## Popraw posiłek w aplikacji
@@ -47,3 +49,13 @@ Gdy dzień ma już wszystko, co zjadłeś, powiedz „to wszystko na dziś”. D
 Cel to kalorie na dzień i białko w g/kg razem z masą, przy której go ustawiasz. Z nich liczą się gramy białka, tłuszcz (0,9 g/kg), węglowodany z reszty kalorii i błonnik (30 g), każdy zaokrąglony do 5 g. Przy 2 350 kcal, 2,0 g/kg i 82 kg to 165 g białka, 75 g tłuszczu i 255 g węglowodanów.
 
 Pierwszy cel obowiązuje od dziś i tego samego dnia możesz go jeszcze poprawić. Każdy następny obowiązuje od jutra, więc dzisiejszy dzień i dni minione zachowują swój cel.
+
+## Wydatek i cel
+
+Stuknij liczbę kalorii albo linię „Zjedzone … z … · cel z Twojego wydatku” w zakładce **Jedzenie**, żeby zobaczyć, ile spalasz. Aplikacja liczy wydatek z tego, co jesz w pełnych dniach, i z tego, jak zmienia się trend Twojej wagi, nie z zegarka.
+
+Dopóki w ostatnich 28 dniach nie masz 14 pełnych dni i 8 ważeń, ekran pokazuje, ile już masz, na przykład „5 z 14 dni”, wykres od pierwszego zapisanego dnia i kartę **Cel na start**. Potem pokazuje „Spalasz dziennie około …” i wykres ostatnich 28 dni: słupki to pełne dni, przerywana linia to wydatek, ciągła to cel, a obrysy to dni niepełne, które się nie liczą. **Pokaż liczby** otwiera tabelę dni z tym, co zjadłeś, i celem. Pod wykresem są średnie spożycie, zmiana trendu wagi i liczba pełnych dni.
+
+Gdy wydatek jest policzony, wybierz tempo: **Utrzymanie**, **−0,25 kg** albo **−0,5 kg** na tydzień. Cel na dzień i białko przeliczają się od razu. **Ustaw cel** zapisuje go, a obowiązuje od jutra.
+
+Wcześniej cel ustawiasz sam: **Zmień cel** na karcie „Cel na start” albo **Ustaw cel** na dniu bez celu otwiera arkusz „Cel na start”. Kalorie zmieniasz co 50 kcal; podpowiedź mówi, ile zwykle wychodzi przy Twojej masie, na przykład „przy 82 kg zwykle ok. 2 450”. Białko wybierasz w g/kg (1,6, 1,8, 2,0 albo 2,2) i od razu widzisz gramy. **Zapisz cel** zapisuje go. Arkusz potrzebuje choć jednego ważenia, bo białko liczy się od masy.
