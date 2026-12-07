@@ -35,3 +35,12 @@ export const dayShortLabel = (day: Day, today: Day): string => {
 
   return day === previousDay(today) ? m.food_day_short_yesterday() : dateOf(day);
 };
+
+export const tableDateOf = (day: Day): string =>
+  DateTime.format(noonOf(day), {
+    locale: LOCALE,
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "numeric",
+  });

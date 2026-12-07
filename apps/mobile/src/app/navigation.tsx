@@ -8,12 +8,18 @@ import {
   useIsSignedIn,
   useIsSignedOut,
 } from "../features/auth/index.ts";
-import { FoodEntryScreen, MealScreen } from "../features/nutrition/index.ts";
+import {
+  ExpenditureScreen,
+  FoodEntryScreen,
+  FoodFlowsLayout,
+  MealScreen,
+} from "../features/nutrition/index.ts";
 import { SessionAtoms } from "./session-atoms.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
 const RootStack = createNativeStackNavigator({
   layout: ({ children }) => <SessionAtoms>{children}</SessionAtoms>,
+  screenLayout: ({ children }) => <FoodFlowsLayout>{children}</FoodFlowsLayout>,
   screens: {
     SignIn: {
       if: useIsSignedOut,
@@ -38,6 +44,11 @@ const RootStack = createNativeStackNavigator({
     FoodEntry: {
       if: useIsSignedIn,
       screen: FoodEntryScreen,
+      options: { headerShown: false },
+    },
+    FoodExpenditure: {
+      if: useIsSignedIn,
+      screen: ExpenditureScreen,
       options: { headerShown: false },
     },
   },
