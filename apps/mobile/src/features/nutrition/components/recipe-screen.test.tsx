@@ -193,7 +193,7 @@ describe("Recipes in the add-food sheet", () => {
     await screen.findByTestId("food-serving-screen");
     expect(text("food-serving-add")).toBe("Dodaj do przepisu");
     await tap("food-serving-unit-basis");
-    await type("food-serving-amount", "400");
+    await type("food-serving-quantity", "400");
     await tap("food-serving-add");
 
     await screen.findByTestId("food-recipe-ingredient-0");

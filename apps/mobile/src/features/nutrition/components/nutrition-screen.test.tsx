@@ -202,7 +202,7 @@ describe("FoodEntryScreen", () => {
 
     await tap("food-entry-more");
 
-    expect(text("food-entry-quantity")).toBe("310");
+    expect(screen.getByTestId<HTMLInputElement>("food-entry-quantity").value).toBe("310");
     expect(text("food-entry-change")).toContain("+10");
 
     await tap("food-entry-save");

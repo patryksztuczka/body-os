@@ -604,6 +604,7 @@
   "food_serving_add_amount": "Dodaj {amount} {basis} · {kcal} kcal",
   "food_serving_adding": "Dodaję…",
   "food_serving_amount": "Ilość w {basis}",
+  "food_serving_count": "Liczba: {name}",
   "food_serving_missing": "Nie wybrano produktu.",
   "food_new_serving_title": "Nowa porcja",
   "food_new_serving_hint": "Zważ raz, potem wystarczy liczyć sztuki",

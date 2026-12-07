@@ -84,11 +84,14 @@ describe("stepping", () => {
 });
 
 describe("withUnit", () => {
-  it("keeps the amount when the unit changes", () => {
-    const inGrams = withUnit(draftOf(yoghurt), null);
+  it("keeps the amount when switching to grams", () => {
+    expect(withUnit(draftOf(yoghurt), null).quantity).toBe(300);
+  });
 
-    expect(inGrams.quantity).toBe(300);
-    expect(withUnit(inGrams, { name: ServingName.make("opakowanie"), size: 150 }).quantity).toBe(2);
+  it("starts at one serving when switching to a serving", () => {
+    const inGrams = { ...draftOf(yoghurt), unit: null, quantity: 700 };
+
+    expect(withUnit(inGrams, { name: ServingName.make("porcja"), size: 30 }).quantity).toBe(1);
   });
 });
 

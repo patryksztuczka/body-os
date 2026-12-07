@@ -30,6 +30,7 @@ import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { SheetKeyboardAvoidingView } from "../../../shared/ui/sheet-keyboard-avoiding-view.tsx";
 import { dayShortLabel } from "../calendar.ts";
 import { clockOf, eatenAtOn, timeOf } from "../clock.ts";
 import {
@@ -90,6 +91,7 @@ const EntryEditor = ({ foodDay, entry, product }: EntryEditorProps) => {
   const haptics = useHaptics();
   const [draft, setDraft] = useState(() => draftOf(entry));
   const [timing, setTiming] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [saving, save] = useAtom(updateFoodEntry, { mode: "promiseExit" });
   const scheduleDeletion = useAtomSet(deleteFoodEntryAfterUndoWindow);
@@ -168,14 +170,19 @@ const EntryEditor = ({ foodDay, entry, product }: EntryEditorProps) => {
       }
       footer={
         editable ? (
-          <View className="absolute right-4 left-4" style={{ bottom: Math.max(insets.bottom, 16) }}>
-            <PrimaryButton
-              label={saving.waiting ? m.food_entry_saving() : m.food_entry_save()}
-              onPress={submit}
-              disabled={!changed || saving.waiting}
-              testID="food-entry-save"
-            />
-          </View>
+          <SheetKeyboardAvoidingView className="absolute inset-0 justify-end">
+            <View
+              className="px-4"
+              style={{ paddingBottom: typing ? 10 : Math.max(insets.bottom, 16) }}
+            >
+              <PrimaryButton
+                label={saving.waiting ? m.food_entry_saving() : m.food_entry_save()}
+                onPress={submit}
+                disabled={!changed || saving.waiting}
+                testID="food-entry-save"
+              />
+            </View>
+          </SheetKeyboardAvoidingView>
         ) : undefined
       }
     >
@@ -202,6 +209,7 @@ const EntryEditor = ({ foodDay, entry, product }: EntryEditorProps) => {
           editable={editable}
           onDraft={(portion) => setDraft((current) => ({ ...current, ...portion }))}
           testID="food-entry"
+          onTyping={setTyping}
         />
         {changed ? <ChangeCard change={changeOf(entry, draft)} /> : undefined}
         <Card className="gap-0 py-1">

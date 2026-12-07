@@ -73,21 +73,11 @@ export const amountOf = (draft: Portion): number =>
 export const servingOf = (draft: Portion): LoggedServing | null =>
   draft.unit === null ? null : new LoggedServing({ name: draft.unit.name, count: draft.quantity });
 
-const countFor = (amount: number, unit: ServingUnit) =>
-  Math.min(
-    SERVING_COUNT_MAX,
-    Math.max(SERVING_STEP, Math.round(amount / unit.size / SERVING_STEP) * SERVING_STEP),
-  );
-
-export const withUnit = <D extends Portion>(draft: D, unit: EntryUnit): D => {
-  const amount = amountOf(draft);
-
-  return {
-    ...draft,
-    unit,
-    quantity: unit === null ? Math.max(1, Math.round(amount)) : countFor(amount, unit),
-  };
-};
+export const withUnit = <D extends Portion>(draft: D, unit: EntryUnit): D => ({
+  ...draft,
+  unit,
+  quantity: unit === null ? Math.max(1, Math.round(amountOf(draft))) : 1,
+});
 
 const stepOf = (draft: Portion) => (draft.unit === null ? BASIS_STEP : SERVING_STEP);
 

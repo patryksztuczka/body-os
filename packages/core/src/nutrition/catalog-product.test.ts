@@ -3,12 +3,12 @@ import { assert, describe, it } from "@effect/vitest";
 import { catalogServings } from "./catalog-product.ts";
 
 describe("catalogServings", () => {
-  it("offers the package, then the Open Food Facts serving", () => {
+  it("offers the Open Food Facts serving first, so a product opens on one portion, then the package", () => {
     assert.deepStrictEqual(
-      catalogServings(200, 30).map(({ name, amount }) => [name, amount]),
+      catalogServings(700, 30).map(({ name, amount }) => [name, amount]),
       [
-        ["Opakowanie", 200],
         ["Porcja", 30],
+        ["Opakowanie", 700],
       ],
     );
   });

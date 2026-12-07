@@ -1,3 +1,4 @@
+import { SERVING_COUNT_MAX } from "@body-os/domain/nutrition/food-entry";
 import { intakeOf } from "@body-os/domain/nutrition/intake";
 import type { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { AMOUNT_MAX } from "@body-os/domain/nutrition/serving";
@@ -83,17 +84,22 @@ const Value = ({
   </View>
 );
 
-const isAmount = (value: number) => value > 0 && value <= AMOUNT_MAX;
+const isQuantityOf = (unit: EntryUnit) => (value: number) =>
+  value > 0 && value <= (unit === null ? AMOUNT_MAX : SERVING_COUNT_MAX);
 
 const AmountField = ({
   quantity,
+  unit,
   basis,
+  editable,
   onQuantity,
   onTyping,
   testID,
 }: {
   readonly quantity: number;
+  readonly unit: EntryUnit;
   readonly basis: NutritionBasis;
+  readonly editable: boolean;
   readonly onQuantity: (quantity: number) => void;
   readonly onTyping: (typing: boolean) => void;
   readonly testID: string;
@@ -122,17 +128,24 @@ const AmountField = ({
         onChangeText={(next) => {
           setText(next);
 
-          const typed = Option.filter(parseDecimal(next), isAmount);
+          const typed = Option.filter(parseDecimal(next), isQuantityOf(unit));
 
           if (Option.isSome(typed)) onQuantity(typed.value);
         }}
+        editable={editable}
         keyboardType="decimal-pad"
         selectTextOnFocus
         maxLength={7}
-        accessibilityLabel={m.food_serving_amount({ basis })}
+        accessibilityLabel={
+          unit === null
+            ? m.food_serving_amount({ basis })
+            : m.food_serving_count({ name: unit.name.toLocaleLowerCase("pl") })
+        }
         testID={testID}
       />
-      <Text className="font-sans text-[15px] leading-5 text-ink-secondary">{basis}</Text>
+      {unit === null ? (
+        <Text className="font-sans text-[15px] leading-5 text-ink-secondary">{basis}</Text>
+      ) : undefined}
     </View>
   );
 };
@@ -183,23 +196,16 @@ export const PortionCard = ({
           testID={`${testID}-less`}
         />
         <View className="flex-1 items-center">
-          {draft.unit === null && onTyping !== undefined ? (
-            <AmountField
-              quantity={draft.quantity}
-              basis={basis}
-              onQuantity={(quantity) => onDraft({ ...draft, quantity })}
-              onTyping={onTyping}
-              testID={`${testID}-amount`}
-            />
-          ) : (
-            <Text
-              className="font-serif text-[48px] leading-[52px] tracking-[-1px] text-ink-primary"
-              style={styles.numeric}
-              testID={`${testID}-quantity`}
-            >
-              {formatTenths(draft.quantity)}
-            </Text>
-          )}
+          <AmountField
+            key={draft.unit === null ? "basis" : draft.unit.name}
+            quantity={draft.quantity}
+            unit={draft.unit}
+            basis={basis}
+            editable={editable}
+            onQuantity={(quantity) => onDraft({ ...draft, quantity })}
+            onTyping={onTyping ?? (() => undefined)}
+            testID={`${testID}-quantity`}
+          />
           <Text
             className="font-sans text-[13px] leading-[17px] text-ink-secondary"
             testID={`${testID}-quantity-caption`}

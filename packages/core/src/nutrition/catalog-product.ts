@@ -11,12 +11,12 @@ export const catalogServings = (
   packageAmount: number | null,
   servingAmount: number | null,
 ): ReadonlyArray<Serving> => [
-  ...(packageAmount === null
-    ? []
-    : [new Serving({ name: PACKAGE_SERVING_NAME, amount: packageAmount })]),
   ...(servingAmount === null || servingAmount === packageAmount
     ? []
     : [new Serving({ name: OPEN_FOOD_FACTS_SERVING_NAME, amount: servingAmount })]),
+  ...(packageAmount === null
+    ? []
+    : [new Serving({ name: PACKAGE_SERVING_NAME, amount: packageAmount })]),
 ];
 
 export const toCatalogProduct = (
