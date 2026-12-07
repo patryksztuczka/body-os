@@ -149,6 +149,9 @@ export const FoodJournalLayer = Layer.effectContext(
     const sending = yield* Semaphore.make(1);
     const queueing = yield* Semaphore.make(1);
     const wakeups = yield* Queue.sliding<void>(1);
+    const recovered = yield* Ref.make(false);
+    const probing = yield* Ref.make(false);
+    const scope = yield* Effect.scope;
 
     const wake = Effect.asVoid(Queue.offer(wakeups, undefined));
 
@@ -180,7 +183,10 @@ export const FoodJournalLayer = Layer.effectContext(
           reachable,
         }));
 
-        if (reachable && !before.reachable) yield* wake;
+        if (reachable && !before.reachable) {
+          yield* Ref.set(recovered, true);
+          yield* wake;
+        }
       });
 
     yield* connectivity.online.pipe(
@@ -205,9 +211,7 @@ export const FoodJournalLayer = Layer.effectContext(
         }),
         Effect.tap(() => markReachable(true)),
         Effect.tapError((error) =>
-          Predicate.isTagged(error, "NutritionUnavailableError")
-            ? markReachable(false)
-            : Effect.void,
+          markReachable(!Predicate.isTagged(error, "NutritionUnavailableError")),
         ),
       );
 
@@ -422,7 +426,7 @@ export const FoodJournalLayer = Layer.effectContext(
 
           yield* refreshStatus;
 
-          if (settled) yield* onSettled;
+          if (settled || (yield* Ref.getAndSet(recovered, false))) yield* onSettled;
 
           if (stalled) {
             failures += 1;
@@ -434,6 +438,17 @@ export const FoodJournalLayer = Layer.effectContext(
         }
       });
 
+    const probe = <E extends Tagged>(effect: Effect.Effect<void, E>) =>
+      Effect.gen(function* () {
+        if (yield* Ref.getAndSet(probing, true)) return;
+
+        yield* remote(effect).pipe(
+          Effect.ignore,
+          Effect.ensuring(Ref.set(probing, false)),
+          Effect.forkIn(scope),
+        );
+      });
+
     const readThrough = <A, E extends Tagged>(
       fetch: Effect.Effect<A, E>,
       save: (value: A) => Effect.Effect<void, FoodJournalStorageError>,
@@ -441,6 +456,12 @@ export const FoodJournalLayer = Layer.effectContext(
     ): Effect.Effect<A, E | NutritionUnavailableError> =>
       Effect.gen(function* () {
         if (!(yield* Ref.get(connected))) {
+          return yield* fallback;
+        }
+
+        if (!(yield* SubscriptionRef.get(status)).reachable) {
+          yield* probe(Effect.flatMap(fetch, (value) => cached(save(value))));
+
           return yield* fallback;
         }
 

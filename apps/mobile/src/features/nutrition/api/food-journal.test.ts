@@ -19,6 +19,7 @@ import {
   Deferred,
   Duration,
   Effect,
+  Fiber,
   Layer,
   Option,
   Ref,
@@ -57,7 +58,7 @@ const skyrAt = (n: number, day: Day, hours: number): NewFoodEntry => ({
   eatenAt: eatenAtOn(day, { hours, minutes: 0 }),
 });
 
-type Outage = "none" | "down" | "losesReply";
+type Outage = "none" | "down" | "hangs" | "losesReply";
 
 const makeApi = Effect.gen(function* () {
   const stored = yield* Ref.make<ReadonlyArray<FoodEntry>>([]);
@@ -70,7 +71,11 @@ const makeApi = Effect.gen(function* () {
   const reachable = Effect.gen(function* () {
     yield* Ref.update(attempts, (count) => count + 1);
 
-    if ((yield* Ref.get(outage)) === "down") return yield* down;
+    const now = yield* Ref.get(outage);
+
+    if (now === "down") return yield* down;
+
+    if (now === "hangs") return yield* Effect.never;
   });
 
   const client: Partial<NutritionClientApi> = {
@@ -284,5 +289,41 @@ describe("the food journal on the phone", () => {
       assert.deepStrictEqual((yield* client.getFoodDay(today)).meals, []);
       assert.strictEqual(yield* Ref.get(api.attempts), 0);
     }),
+  );
+
+  it.effect(
+    "answers from the phone at once while the api does not answer, and refreshes when it answers again",
+    () =>
+      Effect.gen(function* () {
+        const { api, client, expectSettlement, status } = yield* setUp;
+
+        yield* client.logFood([skyrAt(1, today, 7)]);
+        yield* Ref.set(api.outage, "hangs");
+
+        const first = yield* Effect.forkChild(client.getFoodDay(today));
+
+        yield* TestClock.adjust(Duration.seconds(10));
+
+        assert.deepStrictEqual(
+          (yield* Fiber.join(first)).meals.flatMap((meal) => meal.entries.map(({ id }) => id)),
+          [idOf(1)],
+        );
+        assert.strictEqual((yield* status)?.reachable, false);
+
+        const attemptsBefore = yield* Ref.get(api.attempts);
+        const atOnce = yield* client.getFoodDay(today);
+
+        assert.strictEqual(atOnce.intake.calories, 95);
+
+        const refreshed = yield* expectSettlement;
+
+        yield* Ref.set(api.outage, "none");
+        yield* TestClock.adjust(Duration.seconds(10));
+        yield* client.getFoodDay(today);
+        yield* refreshed;
+
+        assert.strictEqual((yield* status)?.reachable, true);
+        assert.isAbove(yield* Ref.get(api.attempts), attemptsBefore);
+      }),
   );
 });
