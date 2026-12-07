@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
   s.name           = 'FoodScanner'
   s.version        = '0.1.0'
-  s.summary        = 'Reads package barcodes with the iPhone camera'
-  s.description    = 'Wraps VisionKit DataScannerViewController for the Barcode Scan of the body-os iPhone app.'
+  s.summary        = 'Reads package barcodes and nutrition labels with the iPhone camera'
+  s.description    = 'Wraps VisionKit DataScannerViewController for the Barcode Scan and Vision text recognition for the Label Scan of the body-os iPhone app.'
   s.license        = 'UNLICENSED'
   s.author         = 'body-os'
   s.homepage       = 'https://github.com/body-os'

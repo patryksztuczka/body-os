@@ -5,14 +5,12 @@ import VisionKit
 
 internal enum ScannerMode: String, Enumerable {
   case barcode
+  case label
 }
 
-private func recognizedDataTypes(for mode: ScannerMode) -> Set<DataScannerViewController.RecognizedDataType> {
-  switch mode {
-  case .barcode:
-    return [.barcode(symbologies: [.ean13, .ean8, .upce])]
-  }
-}
+private let barcodeTypes: Set<DataScannerViewController.RecognizedDataType> = [
+  .barcode(symbologies: [.ean13, .ean8, .upce])
+]
 
 private func symbologyName(_ symbology: VNBarcodeSymbology) -> String? {
   switch symbology {
@@ -29,6 +27,7 @@ private func symbologyName(_ symbology: VNBarcodeSymbology) -> String? {
 
 internal final class FoodScannerView: ExpoView, DataScannerViewControllerDelegate {
   let onBarcode = EventDispatcher()
+  let onText = EventDispatcher()
 
   var mode: ScannerMode = .barcode {
     didSet {
@@ -47,6 +46,7 @@ internal final class FoodScannerView: ExpoView, DataScannerViewControllerDelegat
   }
 
   private var scanner: DataScannerViewController?
+  private var labelCamera: LabelCamera?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -67,6 +67,7 @@ internal final class FoodScannerView: ExpoView, DataScannerViewControllerDelegat
   override func layoutSubviews() {
     super.layoutSubviews()
     scanner?.view.frame = bounds
+    labelCamera?.preview.frame = bounds
   }
 
   func dataScanner(
@@ -99,10 +100,21 @@ internal final class FoodScannerView: ExpoView, DataScannerViewControllerDelegat
   }
 
   private func setUp() {
-    guard scanner == nil, window != nil, DataScannerViewController.isSupported else { return }
+    guard window != nil, DataScannerViewController.isSupported else { return }
+
+    switch mode {
+    case .barcode:
+      setUpBarcode()
+    case .label:
+      setUpLabel()
+    }
+  }
+
+  private func setUpBarcode() {
+    guard scanner == nil else { return }
 
     let created = DataScannerViewController(
-      recognizedDataTypes: recognizedDataTypes(for: mode),
+      recognizedDataTypes: barcodeTypes,
       qualityLevel: .balanced,
       recognizesMultipleItems: false,
       isHighFrameRateTrackingEnabled: false,
@@ -122,29 +134,88 @@ internal final class FoodScannerView: ExpoView, DataScannerViewControllerDelegat
     applyScanning()
   }
 
-  private func tearDown() {
-    guard let current = scanner else { return }
+  private func setUpLabel() {
+    guard labelCamera == nil else { return }
 
-    setTorch(false)
-    current.stopScanning()
-    current.willMove(toParent: nil)
-    current.view.removeFromSuperview()
-    current.removeFromParent()
-    scanner = nil
+    let created = LabelCamera { [weak self] frame in
+      DispatchQueue.main.async {
+        self?.send(frame)
+      }
+    }
+    created.preview.frame = bounds
+    layer.insertSublayer(created.preview, at: 0)
+
+    labelCamera = created
+    applyScanning()
   }
 
-  private func applyScanning() {
-    guard let current = scanner else { return }
+  private func send(_ frame: RecognizedFrame) {
+    guard labelCamera != nil, scanning, bounds.width > 0, bounds.height > 0 else { return }
 
-    if scanning && DataScannerViewController.isAvailable {
-      try? current.startScanning()
-      applyTorch()
-    } else {
+    let scale = max(bounds.width / frame.imageSize.width, bounds.height / frame.imageSize.height)
+    let shown = CGSize(width: frame.imageSize.width * scale, height: frame.imageSize.height * scale)
+    let offset = CGPoint(x: (bounds.width - shown.width) / 2, y: (bounds.height - shown.height) / 2)
+
+    let lines = frame.lines.map { words -> [String: Any] in
+      [
+        "words": words.map { word -> [String: Any] in
+          [
+            "text": word.text,
+            "x": Double((offset.x + word.box.minX * shown.width) / bounds.width),
+            "y": Double((offset.y + word.box.minY * shown.height) / bounds.height),
+            "width": Double(word.box.width * shown.width / bounds.width),
+            "height": Double(word.box.height * shown.height / bounds.height)
+          ]
+        }
+      ]
+    }
+
+    onText(["lines": lines, "at": frame.at])
+  }
+
+  private func tearDown() {
+    if let current = scanner {
+      setTorch(false)
       current.stopScanning()
+      current.willMove(toParent: nil)
+      current.view.removeFromSuperview()
+      current.removeFromParent()
+      scanner = nil
+    }
+
+    if let current = labelCamera {
+      current.stop()
+      current.preview.removeFromSuperlayer()
+      labelCamera = nil
     }
   }
 
+  private func applyScanning() {
+    if let current = scanner {
+      if scanning && DataScannerViewController.isAvailable {
+        try? current.startScanning()
+      } else {
+        current.stopScanning()
+      }
+    }
+
+    if let current = labelCamera {
+      if scanning {
+        current.start()
+      } else {
+        current.stop()
+      }
+    }
+
+    applyTorch()
+  }
+
   private func applyTorch() {
+    if let current = labelCamera {
+      current.setTorch(torch && scanning)
+      return
+    }
+
     setTorch(torch && scanner?.isScanning == true)
   }
 

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 
-import { barcodeReadOf, foodScannerFrom } from "./food-scanner.ts";
+import { barcodeReadOf, foodScannerFrom, textFrameOf, textReadOf } from "./food-scanner.ts";
 import type { CameraPermission, FoodScannerNativeModule } from "./food-scanner.ts";
 
 const NoCamera = () => null;
@@ -78,6 +78,27 @@ describe("barcodeReadOf", () => {
     );
     assert.deepStrictEqual(
       barcodeReadOf({ payload: "5900820000165", symbology: "qr" }),
+      Option.none(),
+    );
+  });
+});
+
+describe("textReadOf", () => {
+  it("turns what the native view recognised into lines of words with their boxes", () => {
+    const read = textReadOf({
+      at: 1250,
+      lines: [{ words: [{ text: "Białko", x: 0.1, y: 0.4, width: 0.2, height: 0.03 }] }],
+    });
+
+    assert.deepStrictEqual(
+      Option.map(read, textFrameOf),
+      Option.some({
+        at: 1250,
+        lines: [{ words: [{ text: "Białko", box: { x: 0.1, y: 0.4, width: 0.2, height: 0.03 } }] }],
+      }),
+    );
+    assert.deepStrictEqual(
+      textReadOf({ at: 1250, lines: [{ words: [{ text: 7 }] }] }),
       Option.none(),
     );
   });

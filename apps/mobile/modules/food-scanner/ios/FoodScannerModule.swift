@@ -38,7 +38,7 @@ public final class FoodScannerModule: Module {
     }
 
     View(FoodScannerView.self) {
-      Events("onBarcode")
+      Events("onBarcode", "onText")
 
       Prop("mode") { (view, mode: ScannerMode) in
         view.mode = mode

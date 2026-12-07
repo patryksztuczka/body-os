@@ -32,7 +32,7 @@ const unknownBarcode = "5900820000165";
 const Camera = ({ onBarcode, testID }: ScannerCameraProps) => (
   <Pressable
     accessibilityRole="button"
-    onPress={() => onBarcode({ payload: twarog.barcode, symbology: "ean13" })}
+    onPress={() => onBarcode?.({ payload: twarog.barcode, symbology: "ean13" })}
     testID={testID}
   >
     <Text>camera</Text>
