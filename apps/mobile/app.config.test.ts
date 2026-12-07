@@ -51,4 +51,10 @@ describe("appConfig", () => {
       "com.apple.developer.healthkit.access": [],
     });
   });
+
+  it("says why it asks for the camera on iOS", () => {
+    const { ios } = appConfig("production", undefined);
+
+    expect(ios?.infoPlist?.["NSCameraUsageDescription"]).toContain("kod kreskowy");
+  });
 });

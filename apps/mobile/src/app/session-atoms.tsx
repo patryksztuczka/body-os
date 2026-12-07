@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { expireSession, useSessionUserId } from "../features/auth/index.ts";
 import { appleHealthLayer } from "../features/body/index.ts";
+import { foodScanner } from "../features/nutrition/index.ts";
 import { watchSessionExpiry } from "./session-expiry.ts";
 
 const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) => {
@@ -19,6 +20,7 @@ const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) =>
 export const SessionAtoms = ({ children }: { readonly children: ReactNode }) => {
   const layer = useAtomValue(clientLayer);
   const appleHealth = useAtomValue(appleHealthLayer);
+  const scanner = useAtomValue(foodScanner);
   const userId = useSessionUserId();
 
   return (
@@ -27,6 +29,7 @@ export const SessionAtoms = ({ children }: { readonly children: ReactNode }) => 
       initialValues={[
         Atom.initialValue(clientLayer, layer),
         Atom.initialValue(appleHealthLayer, appleHealth),
+        Atom.initialValue(foodScanner, scanner),
       ]}
     >
       <SessionExpiryWatcher>{children}</SessionExpiryWatcher>

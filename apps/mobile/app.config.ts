@@ -43,6 +43,9 @@ const HAZE_DEEP = "#5A6FB5";
 const HEALTH_SHARE_USAGE =
   "BodyOS czyta wagę, którą Mi Fitness zapisuje w Apple Health, i liczy z niej trend wagi.";
 
+const CAMERA_USAGE =
+  "BodyOS czyta aparatem kod kreskowy z opakowania, żeby od razu znaleźć produkt. Obraz zostaje w telefonie.";
+
 export const appConfig = (variant: AppVariant, apiUrl: string | undefined): ExpoConfig => {
   const { name, identifier, scheme } = VARIANTS[variant];
 
@@ -63,6 +66,7 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         NSHealthShareUsageDescription: HEALTH_SHARE_USAGE,
+        NSCameraUsageDescription: CAMERA_USAGE,
       },
       entitlements: {
         "com.apple.developer.healthkit": true,
