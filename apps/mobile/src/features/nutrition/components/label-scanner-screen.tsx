@@ -189,6 +189,9 @@ const FieldCell = ({ field, state }: { readonly field: ScanField; readonly state
             !confirmed && !bad ? "text-ink-secondary" : undefined,
           )}
           style={[styles.numeric, bad ? styles.unreadableText : undefined]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           testID={`food-label-value-${field}`}
         >
           {stateText(field, state)}
@@ -213,6 +216,8 @@ const ExtrasCell = ({ extras }: { readonly extras: ReadonlyArray<ExtraField> }) 
       <Text
         className="font-sans-medium text-[15px] leading-5 text-ink-primary"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
         testID="food-label-value-extras"
       >
         {extrasText(extras)}
