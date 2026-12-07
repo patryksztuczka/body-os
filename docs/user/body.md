@@ -9,9 +9,9 @@ Zakładka **Ciało** ma dwa widoki.
 **Waga i obwody** pokazuje trend wagi z wykresem, zmianę tygodniową i ostatnie ważenie, a pod nimi:
 
 - **Apple Health**: stuknij „Synchronizuj”, żeby pobrać ważenia z ostatniego roku, które Mi Fitness zapisało z wagi Xiaomi S400. Za pierwszym razem iPhone zapyta o dostęp do wagi w Zdrowiu. Na urządzeniu bez Apple Health, na przykład w symulatorze bez danych, aplikacja powie, że nie ma czego pobrać.
-- **Ważenie ręczne**: wpisz wagę, na przykład 82,4, i stuknij „Zapisz ważenie”. Zapisze się z bieżącą godziną.
-- **Obwody**: wpisz talię i dowolne obwody kontrolne, a aplikacja zapisze je na dziś i pokaże WHtR oraz tkankę tłuszczową (US Navy).
-- **Dane ciała**: wzrost i płeć, potrzebne do WHtR i US Navy.
+- **Ważenie ręczne**: wpisz wagę, na przykład 82,4. Zapisze się sama po chwili, z bieżącą godziną. Poprawka zmienia to samo ważenie, a nie dodaje drugiego.
+- **Obwody**: wpisz talię i dowolne obwody kontrolne, a aplikacja zapisze je po chwili na dziś i pokaże WHtR oraz tkankę tłuszczową (US Navy).
+- **Dane ciała**: wzrost i płeć (♂ albo ♀), potrzebne do WHtR i US Navy. Zapisują się same.
 
 **Krew** pokazuje każde badanie krwi od najnowszego. Przy każdym markerze widać wynik, pasek z zakresem optymalnym (zielony) i laboratoryjnym oraz ocenę: „Optymalnie”, „Poza optimum”, „Poza normą” albo „W normie lab.”, gdy marker nie ma zakresu optymalnego.
 

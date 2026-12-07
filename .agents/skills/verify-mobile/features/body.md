@@ -20,11 +20,11 @@ Code: `apps/mobile/src/features/body/`, `apps/mobile/modules/apple-health/`, `pa
 
 ## Drive
 
-1. Open Ciało. A new user sees "Brak ważeń" and dashes for WHtR and US Navy.
+1. Open Ciało. A new user sees "Brak ważeń" and, under Obwody, only the hint to fill the body data.
 2. Tap "Synchronizuj" (`body-apple-health-action`). On a fresh simulator the HealthKit sheet asks for Weight; allow it by coordinates (see "When the app lies" in the skill). The card then says "Apple Health nie ma ważeń z ostatniego roku." Tap it again: same answer, no second sheet, no red box.
-3. Type a weight such as `82,7` and tap "Zapisz ważenie" once, with the keyboard still up. "Zapisano." appears and the trend shows 82,7 kg. Log a second Weigh-in: the chart appears.
-4. Fill the height and sex in Dane ciała and save. The hint under Obwody changes to asking for the waist and neck.
-5. Fill waist and neck (and any control Circumference) and save. WHtR and US Navy show numbers.
+3. Type a weight such as `82,7` and stop typing. "Zapisano." appears without a tap and the trend shows 82,7 kg. Correct it to `82,8`: `.dev/logs/api.log` shows a second POST, and the trend shows one Weigh-in at 82,8, not two.
+4. Fill the height and tap the ♂ or ♀ icon in Dane ciała; it saves on its own. The hint under Obwody changes to asking for the waist and neck.
+5. Fill waist and neck (and any control Circumference) and wait a moment. WHtR and US Navy show numbers.
 6. Relaunch the app and open Ciało again: every value is still there.
 7. Tap "Krew". Each Lab Result shows its value, the bar and a standing pill.
 8. Check `.dev/logs/api.log`: every `/api/body` request answered 200.
