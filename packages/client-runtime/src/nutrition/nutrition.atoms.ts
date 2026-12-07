@@ -2,11 +2,13 @@ import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
 import type { FoodDayEntry } from "@body-os/domain/nutrition/food-day";
 import { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
+import type { RecipeId } from "@body-os/domain/nutrition/food-reference";
 import type { SearchQuery } from "@body-os/domain/nutrition/food-search";
 import type {
   NewPersonalProduct,
   PersonalProductId,
 } from "@body-os/domain/nutrition/personal-product";
+import type { RecipeDetails } from "@body-os/domain/nutrition/recipe";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { Array as Arr, Duration, Effect, Random } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -16,10 +18,12 @@ import { NutritionClient } from "./nutrition-client.ts";
 import type {
   FavouriteChange,
   FoodEntryUpdate,
+  MealRecipe,
   MealTime,
   NewServing,
   NutritionGoalChange,
   PersonalProductUpdate,
+  RecipeUpdate,
 } from "./nutrition-client.ts";
 
 export const nutritionReactivity = ["nutrition"] as const;
@@ -161,6 +165,28 @@ export const setNutritionGoal = clientRuntime.fn(
 export const setFavourite = clientRuntime.fn(
   (change: FavouriteChange) => NutritionClient.use((client) => client.setFavourite(change)),
   { reactivityKeys: favouriteKeys },
+);
+
+const recipeChangeKeys = [...recipeKeys, ...favouriteKeys, ...nutritionReactivity];
+
+export const createRecipe = clientRuntime.fn(
+  (details: RecipeDetails) => NutritionClient.use((client) => client.createRecipe(details)),
+  { reactivityKeys: recipeKeys },
+);
+
+export const createRecipeFromMeal = clientRuntime.fn(
+  (meal: MealRecipe) => NutritionClient.use((client) => client.createRecipeFromMeal(meal)),
+  { reactivityKeys: recipeKeys },
+);
+
+export const updateRecipe = clientRuntime.fn(
+  (update: RecipeUpdate) => NutritionClient.use((client) => client.updateRecipe(update)),
+  { reactivityKeys: recipeChangeKeys },
+);
+
+export const deleteRecipe = clientRuntime.fn(
+  (id: RecipeId) => NutritionClient.use((client) => client.deleteRecipe(id)),
+  { reactivityKeys: recipeChangeKeys },
 );
 
 export type FoodEntryDeletion = {

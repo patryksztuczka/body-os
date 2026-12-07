@@ -1,11 +1,13 @@
 import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import { FoodDay, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
-import { FoodReference } from "@body-os/domain/nutrition/food-reference";
+import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { FoodSearch, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { NutritionValuesInconsistentError } from "@body-os/domain/nutrition/nutrition.errors";
+import { CookedWeightTooLowError } from "@body-os/domain/nutrition/nutrition.errors";
 import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
+import { ingredientOfEntry, Recipe, recipeOf } from "@body-os/domain/nutrition/recipe";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Duration, Effect, Layer, Match, Random, Ref, Schema } from "effect";
@@ -257,6 +259,124 @@ describe("NutritionHttpClientLayer for adding food", () => {
       assert.deepStrictEqual(
         logged.map(({ id }) => id),
         [kefirId],
+      );
+    }),
+  );
+});
+
+const kefirRecipeId = RecipeId.make("0b6c1e4a-7d2f-4c3b-8a9e-1f2d3c4b5a69");
+
+const kefirRecipe = recipeOf({
+  id: kefirRecipeId,
+  name: ProductName.make("Kefir z owsianką"),
+  ingredients: [ingredientOfEntry(kefir)],
+  cookedWeight: 250,
+  servingCount: 2,
+});
+
+const KEFIR_RECIPE = JSON.stringify(Schema.encodeSync(Recipe)(kefirRecipe));
+
+const requestsOf = (seen: Ref.Ref<ReadonlyArray<Seen>>) =>
+  Effect.map(Ref.get(seen), (requests) =>
+    requests.map(({ method, url, body }) => [
+      method,
+      new URL(url).pathname,
+      body === "" ? null : JSON.parse(body),
+    ]),
+  );
+
+describe("NutritionHttpClientLayer for Recipes", () => {
+  it.effect("creates, updates and deletes a Recipe at its own path", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+      const food = yield* Schema.encodeEffect(FoodReference)(kefir.food);
+
+      const details = {
+        name: kefirRecipe.name,
+        ingredients: [{ food: kefir.food, amount: 250, serving: null }] as const,
+        cookedWeight: 250,
+        servingCount: 2,
+      };
+
+      const created = yield* NutritionClient.use((client) => client.createRecipe(details)).pipe(
+        Effect.provide(nutrition(apiAnswering(seen, () => json(201, KEFIR_RECIPE)))),
+      );
+
+      yield* NutritionClient.use((client) =>
+        client.updateRecipe({ id: kefirRecipeId, ...details, servingCount: 3 }),
+      ).pipe(Effect.provide(nutrition(apiAnswering(seen, () => json(200, KEFIR_RECIPE)))));
+
+      yield* NutritionClient.use((client) => client.deleteRecipe(kefirRecipeId)).pipe(
+        Effect.provide(nutrition(apiAnswering(seen, () => new Response(null, { status: 204 })))),
+      );
+
+      const body = { ...details, ingredients: [{ food, amount: 250, serving: null }] };
+
+      assert.deepStrictEqual(yield* requestsOf(seen), [
+        ["POST", "/api/nutrition/recipes", body],
+        ["PUT", `/api/nutrition/recipes/${kefirRecipeId}`, { ...body, servingCount: 3 }],
+        ["DELETE", `/api/nutrition/recipes/${kefirRecipeId}`, null],
+      ]);
+      assert.strictEqual(created.servingIntake.calories, kefirRecipe.servingIntake.calories);
+    }),
+  );
+
+  it.effect("saves a Meal as a Recipe by its Day and Meal", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const saved = yield* NutritionClient.use((client) =>
+        client.createRecipeFromMeal({
+          day: sunday,
+          meal: "lunch",
+          name: kefirRecipe.name,
+          cookedWeight: 250,
+          servingCount: 2,
+        }),
+      ).pipe(Effect.provide(nutrition(apiAnswering(seen, () => json(201, KEFIR_RECIPE)))));
+
+      assert.deepStrictEqual(yield* requestsOf(seen), [
+        [
+          "POST",
+          "/api/nutrition/recipes/from-meal",
+          {
+            day: "2026-12-06",
+            meal: "lunch",
+            name: "Kefir z owsianką",
+            cookedWeight: 250,
+            servingCount: 2,
+          },
+        ],
+      ]);
+      assert.strictEqual(saved.id, kefirRecipeId);
+    }),
+  );
+
+  it.effect("fails with the minimum when the Cooked Weight is too low", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const tooLight = yield* NutritionClient.use((client) =>
+        client.createRecipeFromMeal({
+          day: sunday,
+          meal: "lunch",
+          name: kefirRecipe.name,
+          cookedWeight: 5,
+        }),
+      ).pipe(
+        Effect.provide(
+          nutrition(
+            apiAnswering(seen, () =>
+              json(422, '{"_tag":"CookedWeightTooLowError","cookedWeight":5,"minimum":23}'),
+            ),
+          ),
+        ),
+        Effect.flip,
+      );
+
+      assert.deepStrictEqual(
+        tooLight,
+        new CookedWeightTooLowError({ cookedWeight: 5, minimum: 23 }),
       );
     }),
   );
