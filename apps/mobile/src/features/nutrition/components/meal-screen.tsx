@@ -182,12 +182,14 @@ const MealContent = ({ foodDay, meal, shown }: MealContentProps) => {
           testID="food-meal-change-time"
         />
       </View>
-      <Text
-        className="px-4 pt-2 text-center font-sans text-[13px] leading-[19px] text-white/80"
-        testID="food-meal-hint"
-      >
-        {editable ? m.food_meal_hint() : m.food_closed_hint()}
-      </Text>
+      {editable ? undefined : (
+        <Text
+          className="px-4 pt-2 text-center font-sans text-[13px] leading-[19px] text-white/80"
+          testID="food-meal-closed"
+        >
+          {m.food_closed_hint()}
+        </Text>
+      )}
       {shown === undefined ? undefined : (
         <MealTimeSheet
           open={timing}

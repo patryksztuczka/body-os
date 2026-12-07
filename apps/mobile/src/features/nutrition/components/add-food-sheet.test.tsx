@@ -120,6 +120,14 @@ const tap = async (testID: string) => {
 
 const text = (testID: string) => screen.getByTestId(testID).textContent;
 
+const quantity = () => screen.getByTestId<HTMLInputElement>("food-serving-quantity").value;
+
+const findOne = async (testID: string) => {
+  await screen.findByTestId(testID);
+
+  return testID;
+};
+
 describe("AddFoodSheet", () => {
   it("logs a Recent Food with its last serving in one tap", async () => {
     const calls: FoodCalls = [];
@@ -131,8 +139,7 @@ describe("AddFoodSheet", () => {
 
     await waitFor(() => expect(calls).toStrictEqual([`log dinner ${dinnerAt(19, 0)} 300 Kubekx2`]));
     expect(await screen.findByTestId("food-added-summary")).toBeTruthy();
-    expect(text("food-added-summary")).toContain("Dodane: Skyr Natural");
-    expect(text("food-added-summary")).toContain("189 kcal");
+    expect(text("food-added-summary")).toBe("Dodano 189 kcal · Skyr Natural");
   });
 
   it("finds a product, takes its serving and logs it at the meal's time", async () => {
@@ -155,6 +162,56 @@ describe("AddFoodSheet", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatch(new RegExp(`^log dinner ${dinnerAt(19, 0).replace("+", "\\+")} `));
     expect(calls[0]).toMatch(/ Opakowaniex/);
+  });
+
+  it("shows only the product added last and hides it on undo", async () => {
+    const calls: FoodCalls = [];
+    await openSheet(calls);
+
+    await tap(await findOne("food-add-recent-catalog-4056489000017-add"));
+    expect(await screen.findByTestId("food-added-summary")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-add-search"), { target: { value: "twar" } });
+    });
+    await tap(await findOne("food-search-catalog-catalog-5900820000028"));
+    await tap(await findOne("food-serving-add"));
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await waitFor(() =>
+      expect(text("food-added-summary")).toBe("Dodano 333 kcal · Twaróg półtłusty"),
+    );
+
+    await tap("food-added-undo");
+
+    await waitFor(() => expect(screen.queryByTestId("food-added-bar")).toBeNull());
+  });
+
+  it("starts a serving at one after grams and takes a typed number of servings", async () => {
+    const calls: FoodCalls = [];
+    await openSheet(calls);
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-add-search"), { target: { value: "twar" } });
+    });
+    await tap(await findOne("food-search-catalog-catalog-5900820000028"));
+    await screen.findByTestId("food-serving-screen");
+
+    await tap("food-serving-unit-basis");
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-serving-quantity"), { target: { value: "700" } });
+    });
+    await tap("food-serving-unit-serving-0");
+
+    expect(quantity()).toBe("1");
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-serving-quantity"), { target: { value: "3" } });
+    });
+    await tap("food-serving-add");
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatch(/ 750 Opakowaniex3$/);
   });
 
   it("keeps what the user ate before when the catalog does not answer", async () => {

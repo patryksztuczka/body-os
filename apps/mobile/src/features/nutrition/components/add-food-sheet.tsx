@@ -28,7 +28,7 @@ import { draftOfRecipe, newRecipeDraft, recipeDraft } from "../recipe-draft.ts";
 import type { RecipeDraft } from "../recipe-draft.ts";
 import { AddFoodList } from "./add-food-lists.tsx";
 import type { AddFoodTab, RecipeActions } from "./add-food-lists.tsx";
-import { AddedBar } from "./added-bar.tsx";
+import { AddedBar, useLatestAdded } from "./added-bar.tsx";
 import { CopyYesterdaySheet } from "./copy-yesterday-sheet.tsx";
 import { FoodSearchResults } from "./food-search-results.tsx";
 import { MealTimeSheet } from "./meal-time-sheet.tsx";
@@ -99,11 +99,7 @@ const SearchField = ({
       returnKeyType="search"
       testID="food-add-search"
     />
-    {text === "" ? (
-      <Text className="font-sans-medium text-[12px] leading-4 text-ink-tertiary">
-        {m.food_add_search_source()}
-      </Text>
-    ) : (
+    {text === "" ? undefined : (
       <Pressable
         onPress={() => onText("")}
         hitSlop={8}
@@ -256,6 +252,8 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
     navigation.navigate("FoodAdd", { screen: "FoodServing" });
   };
 
+  const latestAdded = useLatestAdded(session.added);
+
   const undoLast = () => {
     const last = session.added.at(-1);
 
@@ -381,11 +379,10 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
       ) : undefined}
       {focused ? undefined : (
         <AddedBar
-          added={session.added}
+          entry={latestAdded}
           undoing={undoing.waiting}
           bottom={Math.max(insets.bottom, 16) + 18}
           onUndo={undoLast}
-          onDone={() => navigation.goBack()}
         />
       )}
       {mealTarget === undefined ? undefined : (

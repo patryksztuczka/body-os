@@ -1,6 +1,5 @@
 import type { Food } from "@body-os/domain/nutrition/food";
 import type { FoodEntry } from "@body-os/domain/nutrition/food-entry";
-import { intakeOf } from "@body-os/domain/nutrition/intake";
 import { Atom } from "effect/reactivity";
 
 import type { FoodTarget } from "./food-target.ts";
@@ -19,12 +18,6 @@ export const sessionFor = (target: FoodTarget): AddFoodSession => ({
   picked: undefined,
   added: [],
 });
-
-export const addedCalories = (added: ReadonlyArray<FoodEntry>): number =>
-  added.reduce((total, entry) => total + intakeOf(entry.amount, entry.nutritionValues).calories, 0);
-
-export const addedNames = (added: ReadonlyArray<FoodEntry>): string =>
-  [...new Set(added.map((entry) => entry.name))].join(", ");
 
 const SEARCH_PAUSE = "250 millis";
 
