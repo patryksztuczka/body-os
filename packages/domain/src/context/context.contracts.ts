@@ -6,6 +6,7 @@ import { HttpAuthentication } from "../identity/authentication.ts";
 import { Day } from "../telemetry/day.ts";
 import { CheckInNotFoundError, DayRangeInvalidError } from "./check-in.errors.ts";
 import { CheckIn, NewCheckIn, Tag } from "./check-in.ts";
+import { Drink, DrinkDay, DrinkId, NewDrink, WaterGoal } from "./drink.ts";
 
 export const LogDailyContext = defineContract("body_os.log_daily_context", {
   title: "Log the daily check-in",
@@ -51,7 +52,70 @@ export const ListTags = defineContract("body_os.list_tags", {
   http: { method: "GET", path: "/tags" },
 });
 
-export const ContextContracts = [LogDailyContext, GetCheckIn, ListCheckIns, ListTags] as const;
+const DRUNK_AT =
+  "drunkAt is the moment the User drank it, an ISO 8601 date-time with the User's UTC offset, such as 2026-12-07T14:52:00+01:00 (a trailing Z is not accepted; write +00:00). Its date in that offset is the Day the Drink belongs to. Leave it out for now, in UTC, so send it with the User's offset when you know it.";
+
+const DRINK_FIELDS =
+  "A Drink has its id, its kind ('coffee' for any drink with caffeine, 'alcohol' for one serving of alcohol, 'water' for one glass of water), its Day (YYYY-MM-DD) and drunkAt (ISO 8601 with the User's offset). A Drink is a one-tap mark: it has no product, amount or calories and never counts towards the Food Day's Intake.";
+
+export const LogDrink = defineContract("body_os.log_drink", {
+  title: "Log a drink",
+  description:
+    "Log one Drink for the signed-in User: a coffee, a serving of alcohol or a glass of water, such as 'wypiłem kawę'. It needs an id the caller picks (a UUID; pick a new random one per Drink) and its kind. " +
+    DRUNK_AT +
+    " Logging an id that is already logged changes nothing and returns the stored Drink, so a retried call never logs twice. Returns the Drink. " +
+    DRINK_FIELDS,
+  input: NewDrink,
+  output: Drink,
+  failure: Schema.Never,
+  annotations: { idempotent: true },
+  http: { method: "PUT", path: "/drinks/:id" },
+});
+
+export const DeleteDrink = defineContract("body_os.delete_drink", {
+  title: "Delete a drink",
+  description:
+    "Delete one of the signed-in User's Drinks for good. Deleting a Drink that is not there changes nothing, so a retried call succeeds.",
+  input: Schema.Struct({ id: DrinkId }),
+  output: Schema.Void,
+  failure: Schema.Never,
+  annotations: { destructive: true, idempotent: true },
+  http: { method: "DELETE", path: "/drinks/:id" },
+});
+
+export const GetDrinkDay = defineContract("body_os.get_drink_day", {
+  title: "Get the drinks of a day",
+  description:
+    "Return the signed-in User's Drinks of one Day (YYYY-MM-DD), oldest first, with the Water Goal: how many glasses of water a day the User aims for (glasses, 1 to 20) and how many ml one glass holds (glassMl, 100 to 1000). Before the User set a Water Goal it is 8 glasses of 250 ml. A Day without Drinks answers with an empty list. " +
+    DRINK_FIELDS,
+  input: Schema.Struct({ day: Day }),
+  output: DrinkDay,
+  failure: Schema.Never,
+  annotations: { readOnly: true, idempotent: true },
+  http: { method: "GET", path: "/drink-days/:day" },
+});
+
+export const SetWaterGoal = defineContract("body_os.set_water_goal", {
+  title: "Set the water goal",
+  description:
+    "Set the signed-in User's Water Goal: how many glasses of water a day they aim for (glasses, a whole number from 1 to 20) and how many ml one glass holds (glassMl, a whole number from 100 to 1000). It applies to every Day, past ones included. Setting it again replaces it. Returns the goal.",
+  input: Schema.Struct(WaterGoal.fields),
+  output: WaterGoal,
+  failure: Schema.Never,
+  annotations: { idempotent: true },
+  http: { method: "PUT", path: "/water-goal" },
+});
+
+export const ContextContracts = [
+  LogDailyContext,
+  GetCheckIn,
+  ListCheckIns,
+  ListTags,
+  LogDrink,
+  DeleteDrink,
+  GetDrinkDay,
+  SetWaterGoal,
+] as const;
 
 export class ContextHttpApi extends toHttpApiGroup("context", ContextContracts)
   .middleware(HttpAuthentication)

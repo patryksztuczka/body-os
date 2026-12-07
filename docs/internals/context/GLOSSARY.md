@@ -1,6 +1,6 @@
 # Context
 
-What the watch cannot see. Context keeps the Check-in a User logs in a few seconds a day: what happened, how much energy they had, how sore they were. Diagnostics reads it to explain the numbers the other contexts measured.
+What the watch cannot see. Context keeps the Check-in a User logs in a few seconds a day: what happened, how much energy they had, how sore they were, and the Drinks they mark with one tap during the day. Diagnostics reads it to explain the numbers the other contexts measured.
 
 ## Language
 
@@ -31,3 +31,25 @@ _Polski_: Bolesność
 A short line of free text in a Check-in, for what no Tag covers.
 _Avoid_: Comment, description, journal entry
 _Polski_: Notatka
+
+### Drinks
+
+**Drink**:
+A one-tap mark that the User drank something at a moment: a coffee, a serving of alcohol or a glass of water. It has a Drink Kind and a Drunk At and nothing else: no product, amount or calories, so it is never a [Food Entry](../nutrition/GLOSSARY.md#the-day) (Context ADR 0001).
+_Avoid_: Beverage, quick log, Food Entry, Tag (a Tag has no time)
+_Polski_: Szybkie wpisy
+
+**Drink Kind**:
+What a Drink was: coffee, which stands for any drink with caffeine, alcohol, one serving of any alcoholic drink, or water, one glass.
+_Avoid_: Type, category, caffeine (as a kind)
+_Polski_: Kawa, Alkohol, Woda
+
+**Drunk At**:
+The moment the User drank a Drink, with the UTC offset their phone had then. Its date in that offset is the Drink's Day, as with [Eaten At](../nutrition/GLOSSARY.md#the-day).
+_Avoid_: Timestamp, logged at, time (alone)
+_Polski_: Godzina
+
+**Water Goal**:
+How many glasses of water a day the User aims for and how many ml one glass holds. It is one setting for every Day; before the User sets it, it is 8 glasses of 250 ml.
+_Avoid_: Hydration target, water target, Nutrition Goal (Nutrition's)
+_Polski_: Cel na dzień, Jedna szklanka
