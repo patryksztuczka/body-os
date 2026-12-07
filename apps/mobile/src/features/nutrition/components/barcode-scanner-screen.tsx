@@ -8,7 +8,7 @@ import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ScrollViewInstance } from "react-native";
-import { Linking, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
@@ -28,13 +28,9 @@ import { ProductFormStart } from "../product-draft.ts";
 import { GlassCircleButton } from "./glass-controls.tsx";
 import { ManualBarcodeCard } from "./manual-barcode-card.tsx";
 import { failureReason } from "./nutrition-failure.ts";
+import { NoCamera, StateChip, scannerStyles } from "./scanner-chrome.tsx";
 
 const styles = StyleSheet.create({
-  night: {
-    backgroundColor: "#0e1020",
-    backgroundImage: "radial-gradient(90% 60% at 50% 38%, #3a3550 0%, #0e1020 100%)",
-  },
-  card: { boxShadow: "0 -10px 40px -10px rgba(0, 0, 0, 0.5)" },
   line: { boxShadow: "0 0 14px #6e80ff" },
   corner: { borderColor: "#ffffff" },
 });
@@ -49,8 +45,6 @@ type ScanStep = Data.TaggedEnum<{
 
 const ScanStep = Data.taggedEnum<ScanStep>();
 
-const READ_DOT = "#8fe3b8";
-
 const stateLabel = (access: ScannerAccess | undefined, step: ScanStep): string => {
   if (access === undefined) return m.food_scanner_state_starting();
 
@@ -62,21 +56,6 @@ const stateLabel = (access: ScannerAccess | undefined, step: ScanStep): string =
     ? m.food_scanner_state_looking()
     : m.food_scanner_state_read();
 };
-
-const StateChip = ({ label, live }: { readonly label: string; readonly live: boolean }) => (
-  <Glass radius={16} tone="ink" className="h-8 flex-row items-center gap-2 px-3.5">
-    <View
-      className={cn("size-1.5 rounded-full", live ? undefined : "bg-white/40")}
-      style={live ? { backgroundColor: READ_DOT } : undefined}
-    />
-    <Text
-      className="font-sans-medium text-[12px] leading-4 text-ink-on-haze"
-      testID="food-scanner-state"
-    >
-      {label}
-    </Text>
-  </Glass>
-);
 
 const Corner = ({ className }: { readonly className: string }) => (
   <View className={cn("absolute size-[34px]", className)} style={styles.corner} />
@@ -138,7 +117,7 @@ type ResultCardProps = {
 const ResultCard = ({ title, body, primary, secondary, testID }: ResultCardProps) => (
   <View
     className="gap-4 rounded-[30px] bg-surface-card px-5 pt-5 pb-3.5"
-    style={styles.card}
+    style={scannerStyles.card}
     testID={testID}
   >
     <View className="flex-row items-start gap-3">
@@ -170,44 +149,6 @@ const ResultCard = ({ title, body, primary, secondary, testID }: ResultCardProps
         ))}
       </View>
     </View>
-  </View>
-);
-
-const NoCamera = ({
-  access,
-  children,
-}: {
-  readonly access: "denied" | "unsupported";
-  readonly children: ReactNode;
-}) => (
-  <View className="gap-4" testID={`food-scanner-${access}`}>
-    <View className="items-center gap-2 px-3">
-      <View className="mb-1.5 size-14 items-center justify-center rounded-full bg-white/12">
-        <Icon name="cameraOff" color={palette.inkOnHaze} size={26} />
-      </View>
-      <Text
-        className="text-center font-serif-medium text-[26px] leading-[30px] text-ink-on-haze"
-        accessibilityRole="header"
-      >
-        {access === "denied" ? m.food_scanner_denied_title() : m.food_scanner_unsupported_title()}
-      </Text>
-      <Text className="text-center font-sans text-[14px] leading-5 text-white/80">
-        {access === "denied" ? m.food_scanner_denied_body() : m.food_scanner_unsupported_body()}
-      </Text>
-    </View>
-    {access === "denied" ? (
-      <Pressable
-        className="h-11 items-center justify-center rounded-full bg-white active:opacity-80"
-        onPress={() => void Linking.openSettings()}
-        accessibilityRole="button"
-        testID="food-scanner-open-settings"
-      >
-        <Text className="font-sans-semibold text-[15px] leading-5 text-ink-primary">
-          {m.food_scanner_open_settings()}
-        </Text>
-      </Pressable>
-    ) : undefined}
-    <View className="mt-3">{children}</View>
   </View>
 );
 
@@ -297,7 +238,7 @@ export const BarcodeScannerScreen = (): ReactNode => {
         body={m.food_scanner_unknown_body({ barcode })}
         primary={{
           label: m.food_scanner_scan_label(),
-          onPress: flows.scanLabel,
+          onPress: () => flows.scanLabel({ barcode, scanned }),
           id: "food-scanner-unknown-scan-label",
         }}
         secondary={[
@@ -337,7 +278,7 @@ export const BarcodeScannerScreen = (): ReactNode => {
   });
 
   return (
-    <View className="flex-1" style={styles.night} testID="food-scanner-screen">
+    <View className="flex-1" style={scannerStyles.night} testID="food-scanner-screen">
       <StatusBar barStyle="light-content" />
       {camera ? (
         <Camera
@@ -359,7 +300,7 @@ export const BarcodeScannerScreen = (): ReactNode => {
           onPress={() => navigation.goBack()}
           testID="food-scanner-close"
         />
-        <StateChip label={stateLabel(access, step)} live={camera} />
+        <StateChip label={stateLabel(access, step)} live={camera} testID="food-scanner-state" />
         <GlassCircleButton
           icon="torch"
           label={torch ? m.food_scanner_torch_off() : m.food_scanner_torch_on()}
@@ -382,7 +323,22 @@ export const BarcodeScannerScreen = (): ReactNode => {
             onLayout={() => noCameraScroll.current?.scrollToEnd({ animated: true })}
             testID="food-scanner-no-camera"
           >
-            <NoCamera access={access}>{manual}</NoCamera>
+            <NoCamera
+              access={access}
+              title={
+                access === "denied"
+                  ? m.food_scanner_denied_title()
+                  : m.food_scanner_unsupported_title()
+              }
+              body={
+                access === "denied"
+                  ? m.food_scanner_denied_body()
+                  : m.food_scanner_unsupported_body()
+              }
+              testID="food-scanner"
+            >
+              {manual}
+            </NoCamera>
           </ScrollView>
         </SheetKeyboardAvoidingView>
       ) : undefined}
@@ -394,7 +350,7 @@ export const BarcodeScannerScreen = (): ReactNode => {
           <Text className="text-center font-serif text-[22px] leading-7 text-ink-on-haze">
             {m.food_scanner_aim()}
           </Text>
-          <ModeSwitch onLabel={flows.scanLabel} />
+          <ModeSwitch onLabel={() => flows.scanLabel()} />
           <Pressable
             onPress={() => setStep(ScanStep.Typing())}
             hitSlop={8}
@@ -431,7 +387,7 @@ export const BarcodeScannerScreen = (): ReactNode => {
           style={{ bottom: Math.max(insets.bottom, 16) + 18 }}
           pointerEvents="box-none"
         >
-          <ModeSwitch onLabel={flows.scanLabel} />
+          <ModeSwitch onLabel={() => flows.scanLabel()} />
         </View>
       ) : undefined}
       {resultCard === undefined ? undefined : (

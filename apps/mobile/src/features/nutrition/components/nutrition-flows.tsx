@@ -41,6 +41,11 @@ export const NutritionFlows = ({ children }: { readonly children: ReactNode }) =
     setGoal: () =>
       navigation.navigate("FoodExpenditure", { day: dayOf(localNow()), editGoal: true }),
     scanBarcode: () => navigation.navigate("FoodAdd", { screen: "FoodScanner" }),
+    scanLabel: (from) =>
+      navigation.navigate("FoodAdd", {
+        screen: "FoodLabelScanner",
+        params: { barcode: from?.barcode ?? null, scanned: from?.scanned ?? false },
+      }),
     createProduct: () =>
       openProductForm(
         ProductFormStart.New({

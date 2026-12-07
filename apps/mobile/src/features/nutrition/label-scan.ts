@@ -7,7 +7,7 @@ import { Data, Result } from "effect";
 import { EMPTY_LABEL_FRAME } from "./label-parser.ts";
 import type { LabelFrame, TextBox } from "./label-parser.ts";
 import { EXTRA_FIELDS, MAIN_FIELDS } from "./product-draft.ts";
-import type { LabelReading, NutritionField } from "./product-draft.ts";
+import type { ExtraField, LabelReading, NutritionField } from "./product-draft.ts";
 
 export const CONFIRMATIONS = 3;
 
@@ -235,7 +235,7 @@ export const fieldStateOf = (scan: LabelScan, field: ScanField | NutritionField)
     ? stateOf(scan.basis, isStuck(scan))
     : stateOf(scan.values[field], isStuck(scan));
 
-export const confirmedExtras = (scan: LabelScan): ReadonlyArray<NutritionField> =>
+export const confirmedExtras = (scan: LabelScan): ReadonlyArray<ExtraField> =>
   EXTRA_FIELDS.filter((field) => scan.values[field].confirmed !== undefined);
 
 export const highlightsOf = (scan: LabelScan): ReadonlyArray<Highlight> => {

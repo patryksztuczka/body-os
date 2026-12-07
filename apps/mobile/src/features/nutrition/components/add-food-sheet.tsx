@@ -326,7 +326,7 @@ const AddFoodContent = ({ session }: { readonly session: AddFoodSession }) => {
                 <Tile
                   icon="label"
                   label={m.food_add_label()}
-                  onPress={flows.scanLabel}
+                  onPress={() => flows.scanLabel()}
                   testID="food-add-label"
                 />
                 {mealTarget === undefined ? undefined : (
