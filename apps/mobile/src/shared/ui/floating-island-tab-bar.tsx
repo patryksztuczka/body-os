@@ -36,8 +36,10 @@ const ESTIMATED_CHARACTER_WIDTH = 8;
 
 const PILL_SPRING = { damping: 20, stiffness: 240, mass: 1 } as const;
 
+const BAR_RADIUS = 32;
+
 const styles = StyleSheet.create({
-  bar: { boxShadow: "0 18px 34px -16px rgba(14, 19, 48, 0.7)" },
+  bar: { borderRadius: BAR_RADIUS, boxShadow: "0 18px 34px -16px rgba(14, 19, 48, 0.7)" },
   pill: {
     ...StyleSheet.absoluteFill,
     borderRadius: TAB_SIZE / 2,
@@ -158,7 +160,7 @@ export const FloatingIslandTabBar = <Key extends string>({
           </Text>
         ))}
       </View>
-      <Glass radius={32} tone="ink">
+      <Glass radius={BAR_RADIUS} tone="ink">
         <View
           className="h-16 flex-row items-center justify-between px-2"
           accessibilityRole="tablist"

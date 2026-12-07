@@ -112,8 +112,8 @@ const HazeShiftsContext = createContext<
   (routeName: string, toward: HazeVariant | undefined) => void
 >(() => undefined);
 
-const AccountOrb = ({ top, onPress }: { readonly top: number; readonly onPress: () => void }) => (
-  <View className="absolute right-5" style={{ top }}>
+const AccountOrb = ({ onPress }: { readonly onPress: () => void }) => (
+  <View className="absolute -top-1 right-0">
     <Pressable
       onPress={onPress}
       hitSlop={4}
@@ -130,11 +130,9 @@ const AccountOrb = ({ top, onPress }: { readonly top: number; readonly onPress: 
 
 const TabsLayout = ({
   routeName,
-  onAccount,
   children,
 }: {
   readonly routeName: string;
-  readonly onAccount: () => void;
   readonly children: ReactNode;
 }) => {
   const insets = useSafeAreaInsets();
@@ -150,18 +148,17 @@ const TabsLayout = ({
       <HazeShiftsContext.Provider value={shift}>{children}</HazeShiftsContext.Provider>
       <View style={[styles.edge, styles.topEdge, { height: insets.top + 24 }]} />
       <View style={[styles.edge, styles.bottomEdge, { height: insets.bottom + 96 }]} />
-      {hasAccountOrb(routeName) ? (
-        <AccountOrb top={insets.top + 16} onPress={onAccount} />
-      ) : undefined}
     </HazeBackground>
   );
 };
 
 const TabScroll = ({
   routeName,
+  onAccount,
   children,
 }: {
   readonly routeName: string;
+  readonly onAccount: () => void;
   readonly children: ReactNode;
 }) => {
   const insets = useSafeAreaInsets();
@@ -184,19 +181,17 @@ const TabScroll = ({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <HazeShiftProvider value={shiftThisTab}>{children}</HazeShiftProvider>
+      <View>
+        <HazeShiftProvider value={shiftThisTab}>{children}</HazeShiftProvider>
+        {hasAccountOrb(routeName) ? <AccountOrb onPress={onAccount} /> : undefined}
+      </View>
     </ScrollView>
   );
 };
 
 export const SignedInTabs = createBottomTabNavigator({
-  layout: ({ state, navigation, children }) => (
-    <TabsLayout
-      routeName={state.routes[state.index]?.name ?? "Today"}
-      onAccount={() => navigation.navigate("Account")}
-    >
-      {children}
-    </TabsLayout>
+  layout: ({ state, children }) => (
+    <TabsLayout routeName={state.routes[state.index]?.name ?? "Today"}>{children}</TabsLayout>
   ),
   screenOptions: {
     headerShown: false,
@@ -204,7 +199,11 @@ export const SignedInTabs = createBottomTabNavigator({
     animation: "fade",
     transitionSpec: { animation: "timing", config: { duration: TAB_FADE_MS } },
   },
-  screenLayout: ({ route, children }) => <TabScroll routeName={route.name}>{children}</TabScroll>,
+  screenLayout: ({ route, navigation, children }) => (
+    <TabScroll routeName={route.name} onAccount={() => navigation.navigate("Account")}>
+      {children}
+    </TabScroll>
+  ),
   tabBar: ({ state, navigation }) => (
     <FloatingIslandTabBar
       tabs={signedInTabs}

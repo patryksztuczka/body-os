@@ -18,7 +18,8 @@ import {
 import { SessionAtoms } from "./session-atoms.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
-const RootStack = createNativeStackNavigator({
+export const RootStack = createNativeStackNavigator({
+  screenOptions: { statusBarStyle: "light" },
   layout: ({ children }) => (
     <SessionAtoms>
       <NutritionFlows>{children}</NutritionFlows>
