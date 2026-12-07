@@ -1,3 +1,4 @@
+import { useNavigation } from "@react-navigation/native";
 import { ScrollView, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
@@ -53,14 +54,14 @@ export const AccountSheet = ({ user, onClose, onSignOut }: AccountSheetProps) =>
   </ScrollView>
 );
 
-type AccountScreenProps = {
-  readonly navigation: { readonly goBack: () => void };
-};
+export const AccountScreen = () => {
+  const navigation = useNavigation();
 
-export const AccountScreen = ({ navigation }: AccountScreenProps) => (
-  <AccountSheet
-    user={useSessionUser()}
-    onClose={() => navigation.goBack()}
-    onSignOut={() => void signOut()}
-  />
-);
+  return (
+    <AccountSheet
+      user={useSessionUser()}
+      onClose={() => navigation.goBack()}
+      onSignOut={() => void signOut()}
+    />
+  );
+};
