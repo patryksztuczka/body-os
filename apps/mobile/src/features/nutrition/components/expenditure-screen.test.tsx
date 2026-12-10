@@ -252,7 +252,7 @@ const guidanceOf = (day: Day, hint: FoodDayHint | null) =>
   });
 
 describe("NutritionScreen guidance", () => {
-  it("shows the hint under today's meals and none under a past Day", async () => {
+  it("keeps the dinner cutoff label without showing day hints under meals", async () => {
     const lunch = entryOf({
       id: "33333333-3333-4333-8333-333333333333",
       day: yesterday,
@@ -289,9 +289,8 @@ describe("NutritionScreen guidance", () => {
         ),
     });
 
-    expect((await screen.findByTestId("food-day-hint-ProteinMissing")).textContent).toBe(
-      "Do celu białka brakuje 69 g. Twaróg albo skyr do kolacji domknie dzień.",
-    );
+    expect(await screen.findByTestId("food-day-hero-open")).toBeTruthy();
+    expect(screen.queryByTestId("food-day-hint-ProteinMissing")).toBeNull();
 
     await tap("food-day-previous");
 

@@ -1,11 +1,13 @@
 import { DiagnosticsUnavailableError } from "@body-os/client-runtime/diagnostics";
 import type { AdherenceInput, DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
-import { BUILT_IN_TAGS, CheckIn } from "@body-os/domain/context/check-in";
-import { CheckInNotFoundError } from "@body-os/domain/context/check-in.errors";
+import type { TelemetryClientApi } from "@body-os/client-runtime/telemetry";
 import { DAY_STRIP_DAYS } from "@body-os/domain/diagnostics/daily-cockpit";
 import { DiagnosticRuleId, Finding } from "@body-os/domain/diagnostics/diagnostics";
 import type { EvidenceItem } from "@body-os/domain/diagnostics/diagnostics";
 import { Day } from "@body-os/domain/telemetry/day";
+import { MetricSeries, MetricSeriesDay, SyncSummary } from "@body-os/domain/telemetry/telemetry";
+import { createStaticNavigation } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { DateTime, Effect, Latch } from "effect";
 import { describe, expect, it } from "vite-plus/test";
@@ -14,7 +16,13 @@ import { HapticsProvider } from "../../../shared/haptics.tsx";
 import type { HapticFeedback } from "../../../shared/haptics.tsx";
 import type { HazeVariant } from "../../../shared/ui/haze-background.tsx";
 import { HazeShiftProvider } from "../../../shared/ui/haze-shift.tsx";
-import { clientsWith, noCheckIns, noDiagnostics, nothingLogged } from "../../../test/clients.ts";
+import {
+  clientsWith,
+  noCheckIns,
+  noDiagnostics,
+  noTelemetry,
+  nothingLogged,
+} from "../../../test/clients.ts";
 import {
   adherenceOf,
   cockpitFor,
@@ -23,7 +31,15 @@ import {
   shiftDay,
 } from "../../../test/diagnostics.ts";
 import { renderSignedIn } from "../../../test/render.tsx";
+import { MetricHistoryScreen } from "./metric-history-screen.tsx";
 import { TodayScreen } from "./today-screen.tsx";
+
+const TodayStack = createStaticNavigation(
+  createNativeStackNavigator({
+    screenOptions: { headerShown: false },
+    screens: { Today: TodayScreen, MetricHistory: MetricHistoryScreen },
+  }),
+);
 
 const localDay = (daysAgo: number) =>
   DateTime.makeZonedUnsafe(DateTime.nowUnsafe(), { timeZone: DateTime.zoneMakeLocal() }).pipe(
@@ -41,12 +57,12 @@ const textOf = (testID: string) => screen.getByTestId(testID).textContent;
 
 const evidence = (fields: Partial<EvidenceItem> & Pick<EvidenceItem, "signal">): EvidenceItem => ({
   label: "Tętno spoczynkowe",
-  value: 56,
-  baselineMean: 51,
-  baselineStandardDeviation: 2.5,
-  ewma: 52,
-  deviation: 2,
-  delta: 5,
+  value: 67,
+  baselineMean: 63,
+  baselineStandardDeviation: 3,
+  ewma: 64,
+  deviation: 1.3,
+  delta: 4,
   sampleCount: 45,
   minimumSample: 7,
   windowDays: 60,
@@ -59,41 +75,6 @@ const watchedDay = (day: Day) =>
     overallSeverity: "watch",
     headline: "Wczesny sygnał infekcji lub stanu zapalnego",
     verdict: "Tętno i temperatura skóry są powyżej Twojej normy.",
-    facts: [
-      {
-        signal: "sleep_duration",
-        label: "Sen",
-        value: 432.4,
-        unit: "min",
-        baselineMean: 450,
-        delta: -17.6,
-        deviation: -0.4,
-        direction: "typical",
-        summary: "W Twojej normie",
-      },
-      {
-        signal: "night_stress",
-        label: "Stres nocny",
-        value: 24,
-        unit: "pts",
-        baselineMean: 20,
-        delta: 4,
-        deviation: 0.8,
-        direction: "typical",
-        summary: "W Twojej normie",
-      },
-      {
-        signal: "resting_heart_rate",
-        label: "Tętno spoczynkowe",
-        value: 56,
-        unit: "bpm",
-        baselineMean: 51,
-        delta: 5,
-        deviation: 2,
-        direction: "higher",
-        summary: "Powyżej normy (+5 bpm)",
-      },
-    ],
     findings: [
       new Finding({
         ruleId: DiagnosticRuleId.make("health_early_infection"),
@@ -121,13 +102,24 @@ const watchedDay = (day: Day) =>
       evidence({
         signal: "hrv",
         label: "HRV nocne",
-        value: null,
-        baselineMean: null,
-        baselineStandardDeviation: null,
-        deviation: null,
-        delta: null,
-        sampleCount: 3,
+        value: 31,
+        baselineMean: 37,
+        baselineStandardDeviation: 4,
+        deviation: -1.5,
+        delta: -6,
+        sampleCount: 43,
         unit: "ms",
+      }),
+      evidence({
+        signal: "sleep_duration",
+        label: "Czas snu",
+        value: 408,
+        baselineMean: 430,
+        baselineStandardDeviation: 42,
+        deviation: -0.5,
+        delta: -22,
+        sampleCount: 40,
+        unit: "min",
       }),
     ],
     dayStrip: Array.from({ length: DAY_STRIP_DAYS }, (_, index) => ({
@@ -138,6 +130,79 @@ const watchedDay = (day: Day) =>
       severity: "ok" as const,
     })),
   });
+
+const emptyDayEvidence = (day: Day) =>
+  cockpitFor(day, {
+    evidence: [
+      evidence({
+        signal: "hrv",
+        label: "HRV nocne",
+        value: null,
+        baselineMean: 37,
+        baselineStandardDeviation: 4,
+        deviation: null,
+        delta: null,
+        sampleCount: 43,
+        unit: "ms",
+      }),
+      evidence({
+        signal: "skin_temperature_deviation",
+        label: "Temperatura skóry",
+        value: null,
+        baselineMean: null,
+        baselineStandardDeviation: null,
+        deviation: null,
+        delta: null,
+        sampleCount: 3,
+        unit: "°C",
+      }),
+    ],
+  });
+
+const sampleSeries = (today: Day): MetricSeries => {
+  const days: Array<MetricSeriesDay> = [];
+
+  for (let offset = 20; offset >= 0; offset -= 1) {
+    const day = shiftDay(today, -offset);
+
+    days.push(
+      new MetricSeriesDay({
+        day,
+        core: {
+          hrvAverage: offset === 0 ? 31 : 37 - (offset % 4),
+          restingHeartRate: offset === 0 ? 67 : 63,
+          firstHalfNightHeartRate: null,
+          allDayStress: null,
+          nightStress: 24,
+          firstHalfNightStress: null,
+          sleepDurationSeconds: 408 * 60,
+          sleepOnsetAt: null,
+          wakeAt: null,
+          skinTemperatureDeviationCelsius: 0.1,
+          respirationRate: 14.1,
+          steps: null,
+          trainingLoad: null,
+        },
+        secondary: {
+          deepSleepSeconds: null,
+          lightSleepSeconds: null,
+          remSleepSeconds: null,
+          awakeSleepSeconds: null,
+          bodyBatteryHigh: null,
+          bodyBatteryLow: null,
+          bodyBatteryCharged: null,
+          bodyBatteryDrained: null,
+          sleepScore: null,
+        },
+      }),
+    );
+  }
+
+  return new MetricSeries({
+    range: { from: shiftDay(today, -20), to: today },
+    days,
+  });
+};
 
 const recordingHaptics = () => {
   const felt: Array<keyof HapticFeedback> = [];
@@ -157,20 +222,28 @@ const renderToday = (
   options: {
     readonly haptics?: HapticFeedback;
     readonly onHaze?: (toward: HazeVariant | undefined) => void;
+    readonly telemetry?: Partial<TelemetryClientApi>;
   } = {},
 ) =>
   renderSignedIn(
     <HazeShiftProvider value={options.onHaze ?? (() => undefined)}>
       <HapticsProvider value={options.haptics ?? recordingHaptics().haptics}>
-        <TodayScreen />
+        <TodayStack />
       </HapticsProvider>
     </HazeShiftProvider>,
-    clientsWith(noCheckIns, diagnostics),
+    clientsWith(
+      noCheckIns,
+      diagnostics,
+      undefined,
+      undefined,
+      undefined,
+      options.telemetry ?? noTelemetry,
+    ),
   );
 
 describe("TodayScreen", () => {
   it("opens on today and shows the last seven days", async () => {
-    renderSignedIn(<TodayScreen />, nothingLogged);
+    renderSignedIn(<TodayStack />, nothingLogged);
 
     const today = localDay(0);
 
@@ -184,17 +257,14 @@ describe("TodayScreen", () => {
     expect(textOf("today-hero-date")).toBe(longLabel(today));
   });
 
-  it("shows dashes, not made-up numbers, before the watch has sent data", async () => {
-    renderSignedIn(<TodayScreen />, nothingLogged);
+  it("shows no-data status before the watch has sent data", async () => {
+    renderSignedIn(<TodayStack />, nothingLogged);
 
     expect((await screen.findByTestId("today-hero-headline")).textContent).toBe(
       "Brak danych z zegarka",
     );
     expect(textOf("today-hero-status")).toBe("Brak danych");
     expect(screen.getByTestId("today-status-missing")).toBeTruthy();
-    expect(textOf("today-fact-sleep_duration-value")).toBe("brak");
-    expect(textOf("today-fact-night_stress-value")).toBe("brak");
-    expect(textOf("today-fact-resting_heart_rate-value")).toBe("brak");
   });
 
   it("fills each ring of the strip with that Day's real completeness", async () => {
@@ -277,50 +347,80 @@ describe("TodayScreen", () => {
     expect(screen.getByTestId("today-hero-frame").getAttribute("aria-busy")).not.toBe("true");
   });
 
-  it("asks for the check-in of the Day picked in the strip", async () => {
-    renderSignedIn(<TodayScreen />, nothingLogged);
+  it("hides the check-in and assistant cards from Dziś", async () => {
+    renderSignedIn(<TodayStack />, nothingLogged);
 
-    tap(`today-day-${dayKey(2)}`);
-    fireEvent.click(await screen.findByRole("button", { name: "Zacznij" }));
+    await screen.findByTestId("today-hero-headline");
 
-    expect(textOf("check-in-day")).toBe(longLabel(localDay(2)));
+    expect(screen.queryByTestId("check-in-prompt")).toBeNull();
+    expect(screen.queryByTestId("today-assistant")).toBeNull();
   });
 
-  it("states how the body stands, the Finding and the three facts with tabular numbers", async () => {
-    renderToday({ ...noDiagnostics, getDailyCockpit: (day) => Effect.succeed(watchedDay(day)) });
+  it("groups metrics into Poza normą and W normie and opens the MetricHistory timeline on tap", async () => {
+    const today = dayKey(0);
 
-    expect(await screen.findByTestId("today-status-watch")).toBeTruthy();
-    expect(textOf("today-hero-status")).toBe("Uwaga");
-    expect(textOf("today-hero-verdict")).toBe("Tętno i temperatura skóry są powyżej Twojej normy.");
-    expect(textOf("today-hero-recommendation")).toBe("Sugestia: Zrób dziś lżejszy dzień.");
-    expect(screen.queryByTestId("today-finding-health_early_infection")).toBeNull();
-    expect(textOf("today-finding-well_being_sleep_debt")).toContain(
-      "Sugestia: Połóż się dziś 30 minut wcześniej.",
+    renderToday(
+      { ...noDiagnostics, getDailyCockpit: (day) => Effect.succeed(watchedDay(day)) },
+      {
+        telemetry: {
+          ...noTelemetry,
+          getBiomarkerSeries: () => Effect.succeed(sampleSeries(today)),
+        },
+      },
     );
-    expect(textOf("today-fact-sleep_duration-value")).toBe("7 h 12 min");
-    expect(textOf("today-fact-night_stress-value")).toBe("24 pkt");
-    expect(textOf("today-fact-resting_heart_rate-value")).toBe("56 bpm");
+
+    expect(await screen.findByTestId("today-metrics-card")).toBeTruthy();
+    expect(textOf("today-metrics-subtitle")).toBe("1 z 3 metryk w normie z ostatnich 60 dni");
+    expect(screen.getByTestId("today-metrics-out").textContent).toContain("HRV nocne");
+    expect(screen.getByTestId("today-metrics-out").textContent).toContain("Tętno spoczynkowe");
+    expect(screen.getByTestId("today-metrics-in").textContent).toContain("Sen");
+    expect(textOf("today-metric-hrv-value")).toBe("31 ms");
+    expect(textOf("today-metric-hrv-norm")).toBe("norma 33–41");
+
+    tap("today-metric-hrv");
+
+    expect(await screen.findByTestId("metric-history-screen")).toBeTruthy();
+    expect(textOf("metric-history-title")).toBe("HRV nocne");
+    expect(textOf("metric-history-hero-value")).toBe("31 ms");
+    expect(screen.getByTestId("metric-history-chart")).toBeTruthy();
+    expect(screen.getByTestId("metric-history-nights")).toBeTruthy();
+
+    tap("metric-history-range-60");
+    expect(screen.getByTestId("metric-history-range-60").getAttribute("aria-selected")).toBe(
+      "true",
+    );
   });
 
-  it("shows each Signal against its 60-day Baseline behind Pokaż liczby", async () => {
-    renderToday({ ...noDiagnostics, getDailyCockpit: (day) => Effect.succeed(watchedDay(day)) });
+  it("shows the no-tonight-data banner with watch sync button and collecting norm text", async () => {
+    let synced = 0;
 
-    await screen.findByTestId("today-status-watch");
+    renderToday(
+      { ...noDiagnostics, getDailyCockpit: (day) => Effect.succeed(emptyDayEvidence(day)) },
+      {
+        telemetry: {
+          ...noTelemetry,
+          syncNow: Effect.sync(() => {
+            synced += 1;
 
-    expect(screen.queryByTestId("today-evidence")).toBeNull();
+            return new SyncSummary({
+              provider: "garmin",
+              range: { from: dayKey(2), to: dayKey(0) },
+              syncedDays: 1,
+              syncedActivities: 0,
+              syncedAt: DateTime.nowUnsafe(),
+            });
+          }),
+        },
+      },
+    );
 
-    tap("today-evidence-toggle");
+    expect(await screen.findByTestId("today-metrics-empty-banner")).toBeTruthy();
+    expect(textOf("today-metric-hrv-value")).toBe("Brak");
+    expect(textOf("today-metric-skin_temperature_deviation-norm")).toBe("norma po 7 nocach, są 3");
 
-    expect(textOf("today-evidence-resting_heart_rate-value")).toBe("56 bpm");
-    expect(textOf("today-evidence-resting_heart_rate-baseline")).toBe("51\u00A0bpm ± 3\u00A0bpm");
-    expect(textOf("today-evidence-resting_heart_rate-deviation")).toBe("+2,0 σ");
-    expect(textOf("today-evidence-resting_heart_rate-sample")).toBe("n = 45 z 60 dni");
-    expect(textOf("today-evidence-hrv-value")).toBe("brak");
-    expect(textOf("today-evidence-hrv-sample")).toBe("Za mało danych: 3 z 7 potrzebnych dni");
+    await act(async () => tap("today-sync-watch"));
 
-    tap("today-evidence-toggle");
-
-    expect(screen.queryByTestId("today-evidence")).toBeNull();
+    await waitFor(() => expect(synced).toBe(1));
   });
 
   it("shifts the sky toward mist when recovery dropped, and back when it did not", async () => {
@@ -341,56 +441,6 @@ describe("TodayScreen", () => {
     tap(`today-day-${dayKey(1)}`);
 
     await waitFor(() => expect(shifts.at(-1)).toBeUndefined());
-  });
-
-  it("reads the cockpit again after the Check-in is saved", async () => {
-    let asked = 0;
-    let stored: CheckIn | undefined;
-
-    renderSignedIn(
-      <TodayScreen />,
-      clientsWith(
-        {
-          get: (day) =>
-            stored === undefined
-              ? Effect.fail(new CheckInNotFoundError({ day }))
-              : Effect.succeed(stored),
-          listTags: Effect.succeed(BUILT_IN_TAGS),
-          log: (day, input) =>
-            Effect.sync(() => {
-              stored = new CheckIn({
-                day,
-                tags: input.tags ?? [],
-                energy: null,
-                soreness: null,
-                note: null,
-                createdAt: DateTime.nowUnsafe(),
-                updatedAt: DateTime.nowUnsafe(),
-              });
-
-              return stored;
-            }),
-        },
-        {
-          ...noDiagnostics,
-          getDailyCockpit: (day) =>
-            Effect.sync(() => {
-              asked += 1;
-
-              return cockpitFor(day);
-            }),
-        },
-      ),
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Zacznij" }));
-
-    const before = asked;
-
-    tap("check-in-tag-sauna");
-    await act(async () => tap("check-in-save"));
-
-    await waitFor(() => expect(asked).toBeGreaterThan(before));
   });
 
   it("asks about the Experiment covering the Day and logs Adherence in one tap", async () => {

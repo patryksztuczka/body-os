@@ -36,7 +36,6 @@ import {
 } from "../food-day-view.ts";
 import { useFoodFlows } from "../food-flows.ts";
 import { DayCardsFor } from "./day-content.tsx";
-import type { DayNoteContent } from "./day-content.tsx";
 import { DayHeader } from "./day-header.tsx";
 import { DayHero } from "./day-hero.tsx";
 import { RejectedWritesCard, useFoodJournalStatus } from "./food-journal-notice.tsx";
@@ -81,17 +80,6 @@ const addHintOf = (
         from: clockText({ hours: MEAL_HOURS[meal].from, minutes: 0 }),
         to: clockText({ hours: MEAL_HOURS[meal].to, minutes: 0 }),
       });
-};
-
-const noteOf = (
-  guidance: FoodDayGuidance | undefined,
-  offline: boolean,
-): DayNoteContent | undefined => {
-  if (offline) return { text: m.food_offline_note(), testID: "food-day-offline-note" };
-
-  const hint = guidance?.hint ?? null;
-
-  return hint === null ? undefined : { text: hint.text, testID: `food-day-hint-${hint._tag}` };
 };
 
 type DayContentProps = {
@@ -149,7 +137,6 @@ const DayContent = ({ foodDay, now, today, journal }: DayContentProps) => {
         mealToAdd={toAdd}
         addHint={toAdd === undefined ? "" : addHintOf(foodDay, toAdd, guidance)}
         failure={failure}
-        note={isToday || offline ? noteOf(guidance, offline) : undefined}
         onClose={() => void close(foodDay.day).then(settle)}
         onMore={() =>
           toAdd === undefined ? undefined : flows.addFood({ day: foodDay.day, meal: toAdd })

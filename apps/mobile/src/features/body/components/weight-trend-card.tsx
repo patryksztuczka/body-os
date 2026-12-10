@@ -1,112 +1,195 @@
+import type { BodyClientError } from "@body-os/client-runtime/body";
 import type { WeightSummary } from "@body-os/domain/body/body-and-labs";
-import { Option } from "effect";
-import { View } from "react-native";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import { useAtom } from "@effect/atom-react";
+import { Match, Option } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { AreaTrendChart } from "../../../shared/charts/index.ts";
 import { formatDecimal, formatSignedDecimal } from "../../../shared/decimal.ts";
+import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { HeroCard } from "../../../shared/ui/card.tsx";
+import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { weightTrendGeometry } from "../weight-trend-geometry.ts";
-import { useMeasuredWidth } from "./use-measured-width.ts";
+import { syncAppleHealth } from "../api/apple-health.atoms.ts";
+import type { AppleHealthError } from "../api/apple-health.ts";
+import {
+  buildWeightChartData,
+  formatRelativeDay,
+  formatWeightTick,
+  localClockOfUtc,
+  localDayOfUtc,
+} from "../body-history.ts";
 
-const CHART = { height: 120, inset: 8 };
+const styles = StyleSheet.create({
+  numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
+});
 
-const WeightTrendChart = ({ weight }: { readonly weight: WeightSummary }) => {
-  const [width, onLayout] = useMeasuredWidth();
+type SyncResult = AsyncResult.AsyncResult<number, AppleHealthError | BodyClientError>;
 
-  return Option.match(weightTrendGeometry(weight.weightTrend, { ...CHART, width }), {
-    onNone: () => <Typography variant="caption">{m.body_weight_chart_needs_two()}</Typography>,
-    onSome: (geometry) => (
-      <View
-        style={{ height: CHART.height }}
-        onLayout={onLayout}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={m.body_weight_chart({
-          count: weight.weightTrend.length,
-          from: formatDecimal(geometry.lowestKg, 1),
-          to: formatDecimal(geometry.highestKg, 1),
-        })}
-        testID="body-weight-chart"
-      >
-        {width > 0 ? (
-          <Svg width={width} height={CHART.height}>
-            <Line
-              x1={0}
-              x2={width}
-              y1={CHART.height - 1}
-              y2={CHART.height - 1}
-              stroke={palette.surfaceDivider}
-              strokeWidth={1}
-            />
-            {geometry.weighIns.map((point, index) => (
-              <Circle
-                key={`${String(index)}-${String(point.x)}`}
-                cx={point.x}
-                cy={point.y}
-                r={2.5}
-                fill={palette.inkSecondary}
-                opacity={0.45}
-              />
-            ))}
-            <Path
-              d={geometry.trendPath}
-              stroke={palette.tintPrimary}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </Svg>
-        ) : undefined}
-      </View>
-    ),
+const syncFeedbackOf = (result: SyncResult): string | undefined => {
+  if (result.waiting) return m.body_apple_health_syncing();
+
+  return AsyncResult.matchWithError(result, {
+    onInitial: () => undefined,
+    onSuccess: ({ value }) =>
+      value === 0 ? m.body_apple_health_nothing() : m.body_apple_health_synced({ count: value }),
+    onError: Match.valueTags({
+      AppleHealthUnavailableError: () => m.body_apple_health_unavailable(),
+      AppleHealthReadError: ({ reason }) => m.body_apple_health_failed({ reason }),
+      BodyUnavailableError: ({ reason }) => m.body_save_failed({ reason }),
+      UnauthorizedError: () => m.auth_session_expired(),
+    }),
+    onDefect: (defect) => m.body_apple_health_failed({ reason: String(defect) }),
   });
 };
 
-export const WeightTrendCard = ({ weight }: { readonly weight: WeightSummary }) => {
+type WeightTrendCardProps = {
+  readonly weight: WeightSummary;
+  readonly onAddWeighIn: () => void;
+};
+
+export const WeightTrendCard = ({ weight, onAddWeighIn }: WeightTrendCardProps) => {
+  const [syncResult, sync] = useAtom(syncAppleHealth);
   const latest = weight.weightTrend.at(-1);
+  const today = dayOf(localNow());
+  const chartData = buildWeightChartData(weight.weightTrend);
+  const feedback = syncFeedbackOf(syncResult);
+
+  const actions = (
+    <View className="gap-2">
+      <View className="flex-row gap-2">
+        <Pressable
+          onPress={() => sync()}
+          disabled={syncResult.waiting}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: syncResult.waiting }}
+          testID="body-apple-health-action"
+          className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-tint-soft px-4 active:opacity-70 disabled:opacity-50"
+        >
+          <Icon name="refresh" color={palette.tintPrimary} size={16} />
+          <Text className="font-sans-medium text-[14px] leading-5 text-tint-primary">
+            {m.body_apple_health_sync()}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={onAddWeighIn}
+          accessibilityRole="button"
+          testID="body-weigh-in-open"
+          className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-tint-soft px-4 active:opacity-70"
+        >
+          <Icon name="plus" color={palette.tintPrimary} size={16} />
+          <Text className="font-sans-medium text-[14px] leading-5 text-tint-primary">
+            {m.body_weight_add()}
+          </Text>
+        </Pressable>
+      </View>
+      {feedback === undefined ? undefined : (
+        <Typography variant="caption" testID="body-apple-health-status">
+          {feedback}
+        </Typography>
+      )}
+    </View>
+  );
 
   if (latest === undefined) {
     return (
-      <HeroCard testID="body-weight-trend">
-        <Typography variant="title">{m.body_weight_empty_title()}</Typography>
-        <Typography variant="body">{m.body_weight_empty_body()}</Typography>
+      <HeroCard className="gap-3.5" testID="body-weight-trend">
+        <View className="gap-1">
+          <Typography variant="title">{m.body_weight_empty_title()}</Typography>
+          <Typography variant="body">{m.body_weight_empty_body()}</Typography>
+        </View>
+        {actions}
       </HeroCard>
     );
   }
 
   const trendKg = Option.getOrElse(weight.trendKg, () => latest.trendKg);
+  const lastDay = localDayOfUtc(latest.weighIn.takenAt);
+  const lastTime = localClockOfUtc(latest.weighIn.takenAt);
+
+  const sourceLabel =
+    latest.weighIn.source === "apple-health"
+      ? m.body_weight_source_apple_health()
+      : m.body_weight_source_manual();
 
   return (
-    <HeroCard testID="body-weight-trend">
-      <Typography variant="caption">{m.body_weight_title()}</Typography>
-      <View className="flex-row items-end justify-between gap-4">
-        <Typography
-          variant="title"
-          className="text-[40px] leading-[44px]"
-          numeric
-          testID="body-weight-trend-kg"
-        >
-          {m.body_kg({ value: formatDecimal(trendKg, 1) })}
-        </Typography>
-        <View className="items-end gap-0.5">
+    <HeroCard className="gap-3.5" testID="body-weight-trend">
+      <View className="flex-row items-end justify-between gap-3">
+        <View className="gap-0.5">
+          <Typography variant="caption">{m.body_weight_title()}</Typography>
+          <Text style={styles.numeric} testID="body-weight-trend-kg">
+            <Text className="font-serif-medium text-[40px] leading-[44px] tracking-[-0.4px] text-ink-primary">
+              {formatDecimal(trendKg, 1)}
+            </Text>
+            <Text className="font-serif-medium text-[22px] leading-[26px] text-ink-secondary">
+              {" kg"}
+            </Text>
+          </Text>
+        </View>
+        <View className="items-end gap-0.5 pb-1">
           <Typography variant="caption">{m.body_weight_weekly_change()}</Typography>
           <Typography variant="label" numeric testID="body-weekly-change">
             {Option.match(weight.weeklyChangeKg, {
               onNone: () => m.body_weight_weekly_change_missing(),
-              onSome: (change) =>
-                m.body_weight_kg_per_week({ value: formatSignedDecimal(change, 2) }),
+              onSome: (change) => m.body_kg({ value: formatSignedDecimal(change, 2) }),
             })}
           </Typography>
         </View>
       </View>
-      <Typography variant="caption" numeric testID="body-weight-latest">
-        {m.body_weight_latest({ value: formatDecimal(latest.weighIn.weightKg, 1) })}
-      </Typography>
-      <WeightTrendChart weight={weight} />
+
+      {Option.match(chartData, {
+        onNone: () => <Typography variant="caption">{m.body_weight_chart_needs_two()}</Typography>,
+        onSome: (data) => (
+          <View className="-mx-5">
+            <AreaTrendChart
+              points={data.points}
+              ticks={data.ticks}
+              svgHeight={140}
+              startAtLeftEdge
+              showStems
+              formatTick={formatWeightTick}
+              accessibilityLabel={m.body_weight_chart({
+                count: weight.weightTrend.length,
+                from: formatDecimal(data.lowestKg, 1),
+                to: formatDecimal(data.highestKg, 1),
+              })}
+              testID="body-weight-chart"
+            />
+          </View>
+        ),
+      })}
+
+      <View
+        className="flex-row items-center justify-between gap-3 rounded-[20px] bg-surface-quiet px-4 py-3"
+        testID="body-weight-latest"
+      >
+        <View className="flex-1 gap-0.5">
+          <Typography variant="label">{m.body_weight_last_title()}</Typography>
+          <Text
+            className="font-sans text-[13px] leading-[17px] text-ink-secondary"
+            style={styles.numeric}
+          >
+            {m.body_weight_last_meta({
+              day: formatRelativeDay(lastDay, today),
+              time: lastTime,
+              source: sourceLabel,
+            })}
+          </Text>
+        </View>
+        <Text style={styles.numeric}>
+          <Text className="font-serif-medium text-[22px] leading-7 text-ink-primary">
+            {formatDecimal(latest.weighIn.weightKg, 1)}
+          </Text>
+          <Text className="font-serif-medium text-[15px] leading-5 text-ink-secondary">
+            {" kg"}
+          </Text>
+        </Text>
+      </View>
+
+      {actions}
     </HeroCard>
   );
 };

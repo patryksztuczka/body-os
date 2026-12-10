@@ -90,11 +90,6 @@ export const formatSignalValue = (signal: DiagnosticSignal, value: number, unit:
   return unitMessage[unit]({ value: formatDecimal(value, fractionDigits[unit]) });
 };
 
-export const formatSignalSpread = (spread: number, unit: SignalUnit) =>
-  unit === "min"
-    ? duration(spread, false)
-    : unitMessage[unit]({ value: formatDecimal(Math.abs(spread), fractionDigits[unit]) });
-
 export const formatSignalChange = (delta: number, unit: SignalUnit) =>
   unit === "min"
     ? duration(delta, true)

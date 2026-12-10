@@ -1,19 +1,15 @@
-import type { DailyCockpit, HeadlineFact } from "@body-os/domain/diagnostics/daily-cockpit";
+import type { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
 import type { Finding, Severity } from "@body-os/domain/diagnostics/diagnostics";
 import { cn } from "@body-os/ui/lib/utils";
-import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
-import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { HeroCard } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import type { IconName } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Tile } from "../../../shared/ui/tile.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { formatSignalValue } from "../../diagnostics/index.ts";
-import { EvidenceList } from "./evidence-list.tsx";
 
 const severityLook: Readonly<
   Record<
@@ -22,7 +18,7 @@ const severityLook: Readonly<
   >
 > = {
   ok: { icon: "check", color: palette.statusOk, label: m.today_status_ok },
-  watch: { icon: "watch", color: palette.statusWatch, label: m.today_status_watch },
+  watch: { icon: "eye", color: palette.statusWatch, label: m.today_status_watch },
   alert: { icon: "alert", color: palette.statusAlert, label: m.today_status_alert },
 };
 
@@ -31,36 +27,6 @@ const severityText: Readonly<Record<Severity, string>> = {
   watch: "text-status-watch",
   alert: "text-status-alert",
 };
-
-const MINIMUM_FONT_SCALE = 0.8;
-
-const Fact = ({ fact }: { readonly fact: HeadlineFact }) => (
-  <View className="flex-1 basis-0 gap-0.5" testID={`today-fact-${fact.signal}`}>
-    <Typography
-      variant="caption"
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={MINIMUM_FONT_SCALE}
-    >
-      {fact.label}
-    </Typography>
-    <Typography
-      variant="label"
-      numeric
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={MINIMUM_FONT_SCALE}
-      testID={`today-fact-${fact.signal}-value`}
-    >
-      {fact.value === null
-        ? m.today_fact_missing()
-        : formatSignalValue(fact.signal, fact.value, fact.unit)}
-    </Typography>
-    <Typography variant="caption" className="text-[12px] leading-4">
-      {fact.summary}
-    </Typography>
-  </View>
-);
 
 const FindingRow = ({ finding }: { readonly finding: Finding }) => (
   <View className="flex-row gap-3" testID={`today-finding-${finding.ruleId}`}>
@@ -86,7 +52,6 @@ type HeroStatusCardProps = {
 };
 
 export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
-  const [showNumbers, setShowNumbers] = useState(false);
   const hasTelemetry = cockpit.dayStrip.at(-1)?.hasTelemetry ?? false;
   const look = severityLook[cockpit.overallSeverity];
   const [first, ...rest] = cockpit.findings;
@@ -94,8 +59,8 @@ export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
   const otherFindings = lead === undefined ? cockpit.findings : rest;
 
   return (
-    <HeroCard testID="today-hero">
-      <View className="flex-row items-center gap-4">
+    <HeroCard className="gap-3" testID="today-hero">
+      <View className="flex-row items-center gap-3.5">
         <Tile>
           {hasTelemetry ? (
             <View testID={`today-status-${cockpit.overallSeverity}`}>
@@ -107,10 +72,7 @@ export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
             </Typography>
           )}
         </Tile>
-        <View className="flex-1 gap-1">
-          <Typography variant="caption" testID="today-hero-date">
-            {dayLabel}
-          </Typography>
+        <View className="flex-1 gap-0.5">
           <Typography
             variant="caption"
             className={cn(
@@ -121,12 +83,15 @@ export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
           >
             {hasTelemetry ? look.label() : m.today_status_no_data()}
           </Typography>
+          <Typography variant="title" accessibilityRole="header" testID="today-hero-headline">
+            {cockpit.headline}
+          </Typography>
+          <Typography variant="caption" className="sr-only" testID="today-hero-date">
+            {dayLabel}
+          </Typography>
         </View>
       </View>
-      <View className="gap-2">
-        <Typography variant="title" accessibilityRole="header" testID="today-hero-headline">
-          {cockpit.headline}
-        </Typography>
+      <View className="gap-1.5">
         <Typography variant="body" testID="today-hero-verdict">
           {cockpit.verdict}
         </Typography>
@@ -137,26 +102,13 @@ export const HeroStatusCard = ({ cockpit, dayLabel }: HeroStatusCardProps) => {
         )}
       </View>
       {otherFindings.length === 0 ? undefined : (
-        <View className="gap-3" testID="today-findings">
+        <View className="gap-3 border-t border-surface-divider pt-3" testID="today-findings">
           <Typography variant="label">{m.today_findings_title()}</Typography>
           {otherFindings.map((finding) => (
             <FindingRow key={finding.ruleId} finding={finding} />
           ))}
         </View>
       )}
-      <View className="flex-row gap-3 border-t border-surface-divider pt-4">
-        {cockpit.facts.map((fact) => (
-          <Fact key={fact.signal} fact={fact} />
-        ))}
-      </View>
-      <View className="flex-row">
-        <QuietButton
-          label={showNumbers ? m.today_evidence_hide() : m.today_evidence_show()}
-          onPress={() => setShowNumbers((shown) => !shown)}
-          testID="today-evidence-toggle"
-        />
-      </View>
-      {showNumbers ? <EvidenceList evidence={cockpit.evidence} /> : undefined}
     </HeroCard>
   );
 };

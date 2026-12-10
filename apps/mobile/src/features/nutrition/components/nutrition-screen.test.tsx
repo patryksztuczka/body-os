@@ -246,9 +246,7 @@ describe("FoodEntryScreen", () => {
 
     expect(await screen.findByTestId("food-day-offline")).toBeTruthy();
     expect(text("food-day-offline")).toMatch(/^Bez sieci · dane z \d{1,2}:\d{2}$/);
-    expect(text("food-day-offline-note")).toBe(
-      "Nowe wpisy zapiszę na telefonie i wyślę, gdy wróci zasięg.",
-    );
+    expect(screen.queryByTestId("food-day-offline-note")).toBeNull();
     expect(text("food-day-figure")).toBe("2\u00a0050 kcal");
   });
 

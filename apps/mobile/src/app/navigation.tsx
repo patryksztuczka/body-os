@@ -8,6 +8,7 @@ import {
   useIsSignedIn,
   useIsSignedOut,
 } from "../features/auth/index.ts";
+import { CircumferencesHistoryScreen } from "../features/body/index.ts";
 import {
   AddFoodStack,
   ExpenditureScreen,
@@ -15,6 +16,7 @@ import {
   MealScreen,
   NutritionFlows,
 } from "../features/nutrition/index.ts";
+import { MetricHistoryScreen } from "../features/today/index.ts";
 import { SessionAtoms } from "./session-atoms.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
@@ -60,6 +62,16 @@ export const RootStack = createNativeStackNavigator({
       if: useIsSignedIn,
       screen: AddFoodStack,
       options: { headerShown: false, presentation: "modal" },
+    },
+    MetricHistory: {
+      if: useIsSignedIn,
+      screen: MetricHistoryScreen,
+      options: { headerShown: false },
+    },
+    CircumferencesHistory: {
+      if: useIsSignedIn,
+      screen: CircumferencesHistoryScreen,
+      options: { headerShown: false },
     },
   },
 });

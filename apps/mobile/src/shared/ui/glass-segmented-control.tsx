@@ -9,7 +9,7 @@ type Segment<Key extends string> = {
 };
 
 type GlassSegmentedControlProps<Key extends string> = {
-  readonly segments: readonly [Segment<Key>, Segment<Key>];
+  readonly segments: readonly [Segment<Key>, Segment<Key>, ...ReadonlyArray<Segment<Key>>];
   readonly selected: Key;
   readonly onSelect: (key: Key) => void;
   readonly testID: string;

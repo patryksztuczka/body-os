@@ -1,168 +1,208 @@
-import { logBodyMeasurement } from "@body-os/client-runtime/body";
 import type { CircumferenceSummary } from "@body-os/domain/body/body-and-labs";
-import { Centimetres, Circumference } from "@body-os/domain/body/circumference";
+import type { BodyProfile } from "@body-os/domain/body/body-profile";
 import type { BodySite } from "@body-os/domain/body/circumference";
-import { Day } from "@body-os/domain/body/day";
 import { cn } from "@body-os/ui/lib/utils";
-import { Array as Arr, DateTime, Option, Schema } from "effect";
-import { useState } from "react";
-import { View } from "react-native";
+import { Array as Arr, Option } from "effect";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
-import { formatDecimal, parseDecimal } from "../../../shared/decimal.ts";
-import { localNow } from "../../../shared/local-now.ts";
+import { formatDecimal } from "../../../shared/decimal.ts";
 import { Card } from "../../../shared/ui/card.tsx";
+import { Icon } from "../../../shared/ui/icon.tsx";
+import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { BODY_SITES, bodySiteLabel } from "../labels.ts";
-import { NumberField } from "./number-field.tsx";
-import { SaveStatus } from "./save-status.tsx";
-import { useAutosave } from "./use-autosave.ts";
-import { useSave } from "./use-save.ts";
+import { buildCircumferenceCardData, formatFullDay, formatSignedCm } from "../body-history.ts";
+import type { CircumferenceSiteRow } from "../body-history.ts";
 
-const isCentimetres = Schema.is(Centimetres);
+const styles = StyleSheet.create({
+  numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
+});
 
-type Entries = Readonly<Partial<Record<BodySite, string>>>;
-
-const SITE_ROWS = Arr.chunksOf(BODY_SITES, 2);
-
-const Metric = ({
-  label,
-  value,
-  testID,
-  divided,
+const SiteCell = ({
+  row,
+  onPress,
 }: {
-  readonly label: string;
-  readonly value: Option.Option<string>;
-  readonly testID: string;
-  readonly divided: boolean;
+  readonly row: CircumferenceSiteRow;
+  readonly onPress: () => void;
 }) => (
-  <View
-    className={cn(
-      "min-h-11 flex-row items-center justify-between gap-3 py-2",
-      divided && "border-t border-surface-divider",
-    )}
+  <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityLabel={row.datedLabel}
+    testID={`body-site-${row.site}`}
+    className="flex-1 gap-0.5 active:opacity-70"
   >
-    <Typography variant="caption" numberOfLines={1} className="flex-1">
-      {label}
-    </Typography>
-    {Option.match(value, {
-      onNone: () => (
-        <Typography variant="caption" accessibilityLabel={m.body_metric_missing()} testID={testID}>
-          —
-        </Typography>
-      ),
-      onSome: (shown) => (
-        <Typography variant="title" numeric testID={testID}>
-          {shown}
-        </Typography>
-      ),
-    })}
-  </View>
+    <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary" numberOfLines={1}>
+      {row.datedLabel}
+    </Text>
+    <View className="flex-row items-baseline justify-between gap-2">
+      {row.latest === undefined ? (
+        <Text className="font-serif-medium text-[22px] leading-7 text-ink-secondary">—</Text>
+      ) : (
+        <Text style={styles.numeric} testID={`body-site-${row.site}-value`}>
+          <Text className="font-serif-medium text-[22px] leading-7 text-ink-primary">
+            {formatDecimal(row.latest.centimetres, 1)}
+          </Text>
+          <Text className="font-serif-medium text-[15px] leading-5 text-ink-secondary">
+            {" cm"}
+          </Text>
+        </Text>
+      )}
+      {row.delta === null ? undefined : (
+        <Text
+          className={cn(
+            "text-[14px] leading-5",
+            row.delta === 0 ? "font-sans text-ink-secondary" : "font-sans-medium text-ink-primary",
+          )}
+          style={styles.numeric}
+          testID={`body-site-${row.site}-delta`}
+        >
+          {formatSignedCm(row.delta)}
+        </Text>
+      )}
+    </View>
+  </Pressable>
 );
 
-const parseEntries = (
-  entries: Entries,
-): Option.Option<ReadonlyArray<readonly [BodySite, number]>> => {
-  const filled = BODY_SITES.flatMap((site) => {
-    const text = entries[site]?.trim() ?? "";
-
-    return text === "" ? [] : [[site, parseDecimal(text)] as const];
-  });
-
-  const parsed = filled.flatMap(([site, centimetres]) =>
-    Option.isSome(centimetres) && isCentimetres(centimetres.value)
-      ? [[site, centimetres.value] as const]
-      : [],
-  );
-
-  return filled.length > 0 && parsed.length === filled.length ? Option.some(parsed) : Option.none();
+type CircumferencesCardProps = {
+  readonly circumferences: CircumferenceSummary;
+  readonly profile: Option.Option<BodyProfile>;
+  readonly onOpenHistory: (site?: BodySite) => void;
+  readonly onAddMeasurement: () => void;
+  readonly onEditProfile: () => void;
 };
 
 export const CircumferencesCard = ({
   circumferences,
-  hasProfile,
-}: {
-  readonly circumferences: CircumferenceSummary;
-  readonly hasProfile: boolean;
-}) => {
-  const [entries, setEntries] = useState<Entries>({});
-  const { state, run, refuse } = useSave(logBodyMeasurement);
+  profile,
+  onOpenHistory,
+  onAddMeasurement,
+  onEditProfile,
+}: CircumferencesCardProps) => {
+  const { latestDay, sites } = buildCircumferenceCardData(circumferences);
+  const siteRows = Arr.chunksOf(sites, 2);
 
-  const latest = (site: BodySite) =>
-    Option.fromNullishOr(
-      circumferences.latest.find((circumference) => circumference.site === site),
-    );
-
-  const save = () => {
-    if (Object.values(entries).every((text) => (text ?? "").trim() === "")) return;
-
-    const parsed = parseEntries(entries);
-
-    if (Option.isNone(parsed)) return refuse(m.body_circumferences_invalid());
-
-    const day = Day.make(DateTime.formatIsoDate(localNow()));
-
-    void run({
-      circumferences: parsed.value.map(
-        ([site, centimetres]) => new Circumference({ day, site, centimetres }),
-      ),
-    });
-  };
-
-  const flush = useAutosave(JSON.stringify(entries), save);
-
-  const hint = hasProfile ? m.body_needs_waist() : m.body_needs_profile();
-
-  const missing =
-    Option.isNone(circumferences.whtr) && Option.isNone(circumferences.usNavyEstimatePercent);
+  const profileSummary = Option.match(profile, {
+    onNone: () => m.body_circumferences_profile_missing(),
+    onSome: (current) =>
+      m.body_circumferences_profile_summary({
+        height: formatDecimal(current.heightCm, 0),
+        sex:
+          current.sex === "male"
+            ? m.body_circumferences_sex_male_lower()
+            : m.body_circumferences_sex_female_lower(),
+      }),
+  });
 
   return (
-    <Card testID="body-circumferences">
-      <Typography variant="title">{m.body_circumferences_title()}</Typography>
-      {missing ? (
-        <Typography variant="caption">{hint}</Typography>
-      ) : (
-        <View className="rounded-[20px] bg-surface-quiet px-4 py-1">
-          <Metric
-            label={m.body_whtr()}
-            value={Option.map(circumferences.whtr, (whtr) => formatDecimal(whtr, 2))}
-            testID="body-whtr"
-            divided={false}
-          />
-          <Metric
-            label={m.body_us_navy()}
-            value={Option.map(circumferences.usNavyEstimatePercent, (percent) =>
-              m.body_us_navy_value({ value: formatDecimal(percent, 1) }),
-            )}
-            testID="body-us-navy"
-            divided
-          />
+    <Card className="gap-3.5" testID="body-circumferences">
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-1 gap-0.5">
+          <Typography variant="title">{m.body_circumferences_title()}</Typography>
+          <Typography variant="caption" testID="body-circumferences-last">
+            {latestDay === undefined
+              ? m.body_circumferences_empty()
+              : m.body_circumferences_last({ date: formatFullDay(latestDay) })}
+          </Typography>
         </View>
-      )}
-      <Typography variant="caption">{m.body_circumferences_body()}</Typography>
-      <View className="gap-3">
-        {SITE_ROWS.map((row) => (
-          <View key={row.join("-")} className="flex-row gap-3">
-            {row.map((site) => (
-              <NumberField
-                key={site}
-                label={bodySiteLabel[site]()}
-                value={entries[site] ?? ""}
-                onChangeText={(text) => setEntries((current) => ({ ...current, [site]: text }))}
-                onBlur={flush}
-                placeholder={Option.match(latest(site), {
-                  onNone: () => m.body_cm_unit(),
-                  onSome: (circumference) =>
-                    m.body_cm({ value: formatDecimal(circumference.centimetres, 1) }),
-                })}
-                testID={`body-circumference-${site}`}
-              />
+        <Pressable
+          onPress={() => onOpenHistory()}
+          accessibilityRole="button"
+          testID="body-circumferences-history"
+          className="h-11 flex-row items-center gap-1.5 rounded-full bg-surface-quiet pr-3.5 pl-4.5 active:opacity-70"
+        >
+          <Text className="font-sans-medium text-[14px] leading-5 text-ink-primary">
+            {m.body_circumferences_history()}
+          </Text>
+          <Icon name="forward" color={palette.inkPrimary} size={14} />
+        </Pressable>
+      </View>
+
+      <View className="rounded-[20px] bg-surface-quiet px-4 pt-3.5 pb-1">
+        <View className="flex-row gap-3 pb-3">
+          <View className="w-[80px] gap-0.5">
+            <Typography variant="caption" numberOfLines={1}>
+              {m.body_whtr()}
+            </Typography>
+            <Text
+              className="font-serif-medium text-[30px] leading-[34px] text-ink-primary"
+              style={styles.numeric}
+              testID="body-whtr"
+            >
+              {Option.match(circumferences.whtr, {
+                onNone: () => "—",
+                onSome: (whtr) => formatDecimal(whtr, 2),
+              })}
+            </Text>
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Typography variant="caption" numberOfLines={1}>
+              {m.body_us_navy()}
+            </Typography>
+            <Text
+              className="font-serif-medium text-[30px] leading-[34px] text-ink-primary"
+              style={styles.numeric}
+              testID="body-us-navy"
+            >
+              {Option.match(circumferences.usNavyEstimatePercent, {
+                onNone: () => "—",
+                onSome: (percent) => m.body_us_navy_value({ value: formatDecimal(percent, 1) }),
+              })}
+            </Text>
+          </View>
+        </View>
+
+        <View className="h-11 flex-row items-center justify-between border-t border-surface-divider">
+          <Text
+            className="flex-1 font-sans text-[13px] leading-[17px] text-ink-secondary"
+            style={styles.numeric}
+            testID="body-profile-summary"
+          >
+            {profileSummary}
+          </Text>
+          <Pressable
+            onPress={onEditProfile}
+            hitSlop={8}
+            accessibilityRole="button"
+            testID="body-profile-edit"
+            className="min-h-11 justify-center pl-3 active:opacity-70"
+          >
+            <Text className="font-sans-medium text-[14px] leading-5 text-tint-primary">
+              {m.body_circumferences_profile_change()}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View>
+        {siteRows.map((row, rowIndex) => (
+          <View
+            key={row.map((entry) => entry.site).join("-")}
+            className={cn(
+              "flex-row gap-6",
+              rowIndex === 0 ? "pb-2.5" : rowIndex === siteRows.length - 1 ? "pt-2.5" : "py-2.5",
+              rowIndex > 0 ? "border-t border-surface-divider" : undefined,
+            )}
+          >
+            {row.map((entry) => (
+              <SiteCell key={entry.site} row={entry} onPress={() => onOpenHistory(entry.site)} />
             ))}
             {row.length === 1 ? <View className="flex-1" /> : undefined}
           </View>
         ))}
       </View>
-      <SaveStatus state={state} testID="body-circumferences-status" />
+
+      <Pressable
+        onPress={onAddMeasurement}
+        accessibilityRole="button"
+        testID="body-circumferences-add"
+        className="h-11 flex-row items-center justify-center gap-2 rounded-full bg-tint-primary px-5 active:opacity-80"
+      >
+        <Icon name="plus" color={palette.inkOnHaze} size={16} />
+        <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">
+          {m.body_circumferences_add()}
+        </Text>
+      </Pressable>
     </Card>
   );
 };

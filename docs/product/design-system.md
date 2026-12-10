@@ -61,7 +61,7 @@ Para fontów prosto z referencji Gestalt (świetnie wspiera polskie znaki diakry
 - **Editorial Serif — `Newsreader`** (fallback: `'Iowan Old Style', Georgia, serif`):
   - `Display / Greeting`: `40px / 44px`, weight `400`, tracking `-0.022em`, kolor `#FFFFFF`, delikatny cień `0 2px 30px rgba(34,48,116,0.28)`.
   - `Card Title & Hero Numbers`: `21–24px / 26px`, weight `460`, `font-variant-numeric: lining-nums tabular-nums`.
-  - `Reflective Note / Summary`: `19px / 26px`, weight `400`, wyśrodkowany wniosek dnia bezpośrednio na tle haze.
+  - **Bez refleksyjnych hintów na haze:** nie dodajemy wyśrodkowanych kursywowych podpowiedzi ani mott na tle haze pod kartami.
 - **UI Sans — `Geist`** (fallback: `-apple-system, 'SF Pro Text', sans-serif`):
   - `Body`: `14–15px / 20px`, weight `400`.
   - `Label / Strong`: `14–15px / 20px`, weight `500`.

@@ -54,15 +54,3 @@ export const GoalPromptCard = ({ onSetGoal }: { readonly onSetGoal: () => void }
     <PrimaryButton label={m.food_goal_set()} onPress={onSetGoal} testID="food-day-set-goal" />
   </HeroCard>
 );
-
-export const DayNote = ({ text, testID }: { readonly text: string; readonly testID: string }) => (
-  <View className="items-center gap-3.5 px-4 pt-7">
-    <View className="h-px w-6 bg-white/55" />
-    <Text
-      className="text-center font-serif-italic text-[19px] leading-[26px] text-ink-on-haze"
-      testID={testID}
-    >
-      {text}
-    </Text>
-  </View>
-);

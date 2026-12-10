@@ -5,6 +5,7 @@ import { CheckIns, Drinks } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
 import { NutritionClient } from "@body-os/client-runtime/nutrition";
+import { TelemetryClient } from "@body-os/client-runtime/telemetry";
 import { TrainingClient } from "@body-os/client-runtime/training";
 import {
   BodyAndLabs,
@@ -25,14 +26,30 @@ import {
 } from "@body-os/domain/body/lab-panel";
 import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { RegistryProvider } from "@effect/atom-react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createStaticNavigation } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { Atom } from "effect/reactivity";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { describe, expect, it } from "vite-plus/test";
 
 import { appleHealthLayer } from "../api/apple-health.atoms.ts";
 import { AppleHealth } from "../api/apple-health.ts";
 import { BodyScreen } from "./body-screen.tsx";
+import { CircumferencesHistoryScreen } from "./circumferences-history-screen.tsx";
+
+const BodyStack = createStaticNavigation(
+  createNativeStackNavigator({
+    screenOptions: { headerShown: false },
+    screens: { Body: BodyScreen, CircumferencesHistory: CircumferencesHistoryScreen },
+  }),
+);
+
+const PHONE_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
 
 const weighIn = (takenAt: string, weightKg: number, source: "apple-health" | "manual") =>
   new WeighIn({
@@ -84,8 +101,11 @@ const tracked = new BodyAndLabs({
     weeklyChangeKg: Option.some(-0.32),
   }),
   circumferences: new CircumferenceSummary({
-    latest: [new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 86 })],
-    history: [new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 86 })],
+    latest: [new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 84.5 })],
+    history: [
+      new Circumference({ day: Day.make("2026-11-20"), site: "waist", centimetres: 86 }),
+      new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 84.5 }),
+    ],
     whtr: Option.some(0.478),
     usNavyEstimatePercent: Option.some(17.24),
   }),
@@ -157,75 +177,73 @@ const renderBody = (
   appleHealth: Layer.Layer<AppleHealth> = AppleHealth.layerUnavailable,
 ) =>
   render(
-    <RegistryProvider
-      initialValues={[
-        Atom.initialValue(
-          clientLayer,
-          Layer.mergeAll(
-            Layer.succeed(BodyClient, client),
-            Layer.mock(CheckIns, {}),
-            Layer.mock(DiagnosticsClient, {}),
-            Layer.mock(TrainingClient, {}),
-            Layer.mock(NutritionClient, {}),
-            Layer.mock(Drinks, {}),
-            Layer.mock(SignInMethodsClient, {}),
-            Layer.mock(McpClientDirectory, {}),
+    <SafeAreaProvider initialMetrics={PHONE_METRICS}>
+      <RegistryProvider
+        initialValues={[
+          Atom.initialValue(
+            clientLayer,
+            Layer.mergeAll(
+              Layer.succeed(BodyClient, client),
+              Layer.mock(CheckIns, {}),
+              Layer.mock(DiagnosticsClient, {}),
+              Layer.mock(TrainingClient, {}),
+              Layer.mock(NutritionClient, {}),
+              Layer.mock(Drinks, {}),
+              Layer.mock(SignInMethodsClient, {}),
+              Layer.mock(McpClientDirectory, {}),
+              Layer.mock(TelemetryClient, {}),
+            ),
           ),
-        ),
-        Atom.initialValue(appleHealthLayer, appleHealth),
-      ]}
-    >
-      <BodyScreen />
-    </RegistryProvider>,
+          Atom.initialValue(appleHealthLayer, appleHealth),
+        ]}
+      >
+        <BodyStack />
+      </RegistryProvider>
+    </SafeAreaProvider>,
   );
 
 const type = (testID: string, value: string) =>
   fireEvent.change(screen.getByTestId(testID), { target: { value } });
 
-const saved = async (testID: string) =>
-  (
-    await screen.findByText(
-      "Zapisano.",
-      { selector: `[data-testid="${testID}"]` },
-      { timeout: 2000 },
-    )
-  ).textContent;
-
 describe("BodyScreen", () => {
-  it("shows the Weight Trend, its Weekly Change, WHtR and the US Navy Estimate", async () => {
+  it("shows the unified Weight Trend card, Circumferences deltas, WHtR, US Navy and profile summary", async () => {
     renderBody(fakeBody(tracked).client);
 
     expect((await screen.findByTestId("body-weight-trend-kg")).textContent).toBe("82,8 kg");
-    expect(screen.getByTestId("body-weekly-change").textContent).toBe("−0,32 kg/tydz.");
-    expect(screen.getByTestId("body-weight-latest").textContent).toBe("Ostatnie ważenie 82,4 kg");
+    expect(screen.getByTestId("body-weekly-change").textContent).toBe("−0,32 kg");
+    expect(screen.getByTestId("body-weight-latest").textContent).toContain("82,4 kg");
+    expect(screen.getByTestId("body-weight-latest").textContent).toContain("z Apple Health");
     expect(screen.getByTestId("body-weight-chart").getAttribute("aria-label")).toBe(
       "Trend wagi z 2 ważeń, od 82,4 do 83,1 kg",
     );
     expect(screen.getByTestId("body-whtr").textContent).toBe("0,48");
     expect(screen.getByTestId("body-us-navy").textContent).toBe("17,2%");
+    expect(screen.getByTestId("body-profile-summary").textContent).toBe(
+      "Dane ciała: 180 cm, mężczyzna",
+    );
+    expect(screen.getByTestId("body-site-waist-value").textContent).toBe("84,5 cm");
+    expect(screen.getByTestId("body-site-waist-delta").textContent).toBe("−1,5 cm");
   });
 
-  it("saves a manual Weigh-in after a pause and keeps correcting the same one", async () => {
+  it("opens Nowe ważenie sheet and saves a manual weigh-in", async () => {
     const { client, recorded } = fakeBody(tracked);
     renderBody(client);
     await screen.findByTestId("body-weight-trend-kg");
 
+    fireEvent.click(screen.getByTestId("body-weigh-in-open"));
+    expect(await screen.findByTestId("weigh-in-sheet")).toBeTruthy();
+
     type("body-weigh-in-weight", "81,9");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("weigh-in-sheet-save"));
+    });
 
-    expect(await saved("body-weigh-in-status")).toBe("Zapisano.");
-    expect(recorded.reads.count).toBe(2);
-
-    type("body-weigh-in-weight", "82,1");
-
-    await waitFor(() => expect(recorded.measurements).toHaveLength(2), { timeout: 2000 });
-
+    await waitFor(() => expect(recorded.measurements).toHaveLength(1));
     const weighIns = recorded.measurements.flatMap((input) => input.weighIns ?? []);
 
     expect(weighIns.map(({ weightKg, source }) => [weightKg, source])).toStrictEqual([
       [81.9, "manual"],
-      [82.1, "manual"],
     ]);
-    expect(new Set(weighIns.map(({ takenAt }) => DateTime.formatIso(takenAt))).size).toBe(1);
   });
 
   it("refuses a weight outside what a scale can show", async () => {
@@ -233,8 +251,9 @@ describe("BodyScreen", () => {
     renderBody(client);
     await screen.findByTestId("body-weight-trend-kg");
 
+    fireEvent.click(screen.getByTestId("body-weigh-in-open"));
     type("body-weigh-in-weight", "8");
-    fireEvent.blur(screen.getByTestId("body-weigh-in-weight"));
+    fireEvent.click(screen.getByTestId("weigh-in-sheet-save"));
 
     expect(screen.getByTestId("body-weigh-in-status").textContent).toBe(
       "Podaj wagę od 20 do 400 kg, np. 82,4.",
@@ -242,55 +261,69 @@ describe("BodyScreen", () => {
     expect(recorded.measurements).toStrictEqual([]);
   });
 
-  it("logs the waist and the control Circumferences for today", async () => {
+  it("opens Nowy pomiar sheet, updates plural save button and logs new Circumferences", async () => {
     const { client, recorded } = fakeBody(tracked);
     renderBody(client);
     await screen.findByTestId("body-weight-trend-kg");
 
-    type("body-circumference-waist", "85,5");
-    type("body-circumference-neck", "39");
+    fireEvent.click(screen.getByTestId("body-circumferences-add"));
+    expect(await screen.findByTestId("circumferences-sheet")).toBeTruthy();
 
-    expect(await saved("body-circumferences-status")).toBe("Zapisano.");
+    type("body-circumference-waist", "84,0");
+    type("body-circumference-neck", "38,5");
+
+    expect(screen.getByTestId("circumferences-sheet-save").textContent).toBe("Zapisz 2 obwody");
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("circumferences-sheet-save"));
+    });
 
     const today = DateTime.formatIsoDate(
       DateTime.makeZonedUnsafe(DateTime.nowUnsafe(), { timeZone: DateTime.zoneMakeLocal() }),
     );
 
+    await waitFor(() => expect(recorded.measurements).toHaveLength(1));
     expect(
       recorded.measurements.flatMap((input) =>
         (input.circumferences ?? []).map((saved) => [saved.day, saved.site, saved.centimetres]),
       ),
     ).toStrictEqual([
-      [today, "waist", 85.5],
-      [today, "neck", 39],
+      [today, "waist", 84],
+      [today, "neck", 38.5],
     ]);
   });
 
-  it("saves the body profile WHtR needs", async () => {
+  it("opens Dane ciała sheet from Zmień and saves profile", async () => {
     const { client, recorded } = fakeBody(empty);
     renderBody(client);
+    await screen.findByTestId("body-profile-edit");
 
-    expect(
-      await screen.findByText("Uzupełnij dane ciała, żeby policzyć WHtR i US Navy."),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByTestId("body-profile-edit"));
+    expect(await screen.findByTestId("body-profile-sheet")).toBeTruthy();
 
     type("body-profile-height", "176");
     fireEvent.click(screen.getByTestId("body-profile-sex-female"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("body-profile-sheet-save"));
+    });
 
-    expect(await saved("body-profile-status")).toBe("Zapisano.");
+    await waitFor(() => expect(recorded.profiles).toHaveLength(1));
     expect(recorded.profiles.map(({ heightCm, sex }) => [heightCm, sex])).toStrictEqual([
       [176, "female"],
     ]);
   });
 
-  it("shows only what to measure while WHtR and US Navy cannot be counted", async () => {
-    renderBody(fakeBody(empty).client);
+  it("navigates to Historia obwodów and displays chart and chronological log", async () => {
+    renderBody(fakeBody(tracked).client);
+    await screen.findByTestId("body-circumferences-history");
 
-    expect(
-      await screen.findByText("Uzupełnij dane ciała, żeby policzyć WHtR i US Navy."),
-    ).toBeTruthy();
-    expect(screen.queryByTestId("body-whtr")).toBeNull();
-    expect(screen.queryByTestId("body-us-navy")).toBeNull();
+    fireEvent.click(screen.getByTestId("body-circumferences-history"));
+
+    expect(await screen.findByTestId("circumferences-history-screen")).toBeTruthy();
+    expect(screen.getByTestId("circumferences-history-hero-value").textContent).toBe("84,5 cm");
+    expect(screen.getByTestId("circumferences-history-total-change").textContent).toBe("−1,5 cm");
+    expect(screen.getByTestId("circumferences-history-row-2026-12-05")).toBeTruthy();
+    expect(screen.getByTestId("circumferences-history-row-2026-11-20")).toBeTruthy();
   });
 
   it("says Apple Health is unavailable instead of failing where HealthKit is missing", async () => {
