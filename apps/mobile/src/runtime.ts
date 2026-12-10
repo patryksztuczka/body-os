@@ -9,6 +9,7 @@ import {
   SignInMethodsHttpClientLayer,
 } from "@body-os/client-runtime/identity";
 import { NutritionHttpClientLayer } from "@body-os/client-runtime/nutrition";
+import { TelemetryHttpClientLayer } from "@body-os/client-runtime/telemetry";
 import { TrainingHttpClientLayer } from "@body-os/client-runtime/training";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -35,6 +36,7 @@ const MobileClientLayer: ClientLayer = Layer.mergeAll(
   CheckInsHttpLayer,
   DrinksHttpLayer,
   DiagnosticsHttpClientLayer,
+  TelemetryHttpClientLayer,
   TrainingHttpClientLayer,
   NutritionHttpClientLayer,
 ).pipe(

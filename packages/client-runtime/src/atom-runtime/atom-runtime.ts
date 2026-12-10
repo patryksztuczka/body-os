@@ -7,6 +7,7 @@ import type { DiagnosticsClient } from "../diagnostics/index.ts";
 import type { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import type { NutritionClient } from "../nutrition/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import type { TelemetryClient } from "../telemetry/index.ts";
 import type { TrainingClient } from "../training/index.ts";
 import { ClientLayerMissingError } from "./atom-runtime.errors.ts";
 
@@ -17,6 +18,7 @@ export type ClientServices =
   | CheckIns
   | Drinks
   | DiagnosticsClient
+  | TelemetryClient
   | TrainingClient
   | NutritionClient;
 

@@ -20,6 +20,7 @@ import { BodyClient } from "../body/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { NutritionClient } from "../nutrition/index.ts";
+import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { CheckIns } from "./check-ins.ts";
 import {
@@ -89,6 +90,7 @@ const registryWith = Effect.fnUntraced(function* (drinks: Partial<DrinksApi>) {
               Layer.mock(DiagnosticsClient, {}),
               Layer.mock(SignInMethodsClient, {}),
               Layer.mock(McpClientDirectory, {}),
+              Layer.mock(TelemetryClient, {}),
               Layer.mock(TrainingClient, {}),
               Layer.mock(NutritionClient, {}),
             ),

@@ -28,6 +28,7 @@ import { CheckIns, Drinks, logCheckIn } from "../context/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { NutritionClient } from "../nutrition/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { DiagnosticsClient, DiagnosticsHttpClientLayer } from "./diagnostics-client.ts";
 import { dailyCockpit, experiments, logExperimentAdherence } from "./diagnostics.atoms.ts";
@@ -491,6 +492,7 @@ describe("diagnostics atoms", () => {
                 Layer.mock(Drinks, {}),
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
+                Layer.mock(TelemetryClient, {}),
                 Layer.mock(TrainingClient, {}),
                 Layer.mock(NutritionClient, {}),
               ),

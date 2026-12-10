@@ -11,6 +11,7 @@ import { BodyClient } from "../body/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { NutritionClient } from "../nutrition/index.ts";
+import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { checkIn, logCheckIn, tags } from "./check-ins.atoms.ts";
 import { CheckIns } from "./check-ins.ts";
@@ -67,6 +68,7 @@ const checkInsInMemory = (stored: Ref.Ref<ReadonlyMap<Day, CheckIn>>) =>
     Layer.mock(Drinks, {}),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
+    Layer.mock(TelemetryClient, {}),
     Layer.mock(TrainingClient, {}),
     Layer.mock(NutritionClient, {}),
   );
@@ -79,6 +81,7 @@ const registryWith = (
     | DiagnosticsClient
     | SignInMethodsClient
     | McpClientDirectory
+    | TelemetryClient
     | TrainingClient
     | NutritionClient
   >,
@@ -153,6 +156,7 @@ describe("check-in atoms", () => {
           Layer.mock(Drinks, {}),
           Layer.mock(SignInMethodsClient, {}),
           Layer.mock(McpClientDirectory, {}),
+          Layer.mock(TelemetryClient, {}),
           Layer.mock(TrainingClient, {}),
           Layer.mock(NutritionClient, {}),
         ),

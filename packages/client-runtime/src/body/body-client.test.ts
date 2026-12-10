@@ -12,6 +12,7 @@ import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { NutritionClient } from "../nutrition/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { BodyClient, BodyHttpClientLayer } from "./body-client.ts";
 import { bodyAndLabs, logBodyMeasurement } from "./body.atoms.ts";
@@ -238,6 +239,7 @@ describe("body atoms", () => {
                   Layer.mock(Drinks, {}),
                   Layer.mock(SignInMethodsClient, {}),
                   Layer.mock(McpClientDirectory, {}),
+                  Layer.mock(TelemetryClient, {}),
                   Layer.mock(TrainingClient, {}),
                   Layer.mock(NutritionClient, {}),
                 ),

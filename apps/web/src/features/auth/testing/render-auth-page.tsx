@@ -9,6 +9,7 @@ import {
 } from "@body-os/client-runtime/identity";
 import type { McpClientDirectoryApi } from "@body-os/client-runtime/identity";
 import { NutritionClient } from "@body-os/client-runtime/nutrition";
+import { TelemetryClient } from "@body-os/client-runtime/telemetry";
 import { TrainingClient } from "@body-os/client-runtime/training";
 import { McpClientId } from "@body-os/domain/identity/mcp-client";
 import { SignInMethods } from "@body-os/domain/identity/sign-in-methods";
@@ -58,6 +59,7 @@ const clientsFor = (providers: ReadonlyArray<SocialProvider>, directory: McpClie
     Layer.mock(CheckIns, {}),
     Layer.mock(Drinks, {}),
     Layer.mock(DiagnosticsClient, {}),
+    Layer.mock(TelemetryClient, {}),
     Layer.mock(TrainingClient, {}),
     Layer.mock(NutritionClient, {}),
   );

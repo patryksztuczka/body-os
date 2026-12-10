@@ -13,6 +13,7 @@ import { CheckIns, Drinks } from "../context/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient, TrainingHttpClientLayer } from "./training-client.ts";
 import {
   createTemplate,
@@ -446,6 +447,7 @@ describe("training atoms", () => {
                 Layer.mock(Drinks, {}),
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
+                Layer.mock(TelemetryClient, {}),
               ),
             ),
           ],

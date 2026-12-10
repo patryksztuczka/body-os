@@ -7,6 +7,8 @@ import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
 import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
 import { NutritionClient } from "@body-os/client-runtime/nutrition";
 import type { NutritionClientApi } from "@body-os/client-runtime/nutrition";
+import { TelemetryClient } from "@body-os/client-runtime/telemetry";
+import type { TelemetryClientApi } from "@body-os/client-runtime/telemetry";
 import { TrainingClient, TrainingUnavailableError } from "@body-os/client-runtime/training";
 import type { TrainingClientApi } from "@body-os/client-runtime/training";
 import {
@@ -20,6 +22,7 @@ import { DEFAULT_WATER_GOAL, DrinkDay } from "@body-os/domain/context/drink";
 import { FoodDayGuidance } from "@body-os/domain/diagnostics/food-day-guidance";
 import { foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { Day } from "@body-os/domain/telemetry/day";
+import { MetricSeries } from "@body-os/domain/telemetry/telemetry";
 import { TrainingLoad } from "@body-os/domain/training/training-load";
 import { Effect, Layer, Option } from "effect";
 
@@ -74,12 +77,17 @@ export const noDrinks: Partial<DrinksApi> = {
   getDay: (day) => Effect.succeed(new DrinkDay({ day, drinks: [], waterGoal: DEFAULT_WATER_GOAL })),
 };
 
+export const noTelemetry: Partial<TelemetryClientApi> = {
+  getBiomarkerSeries: (range) => Effect.succeed(new MetricSeries({ range, days: [] })),
+};
+
 export const clientsWith = (
   checkIns: Partial<CheckInsApi>,
   diagnostics: Partial<DiagnosticsClientApi> = noDiagnostics,
   training: Partial<TrainingClientApi> = nothingTrained,
   nutrition: Partial<NutritionClientApi> = nothingEaten,
   drinks: Partial<DrinksApi> = noDrinks,
+  telemetry: Partial<TelemetryClientApi> = noTelemetry,
 ): ClientLayer =>
   Layer.mergeAll(
     Layer.mock(BodyClient, { getBodyAndLabs: Effect.succeed(emptyBodyAndLabs) }),
@@ -88,6 +96,7 @@ export const clientsWith = (
     Layer.mock(DiagnosticsClient, diagnostics),
     Layer.mock(SignInMethodsClient, {}),
     Layer.mock(McpClientDirectory, {}),
+    Layer.mock(TelemetryClient, telemetry),
     Layer.mock(TrainingClient, training),
     Layer.mock(NutritionClient, nutrition),
   );

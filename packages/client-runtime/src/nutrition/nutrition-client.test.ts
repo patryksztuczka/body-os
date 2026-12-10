@@ -28,6 +28,7 @@ import { CheckIns, Drinks } from "../context/index.ts";
 import { DiagnosticsClient } from "../diagnostics/index.ts";
 import { McpClientDirectory, SignInMethodsClient } from "../identity/index.ts";
 import { SessionExpiry } from "../session/index.ts";
+import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { NutritionClient, NutritionHttpClientLayer } from "./nutrition-client.ts";
 import {
@@ -453,6 +454,7 @@ describe("logFood", () => {
                   Layer.mock(Drinks, {}),
                   Layer.mock(SignInMethodsClient, {}),
                   Layer.mock(McpClientDirectory, {}),
+                  Layer.mock(TelemetryClient, {}),
                   Layer.mock(TrainingClient, {}),
                 ),
               ),
@@ -503,6 +505,7 @@ describe("deleteFoodEntryAfterUndoWindow", () => {
                 Layer.mock(Drinks, {}),
                 Layer.mock(SignInMethodsClient, {}),
                 Layer.mock(McpClientDirectory, {}),
+                Layer.mock(TelemetryClient, {}),
                 Layer.mock(TrainingClient, {}),
               ),
             ),
