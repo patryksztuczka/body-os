@@ -1,6 +1,5 @@
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
-import { foodReferenceOf } from "@body-os/domain/nutrition/food";
-import type { Food } from "@body-os/domain/nutrition/food";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
+import { Food, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 
 export const foodKey = (food: FoodReference): string =>
@@ -13,9 +12,12 @@ export const foodKey = (food: FoodReference): string =>
 export const isFavourite = (favourites: ReadonlyArray<Food>, food: FoodReference): boolean =>
   favourites.some((favourite) => foodKey(foodReferenceOf(favourite)) === foodKey(food));
 
-export const barcodeOf = (food: FoodReference): Barcode | undefined =>
+export const barcodeOf = (food: FoodReference): CatalogCode | undefined =>
   FoodReference.match(food, {
     CatalogProduct: ({ barcode }) => barcode,
     PersonalProduct: () => undefined,
     Recipe: () => undefined,
   });
+
+export const isVerifiedCatalogProduct = (food: Food): boolean =>
+  Food.guards.CatalogProduct(food) && food.verified;

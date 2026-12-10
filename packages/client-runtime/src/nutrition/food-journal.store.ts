@@ -1,4 +1,4 @@
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import type { Food } from "@body-os/domain/nutrition/food";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import type { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
@@ -49,7 +49,7 @@ export interface FoodJournalStoreApi {
   readonly saveFoods: (foods: ReadonlyArray<Food>) => Stored<void>;
   readonly removeFood: (food: FoodReference) => Stored<void>;
   readonly food: (food: FoodReference) => Stored<Option.Option<Food>>;
-  readonly ownProduct: (barcode: Barcode) => Stored<Option.Option<Product>>;
+  readonly ownProduct: (barcode: CatalogCode) => Stored<Option.Option<Product>>;
   readonly searchOwnFoods: (words: ReadonlyArray<string>) => Stored<ReadonlyArray<Food>>;
   readonly saveRecentFoods: (
     foods: ReadonlyArray<RecentFood>,

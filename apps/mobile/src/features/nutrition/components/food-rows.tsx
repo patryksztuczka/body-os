@@ -9,6 +9,7 @@ import type { IconName } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { formatWhole } from "../food-day-view.ts";
 import { highlighted } from "../food-search-view.ts";
+import { VerifiedBadge } from "./verified-badge.tsx";
 
 const styles = StyleSheet.create({
   numeric: { fontVariant: ["tabular-nums"] },
@@ -26,6 +27,7 @@ type FoodRowProps = {
   readonly query: string;
   readonly detail: string;
   readonly kcal: number;
+  readonly verified?: boolean | undefined;
   readonly first: boolean;
   readonly onOpen: () => void;
   readonly onQuickAdd: () => void;
@@ -40,6 +42,7 @@ export const FoodRow = ({
   query,
   detail,
   kcal,
+  verified,
   first,
   onOpen,
   onQuickAdd,
@@ -77,13 +80,26 @@ export const FoodRow = ({
             </Text>
           ))}
         </Text>
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-ink-secondary"
-          style={styles.numeric}
-          numberOfLines={1}
-        >
-          {detail}
-        </Text>
+        {verified ? (
+          <View className="flex-row items-center gap-1.5">
+            <VerifiedBadge testID={`${testID}-verified`} />
+            <Text
+              className="flex-1 font-sans text-[13px] leading-[17px] text-ink-secondary"
+              style={styles.numeric}
+              numberOfLines={1}
+            >
+              {detail}
+            </Text>
+          </View>
+        ) : (
+          <Text
+            className="font-sans text-[13px] leading-[17px] text-ink-secondary"
+            style={styles.numeric}
+            numberOfLines={1}
+          >
+            {detail}
+          </Text>
+        )}
       </View>
       <Text
         className="w-11 shrink-0 text-right font-sans-medium text-[15px] leading-5 text-ink-primary"

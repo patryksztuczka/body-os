@@ -90,6 +90,24 @@ describe("draftOf", () => {
     expect(draft.values.sugars).toBe("");
     expect(draft.servings.map(({ name }) => name)).toStrictEqual(["Kubek"]);
   });
+
+  it("leaves the barcode empty when starting from a slug-coded Catalog Product", () => {
+    const apple = productOf({
+      barcode: "jablko",
+      name: "Jabłko",
+      brand: null,
+      kcalPer100: 52,
+      proteinPer100: 0.3,
+      servings: [],
+      verified: true,
+      attribution: "ANSES Ciqual 2025",
+    });
+
+    const draft = draftOf(ProductFormStart.Correct({ product: apple }));
+
+    expect(draft.barcode).toBe("");
+    expect(draft.brand).toBe("");
+  });
 });
 
 describe("personalProductOf", () => {

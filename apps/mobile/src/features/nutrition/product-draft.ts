@@ -1,4 +1,4 @@
-import { Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import { Brand, isBarcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import type { Barcode, CatalogProduct } from "@body-os/domain/nutrition/catalog-product";
 import { checkConsistency } from "@body-os/domain/nutrition/consistency-check";
 import {
@@ -98,7 +98,7 @@ const valuesTextOf = (
 const productDraftOf = (product: CatalogProduct | PersonalProduct): ProductDraft => ({
   name: product.name,
   brand: product.brand ?? "",
-  barcode: product.barcode ?? "",
+  barcode: product.barcode !== null && isBarcode(product.barcode) ? product.barcode : "",
   basis: product.nutritionBasis,
   values: valuesTextOf(product.nutritionValues),
   fromLabel: [],

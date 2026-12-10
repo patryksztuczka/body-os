@@ -1,4 +1,9 @@
-import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import {
+  ATTRIBUTION,
+  Barcode,
+  Brand,
+  ProductName,
+} from "@body-os/domain/nutrition/catalog-product";
 import { Calories, Grams, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import type { NutritionBasis } from "@body-os/domain/nutrition/nutrition-values";
 import { Amount } from "@body-os/domain/nutrition/serving";
@@ -316,6 +321,11 @@ export const toCatalogProductRecord = (
     servingAmount: amountIn(basis, product.serving_quantity, product.serving_quantity_unit),
     uniqueScans: uniqueScans(product.unique_scans_n),
     lastModifiedAt: lastModifiedAt(product.last_modified_t),
+    verified: false,
+    attribution: ATTRIBUTION,
+    sourceId: null,
+    aliases: "",
+    servings: [],
   });
 };
 

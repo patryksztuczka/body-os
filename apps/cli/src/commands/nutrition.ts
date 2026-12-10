@@ -20,8 +20,11 @@ const CatalogImportLayer = CatalogImportService.layer.pipe(
 );
 
 export const NutritionCommand = Command.make("nutrition").pipe(
-  Command.withDescription("Nutrition: load the Catalog from Open Food Facts"),
+  Command.withDescription(
+    "Nutrition: load the Catalog from Open Food Facts or curated verified products",
+  ),
   Command.withSubcommands([
     NutritionCommands.importOpenFoodFacts.pipe(Command.provide(CatalogImportLayer)),
+    NutritionCommands.importVerified.pipe(Command.provide(CatalogImportLayer)),
   ]),
 );

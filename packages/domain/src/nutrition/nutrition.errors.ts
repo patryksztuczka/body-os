@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { Day } from "../telemetry/day.ts";
-import { Barcode } from "./catalog-product.ts";
+import { Barcode, CatalogCode } from "./catalog-product.ts";
 import { EatenAt, FoodEntryId } from "./food-entry.ts";
 import { RecipeId } from "./food-reference.ts";
 import { Meal } from "./meal.ts";
@@ -10,7 +10,7 @@ import { PersonalProductId } from "./personal-product.ts";
 export class ProductNotFoundError extends Schema.TaggedError<
   ProductNotFoundError,
   { readonly brand: unique symbol }
->()("ProductNotFoundError", { barcode: Barcode }, { httpApiStatus: 404 }) {}
+>()("ProductNotFoundError", { barcode: CatalogCode }, { httpApiStatus: 404 }) {}
 
 export const InconsistentField = Schema.Literals([
   "macronutrients",

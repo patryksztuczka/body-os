@@ -7,8 +7,9 @@ import {
   setFavourite,
   updateFoodEntry,
 } from "@body-os/client-runtime/nutrition";
-import { ATTRIBUTION } from "@body-os/domain/nutrition/catalog-product";
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { ATTRIBUTION, isBarcode } from "@body-os/domain/nutrition/catalog-product";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
+import { Food } from "@body-os/domain/nutrition/food";
 import type { FoodDay, FoodDayEntry } from "@body-os/domain/nutrition/food-day";
 import type { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import type { Intake } from "@body-os/domain/nutrition/intake";
@@ -42,13 +43,14 @@ import {
   unitsOf,
 } from "../entry-draft.ts";
 import { foodDayWithout, formatWhole } from "../food-day-view.ts";
-import { barcodeOf, isFavourite } from "../food-reference.ts";
+import { barcodeOf, isFavourite, isVerifiedCatalogProduct } from "../food-reference.ts";
 import { mealName } from "../labels.ts";
 import { FoodStackFrame } from "./food-stack-frame.tsx";
 import { GlassCircleButton } from "./glass-controls.tsx";
 import { MealTimeSheet } from "./meal-time-sheet.tsx";
 import { failureReason } from "./nutrition-failure.ts";
 import { PortionCard } from "./portion-card.tsx";
+import { VerifiedBadge } from "./verified-badge.tsx";
 
 const styles = StyleSheet.create({
   numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
@@ -146,10 +148,20 @@ const EntryEditor = ({ foodDay, entry, product }: EntryEditorProps) => {
     ]);
 
   const barcode = barcodeOf(entry.food);
+  const verified = product !== undefined && isVerifiedCatalogProduct(product);
 
-  const details = [entry.brand, barcode === undefined ? undefined : ATTRIBUTION, barcode].filter(
-    (part) => part !== null && part !== undefined,
-  );
+  const attribution =
+    product !== undefined && Food.guards.CatalogProduct(product)
+      ? product.attribution
+      : barcode !== undefined && isBarcode(barcode)
+        ? ATTRIBUTION
+        : undefined;
+
+  const details = [
+    entry.brand,
+    attribution,
+    barcode !== undefined && isBarcode(barcode) ? barcode : undefined,
+  ].filter((part) => part !== null && part !== undefined);
 
   return (
     <FoodStackFrame
@@ -194,11 +206,19 @@ const EntryEditor = ({ foodDay, entry, product }: EntryEditorProps) => {
           >
             {entry.name}
           </Text>
-          {details.length === 0 ? undefined : (
-            <Text className="font-sans-medium text-[12px] leading-4 text-white/85">
-              {details.join(" · ")}
-            </Text>
-          )}
+          {verified || details.length > 0 ? (
+            <View className="flex-row flex-wrap items-center gap-2">
+              {verified ? <VerifiedBadge testID="food-entry-verified" /> : undefined}
+              {details.length === 0 ? undefined : (
+                <Text
+                  className="font-sans-medium text-[12px] leading-4 text-white/85"
+                  testID="food-entry-details"
+                >
+                  {details.join(" · ")}
+                </Text>
+              )}
+            </View>
+          ) : undefined}
         </View>
         <PortionCard
           basis={entry.nutritionBasis}
@@ -284,7 +304,7 @@ const EntryEditor = ({ foodDay, entry, product }: EntryEditorProps) => {
 const WithCatalogProduct = ({
   barcode,
   ...editor
-}: Omit<EntryEditorProps, "product"> & { readonly barcode: Barcode }) => (
+}: Omit<EntryEditorProps, "product"> & { readonly barcode: CatalogCode }) => (
   <EntryEditor
     {...editor}
     product={AsyncResult.getOrElse(useAtomValue(catalogProduct(barcode)), () => undefined)}

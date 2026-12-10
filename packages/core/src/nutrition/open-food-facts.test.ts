@@ -84,6 +84,11 @@ describe("readOpenFoodFactsLine", () => {
       record.lastModifiedAt === null ? null : DateTime.formatIso(record.lastModifiedAt),
       "2025-11-24T16:00:00.000Z",
     );
+    assert.isFalse(record.verified);
+    assert.strictEqual(record.attribution, "Open Food Facts");
+    assert.isNull(record.sourceId);
+    assert.strictEqual(record.aliases, "");
+    assert.deepStrictEqual(record.servings, []);
   });
 
   it("falls back to the English name, then the original one", () => {

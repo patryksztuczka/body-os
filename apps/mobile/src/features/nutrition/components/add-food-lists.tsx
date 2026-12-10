@@ -15,7 +15,7 @@ import { palette } from "../../../shared/ui/palette.ts";
 import { SkeletonLine } from "../../../shared/ui/skeleton-line.tsx";
 import { formatWhole } from "../food-day-view.ts";
 import { defaultPortionOf, intakeOfPortion, portionDetail, recentOf } from "../food-portion.ts";
-import { foodKey } from "../food-reference.ts";
+import { foodKey, isVerifiedCatalogProduct } from "../food-reference.ts";
 import { recipeServingsLabel } from "../labels.ts";
 import { EmptyCard, FoodList, FoodRow } from "./food-rows.tsx";
 import { failureReason } from "./nutrition-failure.ts";
@@ -54,6 +54,7 @@ const FoodRows = ({
           query=""
           detail={portionDetail(food, portion)}
           kcal={intakeOfPortion(food, portion).calories}
+          verified={isVerifiedCatalogProduct(food)}
           first={index === 0}
           onOpen={() => onOpen(food)}
           onQuickAdd={() => onQuickAdd(food)}

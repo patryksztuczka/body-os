@@ -1,6 +1,6 @@
 import { NutritionStorageError, RecipeStore } from "@body-os/core/nutrition";
 import type { RecipeRecord } from "@body-os/core/nutrition";
-import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import { Brand, CatalogCode, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import { LoggedServing } from "@body-os/domain/nutrition/food-entry";
 import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
@@ -21,7 +21,7 @@ import {
 const NullableNumber = Schema.NullOr(Schema.Finite);
 
 const IngredientRow = Schema.Struct({
-  catalogBarcode: Schema.NullOr(Barcode),
+  catalogBarcode: Schema.NullOr(CatalogCode),
   personalProductId: Schema.NullOr(PersonalProductId),
   foodRecipeId: Schema.NullOr(RecipeId),
   name: ProductName,
@@ -111,7 +111,7 @@ const ingredientColumns = (recipeId: RecipeId, ingredient: Ingredient, position:
     recipeId,
     position,
     ...FoodReference.match<{
-      readonly catalogBarcode: Barcode | null;
+      readonly catalogBarcode: CatalogCode | null;
       readonly personalProductId: PersonalProductId | null;
       readonly foodRecipeId: RecipeId | null;
     }>(ingredient.food, {

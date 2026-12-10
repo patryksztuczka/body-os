@@ -3,19 +3,23 @@ import {
   FoodJournal,
   FoodJournalLayer,
   FoodJournalStore,
+  JournalWrite,
   NutritionClient,
   NutritionUnavailableError,
 } from "@body-os/client-runtime/nutrition";
 import type { NutritionClientApi } from "@body-os/client-runtime/nutrition";
+import { CatalogProduct } from "@body-os/domain/nutrition/catalog-product";
 import { loggedEntryOf, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import { foodDayOf } from "@body-os/domain/nutrition/food-day";
-import { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
-import type { FoodEntry, NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
+import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
+import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
+import { NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { FoodDayClosedError } from "@body-os/domain/nutrition/nutrition.errors";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
 import {
   Context,
+  DateTime,
   Deferred,
   Duration,
   Effect,
@@ -23,13 +27,14 @@ import {
   Layer,
   Option,
   Ref,
+  Schema,
   Stream,
   SubscriptionRef,
 } from "effect";
 import { TestClock } from "effect/testing";
 
 import { eatenAtOn } from "../clock.ts";
-import { productOf } from "../testing/food-in-memory.ts";
+import { productOf, startingGoal } from "../testing/food-in-memory.ts";
 import { phoneDatabase } from "../testing/phone-database.ts";
 import { foodJournalStoreLayer } from "./food-journal-sqlite.ts";
 
@@ -324,6 +329,116 @@ describe("the food journal on the phone", () => {
 
         assert.strictEqual((yield* status)?.reachable, true);
         assert.isAbove(yield* Ref.get(api.attempts), attemptsBefore);
+      }),
+  );
+
+  it.effect(
+    "clears cached foods when upgrading from schema version 1 while keeping entries, goals and queued writes",
+    () =>
+      Effect.gen(function* () {
+        const db = phoneDatabase();
+
+        const entry = loggedEntryOf(
+          skyrAt(1, today, 7),
+          skyr,
+          eatenAtOn(today, { hours: 7, minutes: 0 }),
+        );
+
+        const goal = startingGoal(2350);
+        const queued = JournalWrite.cases.ReopenFoodDay.make({ day: today });
+
+        const encodedCatalog = yield* Schema.encodeEffect(CatalogProduct)(skyr);
+
+        const legacyCatalogJson = JSON.stringify(
+          Object.fromEntries(Object.entries(encodedCatalog).filter(([key]) => key !== "verified")),
+        );
+
+        const encodedEntry = yield* Schema.encodeEffect(Schema.fromJsonString(FoodEntry))(entry);
+        const encodedGoal = yield* Schema.encodeEffect(Schema.fromJsonString(NutritionGoal))(goal);
+
+        const encodedWrite = yield* Schema.encodeEffect(Schema.fromJsonString(JournalWrite))(
+          queued,
+        );
+
+        yield* Effect.promise(() =>
+          db.execAsync(`
+            CREATE TABLE food_days (day TEXT PRIMARY KEY, goal TEXT, closed_at TEXT, saved_at TEXT);
+            CREATE TABLE food_entries (id TEXT PRIMARY KEY, day TEXT NOT NULL, entry TEXT NOT NULL);
+            CREATE TABLE nutrition_goals (applies_from TEXT PRIMARY KEY, goal TEXT NOT NULL);
+            CREATE TABLE foods (key TEXT PRIMARY KEY, kind TEXT NOT NULL, barcode TEXT, words TEXT NOT NULL, food TEXT NOT NULL);
+            CREATE TABLE eaten_foods (key TEXT PRIMARY KEY);
+            CREATE TABLE food_lists (name TEXT PRIMARY KEY, items TEXT NOT NULL, saved_at TEXT NOT NULL);
+            CREATE TABLE journal_writes (seq INTEGER PRIMARY KEY AUTOINCREMENT, write TEXT NOT NULL, rejection TEXT);
+            PRAGMA user_version = 1;
+          `),
+        );
+
+        yield* Effect.promise(() =>
+          db.runAsync(
+            "INSERT INTO foods (key, kind, barcode, words, food) VALUES (?, ?, ?, ?, ?)",
+            [
+              `catalog:${skyr.barcode}`,
+              "CatalogProduct",
+              skyr.barcode,
+              " skyr ",
+              legacyCatalogJson,
+            ],
+          ),
+        );
+        yield* Effect.promise(() =>
+          db.runAsync("INSERT INTO eaten_foods (key) VALUES (?)", [`catalog:${skyr.barcode}`]),
+        );
+        yield* Effect.promise(() =>
+          db.runAsync("INSERT INTO food_lists (name, items, saved_at) VALUES (?, ?, ?)", [
+            "favourites",
+            `[${legacyCatalogJson}]`,
+            DateTime.formatIso(DateTime.makeUnsafe("2026-12-07T08:00:00.000Z")),
+          ]),
+        );
+        yield* Effect.promise(() =>
+          db.runAsync(
+            "INSERT INTO food_days (day, goal, closed_at, saved_at) VALUES (?, ?, ?, ?)",
+            [
+              today,
+              encodedGoal,
+              null,
+              DateTime.formatIso(DateTime.makeUnsafe("2026-12-07T08:00:00.000Z")),
+            ],
+          ),
+        );
+        yield* Effect.promise(() =>
+          db.runAsync("INSERT INTO food_entries (id, day, entry) VALUES (?, ?, ?)", [
+            entry.id,
+            today,
+            encodedEntry,
+          ]),
+        );
+        yield* Effect.promise(() =>
+          db.runAsync("INSERT INTO nutrition_goals (applies_from, goal) VALUES (?, ?)", [
+            goal.appliesFrom,
+            encodedGoal,
+          ]),
+        );
+        yield* Effect.promise(() =>
+          db.runAsync("INSERT INTO journal_writes (write) VALUES (?)", [encodedWrite]),
+        );
+
+        const context = yield* Layer.build(foodJournalStoreLayer(Effect.succeed(db)));
+        const store = Context.get(context, FoodJournalStore);
+
+        const versionRows = yield* Effect.promise(() => db.getAllAsync("PRAGMA user_version", []));
+        assert.strictEqual(versionRows[0]?.["user_version"], 2);
+
+        assert.isTrue(Option.isNone(yield* store.food(foodReferenceOf(skyr))));
+        assert.isTrue(Option.isNone(yield* store.ownProduct(skyr.barcode)));
+        assert.isTrue(Option.isNone(yield* store.favourites));
+        assert.deepStrictEqual(yield* store.searchOwnFoods(["skyr"]), []);
+
+        const day = yield* store.foodDay(today);
+        assert.deepStrictEqual(storedIds(day.entries), [entry.id]);
+        assert.strictEqual(day.goal?.calories, 2350);
+        assert.strictEqual((yield* store.goals).length, 1);
+        assert.strictEqual((yield* store.pending).length, 1);
       }),
   );
 });

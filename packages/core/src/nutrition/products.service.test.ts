@@ -1,11 +1,17 @@
 import { UserId } from "@body-os/domain/identity/user";
-import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import {
+  ATTRIBUTION,
+  Barcode,
+  Brand,
+  CatalogSlug,
+  ProductName,
+} from "@body-os/domain/nutrition/catalog-product";
 import { LoggedServing } from "@body-os/domain/nutrition/food-entry";
 import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { FoodSearchSection, SearchQuery } from "@body-os/domain/nutrition/food-search";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
 import { PersonalProduct, PersonalProductId } from "@body-os/domain/nutrition/personal-product";
-import { ProductReference } from "@body-os/domain/nutrition/product";
+import { Product, ProductReference } from "@body-os/domain/nutrition/product";
 import { Ingredient, recipeOf } from "@body-os/domain/nutrition/recipe";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { assert, describe, it } from "@effect/vitest";
@@ -39,8 +45,10 @@ const skyrFields = {
 
 const skyrValues = new NutritionValues(skyrFields);
 
+const skyrBarcode = Barcode.make("5900820021474");
+
 const skyr: CatalogProductRecord = {
-  barcode: Barcode.make("5900820021474"),
+  barcode: skyrBarcode,
   name: ProductName.make("Skyr naturalny"),
   brand: Brand.make("Piątnica"),
   nutritionBasis: "g",
@@ -49,11 +57,42 @@ const skyr: CatalogProductRecord = {
   servingAmount: null,
   uniqueScans: 412,
   lastModifiedAt: null,
+  verified: false,
+  attribution: ATTRIBUTION,
+  sourceId: null,
+  aliases: "",
+  servings: [],
+};
+
+const grahamBread: CatalogProductRecord = {
+  barcode: CatalogSlug.make("chleb-graham"),
+  name: ProductName.make("Chleb pszenny pełnoziarnisty"),
+  brand: null,
+  nutritionBasis: "g",
+  nutritionValues: new NutritionValues({
+    calories: 252,
+    protein: 12.4,
+    carbohydrates: 36.7,
+    fat: 3.5,
+    sugars: 4.3,
+    saturatedFat: 0.7,
+    fibre: 6,
+    salt: 1.14,
+  }),
+  packageAmount: null,
+  servingAmount: null,
+  uniqueScans: 0,
+  lastModifiedAt: null,
+  verified: true,
+  attribution: "USDA FoodData Central",
+  sourceId: "172688",
+  aliases: "chleb graham",
+  servings: [new Serving({ name: ServingName.make("Kromka"), amount: 35 })],
 };
 
 const correctedSkyr = new PersonalProduct({
   id: PersonalProductId.make("8b0c3f0e-6f1a-4c55-9a43-5d1c2e1f0a11"),
-  barcode: skyr.barcode,
+  barcode: skyrBarcode,
   name: ProductName.make("Skyr naturalny"),
   brand: Brand.make("Piątnica"),
   nutritionBasis: "g",
@@ -417,6 +456,54 @@ describe("ProductsService.findByBarcode", () => {
       ),
     );
   });
+
+  it.effect(
+    "looks up a verified CatalogSlug directly without checking Personal Products or padding",
+    () => {
+      const asked: Array<ReadonlyArray<string>> = [];
+      let checkedPersonal = false;
+
+      return Effect.gen(function* () {
+        const products = yield* ProductsService;
+
+        const product = yield* products.findByBarcode(alice, grahamBread.barcode);
+
+        assert.isFalse(checkedPersonal);
+        assert.deepStrictEqual(asked, [["chleb-graham"]]);
+        assert.isTrue(Product.guards.CatalogProduct(product));
+
+        if (Product.guards.CatalogProduct(product)) {
+          assert.isTrue(product.verified);
+          assert.strictEqual(product.attribution, "USDA FoodData Central");
+          assert.deepStrictEqual(
+            product.servings.map(({ name, amount }) => [name, amount]),
+            [["Kromka", 35]],
+          );
+        }
+      }).pipe(
+        Effect.provide(
+          withStores({
+            personal: {
+              findFirstByBarcode: () =>
+                Effect.sync(() => {
+                  checkedPersonal = true;
+
+                  return Option.none();
+                }),
+            },
+            catalog: {
+              findFirstByBarcode: (barcodes) =>
+                Effect.sync(() => {
+                  asked.push(barcodes);
+
+                  return Option.some(grahamBread);
+                }),
+            },
+          }),
+        ),
+      );
+    },
+  );
 
   it.effect("answers the User's Personal Product before the Catalog Product", () =>
     Effect.gen(function* () {

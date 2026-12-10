@@ -1,5 +1,6 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { isBarcode } from "@body-os/domain/nutrition/catalog-product";
+import type { Barcode, CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import { checkConsistency } from "@body-os/domain/nutrition/consistency-check";
 import { foodReferenceOf, isFoodOf } from "@body-os/domain/nutrition/food";
 import type { Food } from "@body-os/domain/nutrition/food";
@@ -65,7 +66,7 @@ export interface ProductsServiceApi {
   ) => Effect.Effect<FoodSearch, ProductsStorageError>;
   readonly findByBarcode: (
     userId: UserId,
-    barcode: Barcode,
+    barcode: CatalogCode,
   ) => Effect.Effect<Product, ProductNotFoundError | ProductsStorageError>;
   readonly find: (
     userId: UserId,
@@ -233,7 +234,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
 
       const findCatalogProduct = Effect.fn("ProductsService.findCatalogProduct")(function* (
         userId: UserId,
-        barcodes: Arr.NonEmptyReadonlyArray<Barcode>,
+        barcodes: Arr.NonEmptyReadonlyArray<CatalogCode>,
       ) {
         const record = yield* catalog.findFirstByBarcode(barcodes);
 
@@ -251,12 +252,16 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
 
       const findProduct = Effect.fn("ProductsService.findProduct")(function* (
         userId: UserId,
-        barcodes: Arr.NonEmptyReadonlyArray<Barcode>,
+        barcodes: Arr.NonEmptyReadonlyArray<CatalogCode>,
       ) {
-        const personalProduct = yield* personal.findFirstByBarcode(userId, barcodes);
+        const numericBarcodes = barcodes.filter(isBarcode);
 
-        if (Option.isSome(personalProduct)) {
-          return personalProduct.value;
+        if (Arr.isReadonlyArrayNonEmpty(numericBarcodes)) {
+          const personalProduct = yield* personal.findFirstByBarcode(userId, numericBarcodes);
+
+          if (Option.isSome(personalProduct)) {
+            return personalProduct.value;
+          }
         }
 
         return yield* findCatalogProduct(userId, barcodes);
@@ -290,7 +295,7 @@ export class ProductsService extends Context.Service<ProductsService, ProductsSe
 
       const findByBarcode = Effect.fn("ProductsService.findByBarcode")(function* (
         userId: UserId,
-        barcode: Barcode,
+        barcode: CatalogCode,
       ) {
         return yield* findProduct(userId, barcodeCandidates(barcode));
       });

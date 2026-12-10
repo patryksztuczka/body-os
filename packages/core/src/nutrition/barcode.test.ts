@@ -1,4 +1,4 @@
-import { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { Barcode, CatalogSlug } from "@body-os/domain/nutrition/catalog-product";
 import { assert, describe, it } from "@effect/vitest";
 
 import { barcodeCandidates } from "./barcode.ts";
@@ -26,5 +26,16 @@ describe("barcodeCandidates", () => {
     assert.deepStrictEqual<ReadonlyArray<string>>(barcodeCandidates(Barcode.make("96385074")), [
       "96385074",
     ]);
+  });
+
+  it("leaves a CatalogSlug untouched even when it has 12 or 13 characters", () => {
+    assert.deepStrictEqual<ReadonlyArray<string>>(
+      barcodeCandidates(CatalogSlug.make("chleb-graham")),
+      ["chleb-graham"],
+    );
+    assert.deepStrictEqual<ReadonlyArray<string>>(
+      barcodeCandidates(CatalogSlug.make("cebula-zolta1")),
+      ["cebula-zolta1"],
+    );
   });
 });

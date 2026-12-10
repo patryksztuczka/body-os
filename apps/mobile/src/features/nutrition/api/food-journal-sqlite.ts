@@ -5,6 +5,7 @@ import {
   searchWords,
 } from "@body-os/client-runtime/nutrition";
 import type { CachePatch } from "@body-os/client-runtime/nutrition";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import { brandOf, Food, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import { entriesOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry } from "@body-os/domain/nutrition/food-entry";
@@ -29,9 +30,9 @@ export interface SqliteDatabase {
   readonly closeAsync: () => Promise<void>;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
-const MIGRATION = `
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS food_days (
   day TEXT PRIMARY KEY,
   goal TEXT,
@@ -69,7 +70,12 @@ CREATE TABLE IF NOT EXISTS journal_writes (
   write TEXT NOT NULL,
   rejection TEXT
 );
-PRAGMA user_version = ${SCHEMA_VERSION};
+`;
+
+const CLEAR_FOOD_CACHE = `
+DELETE FROM foods;
+DELETE FROM eaten_foods;
+DELETE FROM food_lists;
 `;
 
 const SEARCH_LIMIT = 50;
@@ -181,8 +187,24 @@ export const foodJournalStoreLayer = (
         "PRAGMA user_version",
       );
 
-      if ((version?.user_version ?? 0) < SCHEMA_VERSION) {
-        yield* exec("create the food journal", MIGRATION);
+      const currentVersion = version?.user_version ?? 0;
+
+      if (currentVersion < SCHEMA_VERSION) {
+        yield* transaction(
+          "create the food journal",
+          Effect.gen(function* () {
+            yield* exec("create the food journal", SCHEMA);
+
+            if (currentVersion >= 1 && currentVersion < 2) {
+              yield* exec("clear cached foods", CLEAR_FOOD_CACHE);
+            }
+
+            yield* exec(
+              "update the food journal version",
+              `PRAGMA user_version = ${SCHEMA_VERSION}`,
+            );
+          }),
+        );
       }
 
       const upsertEntries = (operation: string, entries: ReadonlyArray<FoodEntry>) =>
@@ -365,7 +387,7 @@ export const foodJournalStoreLayer = (
               firstFood,
             ),
           ),
-        ownProduct: (barcode) =>
+        ownProduct: (barcode: CatalogCode) =>
           serialized(
             Effect.map(
               rows(

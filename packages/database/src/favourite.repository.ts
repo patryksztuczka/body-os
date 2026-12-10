@@ -1,12 +1,12 @@
 import { FavouriteStore, NutritionStorageError } from "@body-os/core/nutrition";
-import { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { PersonalProductId } from "@body-os/domain/nutrition/personal-product";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 const FavouriteRow = Schema.Struct({
-  catalogBarcode: Schema.NullOr(Barcode),
+  catalogBarcode: Schema.NullOr(CatalogCode),
   personalProductId: Schema.NullOr(PersonalProductId),
   recipeId: Schema.NullOr(RecipeId),
 });

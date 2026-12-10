@@ -4,8 +4,11 @@ import {
   Brand,
   Barcode,
   CatalogProduct,
+  CatalogSlug,
+  isBarcode,
   ProductName,
 } from "@body-os/domain/nutrition/catalog-product";
+import type { Attribution, CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import { brandOf } from "@body-os/domain/nutrition/food";
 import type { Food } from "@body-os/domain/nutrition/food";
 import { DayClosure, foodDayOf } from "@body-os/domain/nutrition/food-day";
@@ -61,6 +64,9 @@ type EntrySpec = {
   readonly barcode?: string;
 };
 
+const catalogCodeOf = (code: string): CatalogCode =>
+  isBarcode(code) ? code : CatalogSlug.make(code);
+
 export const entryOf = (spec: EntrySpec): FoodEntry => {
   const [hours, minutes] = spec.time.split(":").map(Number);
 
@@ -70,7 +76,7 @@ export const entryOf = (spec: EntrySpec): FoodEntry => {
     meal: spec.meal,
     eatenAt: eatenAtOn(spec.day, { hours: hours ?? 0, minutes: minutes ?? 0 }),
     food: FoodReference.cases.CatalogProduct.make({
-      barcode: Barcode.make(spec.barcode ?? "5900820000165"),
+      barcode: catalogCodeOf(spec.barcode ?? "5900820000165"),
     }),
     name: ProductName.make(spec.name),
     brand: null,
@@ -99,17 +105,19 @@ export const entryOf = (spec: EntrySpec): FoodEntry => {
 type ProductSpec = {
   readonly barcode: string;
   readonly name: string;
-  readonly brand: string;
+  readonly brand?: string | null;
   readonly kcalPer100: number;
   readonly proteinPer100: number;
   readonly servings: ReadonlyArray<{ readonly name: string; readonly amount: number }>;
+  readonly verified?: boolean;
+  readonly attribution?: Attribution;
 };
 
 export const productOf = (spec: ProductSpec): CatalogProduct =>
   new CatalogProduct({
-    barcode: Barcode.make(spec.barcode),
+    barcode: catalogCodeOf(spec.barcode),
     name: ProductName.make(spec.name),
-    brand: Brand.make(spec.brand),
+    brand: spec.brand === undefined || spec.brand === null ? null : Brand.make(spec.brand),
     nutritionBasis: "g",
     nutritionValues: new NutritionValues({
       calories: spec.kcalPer100,
@@ -124,13 +132,15 @@ export const productOf = (spec: ProductSpec): CatalogProduct =>
     servings: spec.servings.map(
       (serving) => new Serving({ name: ServingName.make(serving.name), amount: serving.amount }),
     ),
-    attribution: ATTRIBUTION,
+    verified: spec.verified ?? false,
+    attribution: spec.attribution ?? ATTRIBUTION,
   });
 
 export type FoodShelf = {
   readonly recents: ReadonlyArray<RecentFood>;
   readonly catalog: ReadonlyArray<CatalogProduct>;
   readonly recipes?: ReadonlyArray<Recipe>;
+  readonly favourites?: ReadonlyArray<Food>;
 };
 
 const emptyShelf: FoodShelf = { recents: [], catalog: [] };
@@ -385,7 +395,7 @@ export const foodInMemory = (
 
         return Effect.succeed(created);
       }),
-    listFavourites: Effect.succeed([]),
+    listFavourites: Effect.succeed(shelf.favourites ?? []),
     setFavourite: ({ favourite }) =>
       Effect.sync(() => {
         calls.push(`favourite ${favourite}`);

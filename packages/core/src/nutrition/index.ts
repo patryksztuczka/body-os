@@ -1,6 +1,10 @@
 export { barcodeCandidates } from "./barcode.ts";
 
-export { CatalogDumpEmptyError, CatalogStorageError } from "./catalog.errors.ts";
+export {
+  CatalogDumpEmptyError,
+  CatalogStorageError,
+  VerifiedCatalogInvalidRowError,
+} from "./catalog.errors.ts";
 
 export { CatalogStore } from "./catalog.store.ts";
 
@@ -87,3 +91,5 @@ export { searchWords } from "./search-words.ts";
 export { ServingStore } from "./serving.store.ts";
 
 export type { CatalogProductServing, ServingStoreApi } from "./serving.store.ts";
+
+export { parseVerifiedCatalogCsv } from "./verified-catalog.ts";

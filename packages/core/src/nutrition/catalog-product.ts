@@ -1,4 +1,4 @@
-import { ATTRIBUTION, CatalogProduct } from "@body-os/domain/nutrition/catalog-product";
+import { CatalogProduct } from "@body-os/domain/nutrition/catalog-product";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 
 import type { CatalogProductRecord } from "./catalog.store.ts";
@@ -22,13 +22,25 @@ export const catalogServings = (
 export const toCatalogProduct = (
   record: CatalogProductRecord,
   userServings: ReadonlyArray<Serving>,
-): CatalogProduct =>
-  new CatalogProduct({
+): CatalogProduct => {
+  const baseServings =
+    record.servings.length > 0
+      ? record.servings
+      : catalogServings(record.packageAmount, record.servingAmount);
+
+  const overridden = new Set(userServings.map(({ name }) => name.toLowerCase()));
+
+  return new CatalogProduct({
     barcode: record.barcode,
     name: record.name,
     brand: record.brand,
     nutritionBasis: record.nutritionBasis,
     nutritionValues: record.nutritionValues,
-    servings: [...catalogServings(record.packageAmount, record.servingAmount), ...userServings],
-    attribution: ATTRIBUTION,
+    servings: [
+      ...baseServings.filter(({ name }) => !overridden.has(name.toLowerCase())),
+      ...userServings,
+    ],
+    verified: record.verified,
+    attribution: record.attribution,
   });
+};

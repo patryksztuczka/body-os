@@ -1,5 +1,5 @@
 import { addServing, favourites, setFavourite } from "@body-os/client-runtime/nutrition";
-import { ATTRIBUTION } from "@body-os/domain/nutrition/catalog-product";
+import { isBarcode } from "@body-os/domain/nutrition/catalog-product";
 import { Food, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import type { Intake } from "@body-os/domain/nutrition/intake";
@@ -41,7 +41,7 @@ import {
   pickOf,
   recentOf,
 } from "../food-portion.ts";
-import { foodKey, isFavourite } from "../food-reference.ts";
+import { foodKey, isFavourite, isVerifiedCatalogProduct } from "../food-reference.ts";
 import { FoodTarget } from "../food-target.ts";
 import { addToMealLabel, mealName } from "../labels.ts";
 import { FoodStackFrame } from "./food-stack-frame.tsx";
@@ -51,10 +51,15 @@ import { NewServingSheet } from "./new-serving-sheet.tsx";
 import { failureReason } from "./nutrition-failure.ts";
 import { PortionCard } from "./portion-card.tsx";
 import { useAddPicked } from "./use-add-picked.ts";
+import { VerifiedBadge } from "./verified-badge.tsx";
 
 const detailsOf = (food: Food): string =>
   Food.match(food, {
-    CatalogProduct: ({ brand, barcode }) => [brand, ATTRIBUTION, barcode],
+    CatalogProduct: ({ brand, attribution, barcode }) => [
+      brand,
+      attribution,
+      isBarcode(barcode) ? barcode : null,
+    ],
     PersonalProduct: ({ brand, barcode }) => [brand, barcode],
     Recipe: () => [m.food_add_recipe_source()],
   })
@@ -63,6 +68,9 @@ const detailsOf = (food: Food): string =>
 
 const productOf = (food: Food): Product | undefined =>
   Food.guards.Recipe(food) ? undefined : food;
+
+const canCorrect = (product: Product): boolean =>
+  Food.guards.PersonalProduct(product) || isBarcode(product.barcode);
 
 const AfterCard = ({ foodDay, adding }: { readonly foodDay: FoodDay; readonly adding: Intake }) => (
   <Card className="flex-row items-center gap-3 p-3" testID="food-serving-after">
@@ -206,12 +214,17 @@ const ServingEditor = ({
           >
             {food.name}
           </Text>
-          <Text
-            className="font-sans-medium text-[12px] leading-4 text-white/85"
-            testID="food-serving-details"
-          >
-            {detailsOf(food)}
-          </Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            {isVerifiedCatalogProduct(food) ? (
+              <VerifiedBadge testID="food-serving-verified" />
+            ) : undefined}
+            <Text
+              className="font-sans-medium text-[12px] leading-4 text-white/85"
+              testID="food-serving-details"
+            >
+              {detailsOf(food)}
+            </Text>
+          </View>
         </View>
         <PortionCard
           basis={food.nutritionBasis}
@@ -233,7 +246,7 @@ const ServingEditor = ({
         {picked.foodDay === undefined || mealTarget === undefined ? undefined : (
           <AfterCard foodDay={picked.foodDay} adding={intake} />
         )}
-        {product === undefined ? undefined : (
+        {product === undefined || !canCorrect(product) ? undefined : (
           <Pressable
             className="items-center py-2 active:opacity-70"
             onPress={() => flows.correctProduct(product)}

@@ -1,4 +1,9 @@
-import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import {
+  Barcode,
+  CatalogProduct,
+  CatalogSlug,
+  ProductName,
+} from "@body-os/domain/nutrition/catalog-product";
 import { FoodDay, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
@@ -236,6 +241,46 @@ describe("NutritionHttpClientLayer for adding food", () => {
       assert.strictEqual(new URL(request?.url ?? "").pathname, "/api/nutrition/products");
       assert.strictEqual(new URL(request?.url ?? "").searchParams.get("query"), "twaróg");
       assert.deepStrictEqual(found.sections, []);
+    }),
+  );
+
+  it.effect("finds a verified Catalog Product by its slug code", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+      const slug = CatalogSlug.make("jablko");
+
+      const apple = new CatalogProduct({
+        barcode: slug,
+        name: ProductName.make("Jabłko"),
+        brand: null,
+        nutritionBasis: "g",
+        nutritionValues: new NutritionValues({
+          calories: 52,
+          protein: 0.3,
+          carbohydrates: 11.4,
+          fat: 0.2,
+          sugars: 10.4,
+          saturatedFat: null,
+          fibre: 2.4,
+          salt: null,
+        }),
+        servings: [],
+        verified: true,
+        attribution: "ANSES Ciqual 2025",
+      });
+
+      const answer = JSON.stringify({
+        product: yield* Schema.encodeEffect(CatalogProduct)(apple),
+      });
+
+      const found = yield* NutritionClient.use((client) => client.findProductByBarcode(slug)).pipe(
+        Effect.provide(nutrition(apiAnswering(seen, () => json(200, answer)))),
+      );
+
+      const [request] = yield* Ref.get(seen);
+      assert.strictEqual(request?.method, "GET");
+      assert.strictEqual(new URL(request?.url ?? "").pathname, "/api/nutrition/products/jablko");
+      assert.deepStrictEqual(found, apple);
     }),
   );
 

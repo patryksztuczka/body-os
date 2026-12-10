@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { Barcode } from "./catalog-product.ts";
+import { CatalogCode } from "./catalog-product.ts";
 import { PersonalProductId } from "./personal-product.ts";
 
 export const RecipeId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("RecipeId"));
@@ -8,7 +8,7 @@ export const RecipeId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("
 export type RecipeId = typeof RecipeId.Type;
 
 export const FoodReference = Schema.TaggedUnion({
-  CatalogProduct: { barcode: Barcode },
+  CatalogProduct: { barcode: CatalogCode },
   PersonalProduct: { id: PersonalProductId },
   Recipe: { id: RecipeId },
 });

@@ -1,8 +1,14 @@
 import { CatalogStorageError, CatalogStore } from "@body-os/core/nutrition";
 import type { CatalogProductRecord } from "@body-os/core/nutrition";
 import { UserId } from "@body-os/domain/identity/user";
-import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import {
+  Attribution,
+  Brand,
+  CatalogCode,
+  ProductName,
+} from "@body-os/domain/nutrition/catalog-product";
 import { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
+import { Serving } from "@body-os/domain/nutrition/serving";
 import { Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -15,8 +21,12 @@ import {
 
 const NullableNumber = Schema.NullOr(Schema.Finite);
 
+const CatalogSourceId = Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(100)).pipe(
+  Schema.brand("CatalogSourceId"),
+);
+
 const CatalogProductRow = Schema.Struct({
-  barcode: Barcode,
+  barcode: CatalogCode,
   name: ProductName,
   brand: Schema.NullOr(Brand),
   nutritionBasis: NutritionBasis,
@@ -32,6 +42,11 @@ const CatalogProductRow = Schema.Struct({
   servingAmount: NullableNumber,
   uniqueScans: Schema.Int,
   lastModifiedAt: Schema.NullOr(Schema.DateTimeUtcFromDate),
+  verified: Schema.Boolean,
+  attribution: Attribution,
+  sourceId: Schema.NullOr(CatalogSourceId),
+  aliases: Schema.String,
+  servings: Schema.fromJsonString(Schema.Array(Serving)),
 });
 
 const MatchRow = Schema.Struct({ ...CatalogProductRow.fields, matches: Schema.Int });
@@ -61,6 +76,11 @@ const toRecord = (row: typeof CatalogProductRow.Type): CatalogProductRecord => (
   servingAmount: row.servingAmount,
   uniqueScans: row.uniqueScans,
   lastModifiedAt: row.lastModifiedAt,
+  verified: row.verified,
+  attribution: row.attribution,
+  sourceId: row.sourceId,
+  aliases: row.aliases,
+  servings: row.servings,
 });
 
 const toMatches = (rows: ReadonlyArray<typeof MatchRow.Type>) => ({
@@ -78,7 +98,7 @@ export const CatalogProductRepository = {
       const sql = yield* SqlClient.SqlClient;
 
       const columns = sql.literal(
-        `"barcode", "name", "brand", "nutritionBasis", "calories", "protein", "carbohydrates", "fat", "sugars", "saturatedFat", "fibre", "salt", "packageAmount", "servingAmount", "uniqueScans", "lastModifiedAt"`,
+        `"barcode", "name", "brand", "nutritionBasis", "calories", "protein", "carbohydrates", "fat", "sugars", "saturatedFat", "fibre", "salt", "packageAmount", "servingAmount", "uniqueScans", "lastModifiedAt", "verified", "attribution", "sourceId", "aliases", "servings"::text as "servings"`,
       );
 
       const notReplacedFor = (userId: string) => sql`not exists (
@@ -101,7 +121,7 @@ export const CatalogProductRepository = {
             and ${notReplacedFor(userId)}
           order by (
             select count(*) from "query" where "searchText" ~ (${WORD_START} || "pattern" || ${WORD_END})
-          ) desc, "uniqueScans" desc, "barcode"
+          ) desc, "verified" desc, "uniqueScans" desc, "barcode"
           limit ${limit}
         `,
       });
@@ -123,13 +143,13 @@ export const CatalogProductRepository = {
           select ${columns}, (count(*) over ())::int as "matches"
           from "scored"
           where "similarity" >= ${SIMILAR_WORD_THRESHOLD}
-          order by "wordSimilarity" desc, "uniqueScans" desc, "barcode"
+          order by "wordSimilarity" desc, "verified" desc, "uniqueScans" desc, "barcode"
           limit ${limit}
         `,
       });
 
       const findByBarcodes = SqlSchema.findOneOption({
-        Request: Schema.Array(Barcode),
+        Request: Schema.Array(CatalogCode),
         Result: CatalogProductRow,
         execute: (barcodes) => sql`
           select ${columns} from "catalogProducts"
@@ -140,7 +160,7 @@ export const CatalogProductRepository = {
       });
 
       const findAllByBarcodes = SqlSchema.findAll({
-        Request: Schema.Array(Barcode),
+        Request: Schema.Array(CatalogCode),
         Result: CatalogProductRow,
         execute: (barcodes) => sql`
           select ${columns} from "catalogProducts" where "barcode" = any(${barcodes}::text[])

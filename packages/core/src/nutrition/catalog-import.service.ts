@@ -2,9 +2,11 @@ import { Context, Effect, Layer, Ref, Result, Stream } from "effect";
 
 import { CatalogImportStore } from "./catalog-import.store.ts";
 import type { CatalogReplacement } from "./catalog-import.store.ts";
-import type { CatalogDumpEmptyError, CatalogStorageError } from "./catalog.errors.ts";
+import { CatalogDumpEmptyError } from "./catalog.errors.ts";
+import type { CatalogStorageError, VerifiedCatalogInvalidRowError } from "./catalog.errors.ts";
 import { readOpenFoodFactsLine } from "./open-food-facts.ts";
 import type { CatalogImportSkip } from "./open-food-facts.ts";
+import { parseVerifiedCatalogCsv } from "./verified-catalog.ts";
 
 export type CatalogImportSkips = { readonly [Reason in CatalogImportSkip]: number };
 
@@ -26,6 +28,12 @@ export interface CatalogImportServiceApi {
   readonly importOpenFoodFacts: <E, R>(
     lines: Stream.Stream<string, E, R>,
   ) => Effect.Effect<CatalogImportReport, E | CatalogDumpEmptyError | CatalogStorageError, R>;
+  readonly importVerifiedCatalog: (
+    csvText: string,
+  ) => Effect.Effect<
+    CatalogReplacement,
+    CatalogDumpEmptyError | VerifiedCatalogInvalidRowError | CatalogStorageError
+  >;
 }
 
 export class CatalogImportService extends Context.Service<
@@ -70,7 +78,19 @@ export class CatalogImportService extends Context.Service<
       };
     });
 
-    return { importOpenFoodFacts };
+    const importVerifiedCatalog = Effect.fn("CatalogImportService.importVerifiedCatalog")(
+      function* (csvText: string) {
+        const products = yield* Effect.fromResult(parseVerifiedCatalogCsv(csvText));
+
+        if (products.length === 0) {
+          return yield* new CatalogDumpEmptyError({});
+        }
+
+        return yield* store.replaceVerified(products);
+      },
+    );
+
+    return { importOpenFoodFacts, importVerifiedCatalog };
   }),
 }) {
   static readonly layer = Layer.effect(this, this.make);

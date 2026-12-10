@@ -19,7 +19,7 @@ import {
   portionDetail,
   recentOf,
 } from "../food-portion.ts";
-import { foodKey } from "../food-reference.ts";
+import { foodKey, isVerifiedCatalogProduct } from "../food-reference.ts";
 import { recentMatches } from "../food-search-view.ts";
 import { EmptyCard, FoodList, FoodRow, SectionTitle } from "./food-rows.tsx";
 
@@ -53,6 +53,7 @@ const EatenRows = ({
           query={query}
           detail={portionDetail(recent.food, portion)}
           kcal={intakeOfPortion(recent.food, portion).calories}
+          verified={isVerifiedCatalogProduct(recent.food)}
           first={index === 0}
           onOpen={() => onOpen(recent.food)}
           onQuickAdd={() => onQuickAdd(recent.food)}
@@ -86,6 +87,7 @@ const PerHundredRows = ({
               ? intakeOfPortion(food, portion).calories
               : food.nutritionValues.calories
           }
+          verified={isVerifiedCatalogProduct(food)}
           first={index === 0}
           onOpen={() => onOpen(food)}
           onQuickAdd={() => onQuickAdd(food)}

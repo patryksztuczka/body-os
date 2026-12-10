@@ -13,6 +13,8 @@ import { NutritionCommands } from "./nutrition.command.ts";
 
 const FIXTURE = new URL("./fixtures/openfoodfacts-products.jsonl.gz", import.meta.url);
 
+const VERIFIED_CSV = new URL("../../../../data/basic-products.csv", import.meta.url);
+
 const anyone = UserId.make("user-without-personal-products");
 
 const printed: Array<string> = [];
@@ -48,7 +50,12 @@ const CapturedConsole = Layer.succeed(Console.Console, {
 const printedLines = Effect.sync(() => printed.splice(0));
 
 const cli = Command.runWith(
-  Command.make("nutrition").pipe(Command.withSubcommands([NutritionCommands.importOpenFoodFacts])),
+  Command.make("nutrition").pipe(
+    Command.withSubcommands([
+      NutritionCommands.importOpenFoodFacts,
+      NutritionCommands.importVerified,
+    ]),
+  ),
   { version: "0.0.0" },
 );
 
@@ -61,6 +68,14 @@ const importFixture = Effect.gen(function* () {
   const path = yield* Path.Path;
 
   yield* cli(["import-off", yield* path.fromFileUrl(FIXTURE)]);
+
+  return (yield* printedLines).slice(2);
+});
+
+const importVerifiedCsv = Effect.gen(function* () {
+  const path = yield* Path.Path;
+
+  yield* cli(["import-verified", yield* path.fromFileUrl(VERIFIED_CSV)]);
 
   return (yield* printedLines).slice(2);
 });
@@ -127,6 +142,32 @@ describe("nutrition import-off on Postgres", () => {
         );
         assert.strictEqual((yield* catalog.search(anyone, ["skyr"], "prefix", 1)).count, 39);
       }),
+    );
+
+    it.effect(
+      "loads curated verified products, is idempotent on re-run and survives an Open Food Facts swap",
+      () =>
+        Effect.gen(function* () {
+          const first = yield* importVerifiedCsv;
+          const second = yield* importVerifiedCsv;
+
+          assert.deepStrictEqual(first, [
+            "Catalog (verified): 243 products, 243 added, 0 changed, 0 removed",
+          ]);
+          assert.deepStrictEqual(second, [
+            "Catalog (verified): 243 products, 0 added, 0 changed, 0 removed",
+          ]);
+
+          yield* importFixture;
+
+          const catalog = yield* CatalogStore;
+          const chicken = yield* catalog.search(anyone, ["filet", "kurczaka"], "prefix", 5);
+
+          assert.strictEqual(chicken.products[0]?.barcode, "piers-z-kurczaka-surowa");
+          assert.strictEqual(chicken.products[0]?.name, "Pierś z kurczaka, surowa");
+          assert.isTrue(chicken.products[0]?.verified);
+          assert.strictEqual(chicken.products[0]?.attribution, "ANSES Ciqual 2025");
+        }),
     );
   });
 });

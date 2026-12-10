@@ -17,3 +17,8 @@ export class OpenFoodFactsDumpUnreadableError extends Schema.TaggedError<
   OpenFoodFactsDumpUnreadableError,
   { readonly brand: unique symbol }
 >()("OpenFoodFactsDumpUnreadableError", { path: Schema.String, cause: Schema.Defect() }) {}
+
+export class VerifiedCatalogUnreadableError extends Schema.TaggedError<
+  VerifiedCatalogUnreadableError,
+  { readonly brand: unique symbol }
+>()("VerifiedCatalogUnreadableError", { path: Schema.String, cause: Schema.Defect() }) {}

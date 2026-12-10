@@ -11,7 +11,13 @@ import { renderSignedIn } from "../../../test/render.tsx";
 import { foodJournalStoreLayer } from "../api/food-journal-sqlite.ts";
 import { FoodFlowsProvider, unbuiltFoodFlows } from "../food-flows.ts";
 import type { FoodFlows } from "../food-flows.ts";
-import { dayAgo, entryOf, foodInMemory, startingGoal } from "../testing/food-in-memory.ts";
+import {
+  dayAgo,
+  entryOf,
+  foodInMemory,
+  productOf,
+  startingGoal,
+} from "../testing/food-in-memory.ts";
 import type { FoodCalls } from "../testing/food-in-memory.ts";
 import { phoneDatabase } from "../testing/phone-database.ts";
 import { FoodEntryScreen } from "./food-entry-screen.tsx";
@@ -244,5 +250,43 @@ describe("FoodEntryScreen", () => {
       "Nowe wpisy zapiszę na telefonie i wyślę, gdy wróci zasięg.",
     );
     expect(text("food-day-figure")).toBe("2\u00a0050 kcal");
+  });
+
+  it("shows the verified badge and attribution for a logged verified Catalog Product", async () => {
+    const apple = productOf({
+      barcode: "jablko",
+      name: "Jabłko",
+      brand: null,
+      kcalPer100: 52,
+      proteinPer100: 0.3,
+      servings: [{ name: "Sztuka", amount: 180 }],
+      verified: true,
+      attribution: "ANSES Ciqual 2025",
+    });
+
+    const appleEntry = entryOf({
+      id: "44444444-4444-4444-8444-444444444444",
+      day: today,
+      meal: "breakfast",
+      time: "8:15",
+      name: "Jabłko",
+      amount: 180,
+      kcalPer100: 52,
+      proteinPer100: 0.3,
+      barcode: "jablko",
+    });
+
+    renderFood(
+      foodInMemory([appleEntry], startingGoal(2350), [], [], { recents: [], catalog: [apple] }),
+    );
+
+    await screen.findByTestId("food-day-meal-breakfast");
+    await tap("food-day-meal-breakfast");
+    await screen.findByTestId(`food-meal-entry-${appleEntry.id}`);
+    await tap(`food-meal-entry-${appleEntry.id}`);
+
+    expect(await screen.findByTestId("food-entry-verified")).toBeTruthy();
+    expect(text("food-entry-verified")).toBe("Zweryfikowany");
+    expect(text("food-entry-details")).toBe("ANSES Ciqual 2025");
   });
 });

@@ -29,6 +29,11 @@ const COPY_COLUMNS = [
   "servingAmount",
   "uniqueScans",
   "lastModifiedAt",
+  "verified",
+  "attribution",
+  "sourceId",
+  "aliases",
+  "servings",
 ] as const;
 
 const COMPARED_COLUMNS = COPY_COLUMNS.filter(
@@ -44,8 +49,11 @@ const copyText = (value: string) =>
     .replaceAll("\n", "\\n")
     .replaceAll("\r", "\\r");
 
-const copyValue = (value: string | number | null) =>
+const copyValue = (value: string | number | boolean | null) =>
   value === null ? NULL : copyText(String(value));
+
+const servingsJsonOf = (record: CatalogProductRecord) =>
+  JSON.stringify(record.servings.map(({ name, amount }) => ({ name, amount })));
 
 const toCopyLine = (record: CatalogProductRecord): string =>
   `${[
@@ -65,9 +73,37 @@ const toCopyLine = (record: CatalogProductRecord): string =>
     record.servingAmount,
     record.uniqueScans,
     record.lastModifiedAt === null ? null : DateTime.formatIso(record.lastModifiedAt),
+    record.verified,
+    record.attribution,
+    record.sourceId,
+    record.aliases,
+    servingsJsonOf(record),
   ]
     .map(copyValue)
     .join("\t")}\n`;
+
+const toVerifiedJsonRow = (record: CatalogProductRecord) => ({
+  barcode: record.barcode,
+  name: record.name,
+  brand: record.brand,
+  nutritionBasis: record.nutritionBasis,
+  calories: record.nutritionValues.calories,
+  protein: record.nutritionValues.protein,
+  carbohydrates: record.nutritionValues.carbohydrates,
+  fat: record.nutritionValues.fat,
+  sugars: record.nutritionValues.sugars,
+  saturatedFat: record.nutritionValues.saturatedFat,
+  fibre: record.nutritionValues.fibre,
+  salt: record.nutritionValues.salt,
+  packageAmount: record.packageAmount,
+  servingAmount: record.servingAmount,
+  uniqueScans: record.uniqueScans,
+  lastModifiedAt: record.lastModifiedAt === null ? null : DateTime.formatIso(record.lastModifiedAt),
+  attribution: record.attribution,
+  sourceId: record.sourceId,
+  aliases: record.aliases,
+  servings: record.servings.map(({ name, amount }) => ({ name, amount })),
+});
 
 const quoted = (columns: ReadonlyArray<string>, table?: string) =>
   columns.map((column) => `${table === undefined ? "" : `${table}.`}"${column}"`).join(", ");
@@ -177,10 +213,14 @@ export const CatalogImportRepository = {
           create index "nextCatalogProducts_searchText_idx"
           on "nextCatalogProducts" using gin ("searchText" gin_trgm_ops)
         `;
+        yield* sql`
+          create index "nextCatalogProducts_verified_idx"
+          on "nextCatalogProducts" ("barcode") where "verified"
+        `;
         yield* sql`analyze "nextCatalogProducts"`;
       }).pipe(Effect.mapError(storageError("index")));
 
-      const compare = SqlSchema.findOne({
+      const compareOff = SqlSchema.findOne({
         Request: Schema.Void,
         Result: ReplacementRow,
         execute: () => sql`
@@ -194,18 +234,45 @@ export const CatalogImportRepository = {
             ))::int as "changed",
             (count(*) filter (where "next"."barcode" is null))::int as "removed"
           from "nextCatalogProducts" as "next"
-          full join "catalogProducts" as "current" on "current"."barcode" = "next"."barcode"
+          full join (select * from "catalogProducts" where not "verified") as "current"
+            on "current"."barcode" = "next"."barcode"
+        `,
+      });
+
+      const compareVerified = SqlSchema.findOne({
+        Request: Schema.Void,
+        Result: ReplacementRow,
+        execute: () => sql`
+          select
+            (count(*) filter (where "next"."barcode" is not null))::int as "loaded",
+            (count(*) filter (where "current"."barcode" is null))::int as "added",
+            (count(*) filter (
+              where "next"."barcode" is not null and "current"."barcode" is not null
+              and (${sql.literal(quoted(COMPARED_COLUMNS, '"next"'))})
+                is distinct from (${sql.literal(quoted(COMPARED_COLUMNS, '"current"'))})
+            ))::int as "changed",
+            (count(*) filter (where "next"."barcode" is null))::int as "removed"
+          from "incomingVerifiedCatalog" as "next"
+          full join (select * from "catalogProducts" where "verified") as "current"
+            on "current"."barcode" = "next"."barcode"
         `,
       });
 
       const swap = Effect.gen(function* () {
         yield* sql`lock table "catalogProducts" in access exclusive mode`;
 
-        const replacement = yield* compare(undefined);
+        const replacement = yield* compareOff(undefined);
 
         if (replacement.loaded === 0) {
           return yield* new CatalogDumpEmptyError({});
         }
+
+        const copyColumns = sql.literal(quoted(COPY_COLUMNS));
+
+        yield* sql`
+          insert into "nextCatalogProducts" (${copyColumns})
+          select ${copyColumns} from "catalogProducts" where "verified"
+        `;
 
         yield* sql`drop table "catalogProducts"`;
         yield* sql`alter table "nextCatalogProducts" rename to "catalogProducts"`;
@@ -214,12 +281,115 @@ export const CatalogImportRepository = {
           alter index "nextCatalogProducts_searchText_idx"
           rename to "catalogProducts_searchText_idx"
         `;
+        yield* sql`
+          alter index "nextCatalogProducts_verified_idx"
+          rename to "catalogProducts_verified_idx"
+        `;
 
         return replacement;
       }).pipe(
         sql.withTransaction,
         Effect.catchTag(["SqlError", "SchemaError", "NoSuchElementError"], storageError("swap")),
       );
+
+      const replaceVerified = (products: ReadonlyArray<CatalogProductRecord>) => {
+        if (products.length === 0) {
+          return Effect.fail(new CatalogDumpEmptyError({}));
+        }
+
+        const payload = JSON.stringify(products.map(toVerifiedJsonRow));
+        const copyColumns = sql.literal(quoted(COPY_COLUMNS));
+
+        return Effect.gen(function* () {
+          yield* sql`lock table "catalogProducts" in access exclusive mode`;
+          yield* sql`
+            create temp table "incomingVerifiedCatalog"
+            (like "catalogProducts" including defaults including generated including constraints)
+            on commit drop
+          `;
+          yield* sql`
+            insert into "incomingVerifiedCatalog" (${copyColumns})
+            select
+              r."barcode", r."name", r."brand", r."nutritionBasis",
+              r."calories", r."protein", r."carbohydrates", r."fat",
+              r."sugars", r."saturatedFat", r."fibre", r."salt",
+              r."packageAmount", r."servingAmount", r."uniqueScans", r."lastModifiedAt",
+              true, r."attribution", r."sourceId", r."aliases", r."servings"
+            from jsonb_to_recordset(${payload}::jsonb) as r(
+              "barcode" text,
+              "name" text,
+              "brand" text,
+              "nutritionBasis" text,
+              "calories" double precision,
+              "protein" double precision,
+              "carbohydrates" double precision,
+              "fat" double precision,
+              "sugars" double precision,
+              "saturatedFat" double precision,
+              "fibre" double precision,
+              "salt" double precision,
+              "packageAmount" double precision,
+              "servingAmount" double precision,
+              "uniqueScans" integer,
+              "lastModifiedAt" timestamptz,
+              "attribution" text,
+              "sourceId" text,
+              "aliases" text,
+              "servings" jsonb
+            )
+          `;
+          yield* sql`
+            delete from "incomingVerifiedCatalog" as "older"
+            using "incomingVerifiedCatalog" as "newer"
+            where "older"."barcode" = "newer"."barcode" and "older".ctid < "newer".ctid
+          `;
+
+          const replacement = yield* compareVerified(undefined);
+
+          yield* sql`
+            delete from "catalogProducts"
+            where "verified"
+              and not exists (
+                select 1 from "incomingVerifiedCatalog" as "incoming"
+                where "incoming"."barcode" = "catalogProducts"."barcode"
+              )
+          `;
+
+          yield* sql`
+            insert into "catalogProducts" (${copyColumns})
+            select ${copyColumns} from "incomingVerifiedCatalog"
+            on conflict ("barcode") do update set
+              "name" = excluded."name",
+              "brand" = excluded."brand",
+              "nutritionBasis" = excluded."nutritionBasis",
+              "calories" = excluded."calories",
+              "protein" = excluded."protein",
+              "carbohydrates" = excluded."carbohydrates",
+              "fat" = excluded."fat",
+              "sugars" = excluded."sugars",
+              "saturatedFat" = excluded."saturatedFat",
+              "fibre" = excluded."fibre",
+              "salt" = excluded."salt",
+              "packageAmount" = excluded."packageAmount",
+              "servingAmount" = excluded."servingAmount",
+              "uniqueScans" = excluded."uniqueScans",
+              "lastModifiedAt" = excluded."lastModifiedAt",
+              "verified" = excluded."verified",
+              "attribution" = excluded."attribution",
+              "sourceId" = excluded."sourceId",
+              "aliases" = excluded."aliases",
+              "servings" = excluded."servings"
+          `;
+
+          return replacement;
+        }).pipe(
+          sql.withTransaction,
+          Effect.catchTag(
+            ["SqlError", "SchemaError", "NoSuchElementError"],
+            storageError("replaceVerified"),
+          ),
+        );
+      };
 
       return CatalogImportStore.of({
         replace: (products) =>
@@ -229,6 +399,7 @@ export const CatalogImportRepository = {
             Effect.andThen(swap),
             Effect.ensuring(Effect.ignore(sql`drop table if exists "nextCatalogProducts"`)),
           ),
+        replaceVerified,
       });
     }),
   ),

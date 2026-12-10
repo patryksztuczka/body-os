@@ -1,6 +1,6 @@
 import { Api } from "@body-os/domain/api";
 import type { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import type { Food } from "@body-os/domain/nutrition/food";
 import type { DayClosure, FoodDay } from "@body-os/domain/nutrition/food-day";
 import type {
@@ -107,7 +107,7 @@ export interface NutritionClientApi {
     change: NutritionGoalChange,
   ) => Effect.Effect<NutritionGoal, NutritionClientError>;
   readonly findProductByBarcode: (
-    barcode: Barcode,
+    barcode: CatalogCode,
   ) => Effect.Effect<Product, ProductNotFoundError | NutritionClientError>;
   readonly searchProducts: (query: SearchQuery) => Effect.Effect<FoodSearch, NutritionClientError>;
   readonly listRecentFoods: Effect.Effect<ReadonlyArray<RecentFood>, NutritionClientError>;
@@ -261,7 +261,7 @@ export const NutritionHttpClientLayer = Layer.effect(
     });
 
     const findProductByBarcode = Effect.fn("NutritionClient.findProductByBarcode")(function* (
-      barcode: Barcode,
+      barcode: CatalogCode,
     ) {
       const { product } = yield* nutrition["body_os.find_product_by_barcode"]({
         params: { barcode },

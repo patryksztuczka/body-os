@@ -1,13 +1,19 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import type { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import type {
+  Attribution,
+  Brand,
+  CatalogCode,
+  ProductName,
+} from "@body-os/domain/nutrition/catalog-product";
 import type { NutritionBasis, NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
+import type { Serving } from "@body-os/domain/nutrition/serving";
 import { Context } from "effect";
 import type { Array as Arr, DateTime, Effect, Option } from "effect";
 
 import type { CatalogStorageError } from "./catalog.errors.ts";
 
 export interface CatalogProductRecord {
-  readonly barcode: Barcode;
+  readonly barcode: CatalogCode;
   readonly name: ProductName;
   readonly brand: Brand | null;
   readonly nutritionBasis: NutritionBasis;
@@ -16,6 +22,11 @@ export interface CatalogProductRecord {
   readonly servingAmount: number | null;
   readonly uniqueScans: number;
   readonly lastModifiedAt: DateTime.Utc | null;
+  readonly verified: boolean;
+  readonly attribution: Attribution;
+  readonly sourceId: string | null;
+  readonly aliases: string;
+  readonly servings: ReadonlyArray<Serving>;
 }
 
 export type WordMatching = "prefix" | "similar";
@@ -33,10 +44,10 @@ export interface CatalogStoreApi {
     limit: number,
   ) => Effect.Effect<CatalogMatches, CatalogStorageError>;
   readonly findFirstByBarcode: (
-    barcodes: Arr.NonEmptyReadonlyArray<Barcode>,
+    barcodes: Arr.NonEmptyReadonlyArray<CatalogCode>,
   ) => Effect.Effect<Option.Option<CatalogProductRecord>, CatalogStorageError>;
   readonly findByBarcodes: (
-    barcodes: ReadonlyArray<Barcode>,
+    barcodes: ReadonlyArray<CatalogCode>,
   ) => Effect.Effect<ReadonlyArray<CatalogProductRecord>, CatalogStorageError>;
 }
 

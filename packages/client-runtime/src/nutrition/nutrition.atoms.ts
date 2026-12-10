@@ -1,4 +1,4 @@
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import type { FoodDayEntry } from "@body-os/domain/nutrition/food-day";
 import { FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
@@ -115,13 +115,13 @@ export const dismissRejectedWrites = clientRuntime.fn(() =>
   withJournal((journal) => journal.dismissRejected, Effect.void),
 );
 
-export const catalogProduct = Atom.family((barcode: Barcode) =>
+export const catalogProduct = Atom.family((barcode: CatalogCode) =>
   clientRuntime
     .atom(NutritionClient.use((client) => client.findProductByBarcode(barcode)))
     .pipe(Atom.withReactivity(productKeys)),
 );
 
-export const findProductByBarcode = clientRuntime.fn((barcode: Barcode) =>
+export const findProductByBarcode = clientRuntime.fn((barcode: CatalogCode) =>
   NutritionClient.use((client) => client.findProductByBarcode(barcode)),
 );
 

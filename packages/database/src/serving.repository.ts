@@ -1,12 +1,12 @@
 import { NutritionStorageError, ServingStore } from "@body-os/core/nutrition";
-import { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import { ProductReference } from "@body-os/domain/nutrition/product";
 import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 const CatalogServingRow = Schema.Struct({
-  barcode: Barcode,
+  barcode: CatalogCode,
   name: ServingName,
   amount: Schema.Finite,
 });

@@ -1,4 +1,4 @@
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import { Food, foodReferenceOf, isFoodOf, loggedEntryOf } from "@body-os/domain/nutrition/food";
 import { DayClosure, entriesOf, foodDayOf } from "@body-os/domain/nutrition/food-day";
 import type { FoodDay } from "@body-os/domain/nutrition/food-day";
@@ -652,7 +652,7 @@ export const FoodJournalLayer = Layer.effectContext(
           (search) => store.saveFoods(foodsOfSearch(search)),
           Effect.fail(catalogUnreachable),
         ),
-      findProductByBarcode: (barcode: Barcode) =>
+      findProductByBarcode: (barcode: CatalogCode) =>
         readThrough(
           online.findProductByBarcode(barcode),
           (product) => store.saveFoods([product]),

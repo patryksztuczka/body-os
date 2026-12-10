@@ -15,6 +15,9 @@ export interface CatalogImportStoreApi {
   readonly replace: <E, R>(
     products: Stream.Stream<CatalogProductRecord, E, R>,
   ) => Effect.Effect<CatalogReplacement, E | CatalogDumpEmptyError | CatalogStorageError, R>;
+  readonly replaceVerified: (
+    products: ReadonlyArray<CatalogProductRecord>,
+  ) => Effect.Effect<CatalogReplacement, CatalogDumpEmptyError | CatalogStorageError>;
 }
 
 export class CatalogImportStore extends Context.Service<

@@ -44,6 +44,17 @@ const twarog = productOf({
   servings: [{ name: "Opakowanie", amount: 250 }],
 });
 
+const apple = productOf({
+  barcode: "jablko",
+  name: "Jabłko",
+  brand: null,
+  kcalPer100: 52,
+  proteinPer100: 0.3,
+  servings: [{ name: "Sztuka", amount: 180 }],
+  verified: true,
+  attribution: "ANSES Ciqual 2025",
+});
+
 const recentSkyr = new RecentFood({
   food: skyr,
   amount: 300,
@@ -51,7 +62,7 @@ const recentSkyr = new RecentFood({
   lastEatenAt: eatenAtOn(dayAgo(3), { hours: 20, minutes: 5 }),
 });
 
-const shelf: FoodShelf = { recents: [recentSkyr], catalog: [skyr, twarog] };
+const shelf: FoodShelf = { recents: [recentSkyr], catalog: [skyr, twarog, apple] };
 
 const Start = () => {
   const flows = useFoodFlows();
@@ -253,5 +264,42 @@ describe("AddFoodSheet", () => {
     await tap("food-copy-add");
 
     await waitFor(() => expect(calls).toStrictEqual([`log dinner ${dinnerAt(19, 0)} 150 -`]));
+  });
+
+  it("shows the verified badge and source attribution for a verified product without a slug barcode", async () => {
+    await openSheet([]);
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-add-search"), { target: { value: "jab" } });
+    });
+
+    await screen.findByTestId("food-search-catalog-catalog-jablko");
+    expect(text("food-search-catalog-title")).toBe("Baza produktów · 1");
+    expect(text("food-search-catalog-catalog-jablko-verified")).toBe("Zweryfikowany");
+
+    await tap("food-search-catalog-catalog-jablko");
+    await screen.findByTestId("food-serving-screen");
+
+    expect(text("food-serving-verified")).toBe("Zweryfikowany");
+    expect(text("food-serving-details")).toBe("ANSES Ciqual 2025");
+    expect(screen.queryByTestId("food-serving-correct")).toBeNull();
+  });
+
+  it("does not show the verified badge on an Open Food Facts product and keeps its correction button", async () => {
+    await openSheet([]);
+
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("food-add-search"), { target: { value: "twar" } });
+    });
+
+    await screen.findByTestId("food-search-catalog-catalog-5900820000028");
+    expect(screen.queryByTestId("food-search-catalog-catalog-5900820000028-verified")).toBeNull();
+
+    await tap("food-search-catalog-catalog-5900820000028");
+    await screen.findByTestId("food-serving-screen");
+
+    expect(screen.queryByTestId("food-serving-verified")).toBeNull();
+    expect(text("food-serving-details")).toBe("Pilos · Open Food Facts · 5900820000028");
+    expect(screen.getByTestId("food-serving-correct")).toBeTruthy();
   });
 });

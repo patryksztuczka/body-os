@@ -1,5 +1,5 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import type { Barcode } from "@body-os/domain/nutrition/catalog-product";
+import type { CatalogCode } from "@body-os/domain/nutrition/catalog-product";
 import type { ProductReference } from "@body-os/domain/nutrition/product";
 import type { Serving } from "@body-os/domain/nutrition/serving";
 import { Context } from "effect";
@@ -8,7 +8,7 @@ import type { DateTime, Effect } from "effect";
 import type { NutritionStorageError } from "./nutrition.errors.ts";
 
 export interface CatalogProductServing {
-  readonly barcode: Barcode;
+  readonly barcode: CatalogCode;
   readonly serving: Serving;
 }
 
@@ -21,7 +21,7 @@ export interface ServingStoreApi {
   ) => Effect.Effect<void, NutritionStorageError>;
   readonly listForCatalogProducts: (
     userId: UserId,
-    barcodes: ReadonlyArray<Barcode>,
+    barcodes: ReadonlyArray<CatalogCode>,
   ) => Effect.Effect<ReadonlyArray<CatalogProductServing>, NutritionStorageError>;
 }
 

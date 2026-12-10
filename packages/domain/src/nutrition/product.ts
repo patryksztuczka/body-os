@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { Barcode, CatalogProduct } from "./catalog-product.ts";
+import { CatalogCode, CatalogProduct } from "./catalog-product.ts";
 import { PersonalProduct, PersonalProductId } from "./personal-product.ts";
 
 export const Product = Schema.Union([CatalogProduct, PersonalProduct]).pipe(
@@ -10,7 +10,7 @@ export const Product = Schema.Union([CatalogProduct, PersonalProduct]).pipe(
 export type Product = typeof Product.Type;
 
 export const ProductReference = Schema.TaggedUnion({
-  CatalogProduct: { barcode: Barcode },
+  CatalogProduct: { barcode: CatalogCode },
   PersonalProduct: { id: PersonalProductId },
 });
 

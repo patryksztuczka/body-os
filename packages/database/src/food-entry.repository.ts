@@ -1,7 +1,7 @@
 import { FoodEntryStore, NutritionStorageError } from "@body-os/core/nutrition";
 import type { EatenFood } from "@body-os/core/nutrition";
 import type { UserId } from "@body-os/domain/identity/user";
-import { Barcode, Brand, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import { Brand, CatalogCode, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import { FoodEntry, FoodEntryId, LoggedServing } from "@body-os/domain/nutrition/food-entry";
 import { FoodReference, RecipeId } from "@body-os/domain/nutrition/food-reference";
 import { Meal } from "@body-os/domain/nutrition/meal";
@@ -20,7 +20,7 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 const NullableNumber = Schema.NullOr(Schema.Finite);
 
 const EatenFoodRow = Schema.Struct({
-  catalogBarcode: Schema.NullOr(Barcode),
+  catalogBarcode: Schema.NullOr(CatalogCode),
   personalProductId: Schema.NullOr(PersonalProductId),
   recipeId: Schema.NullOr(RecipeId),
   amount: Schema.Finite,
@@ -121,7 +121,7 @@ const columnsOf = (userId: UserId, entry: FoodEntry, at: DateTime.Utc) => {
     eatenAt: DateTime.toDateUtc(entry.eatenAt),
     eatenAtOffsetMinutes: Math.round(DateTime.zonedOffset(entry.eatenAt) / MILLISECONDS_PER_MINUTE),
     ...FoodReference.match<{
-      readonly catalogBarcode: Barcode | null;
+      readonly catalogBarcode: CatalogCode | null;
       readonly personalProductId: PersonalProductId | null;
       readonly recipeId: RecipeId | null;
     }>(entry.food, {

@@ -1,8 +1,9 @@
 import { CatalogImportStore, CatalogStore, PersonalProductStore } from "@body-os/core/nutrition";
 import type { WordMatching } from "@body-os/core/nutrition";
 import { UserId } from "@body-os/domain/identity/user";
-import { Barcode, ProductName } from "@body-os/domain/nutrition/catalog-product";
+import { Barcode, CatalogSlug, ProductName } from "@body-os/domain/nutrition/catalog-product";
 import { NutritionValues } from "@body-os/domain/nutrition/nutrition-values";
+import { Serving, ServingName } from "@body-os/domain/nutrition/serving";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option, Stream } from "effect";
 
@@ -205,6 +206,80 @@ describe("CatalogStore on Postgres", () => {
         ]);
         assert.strictEqual((yield* search(["sky"], "prefix")).count, 2);
       }),
+    );
+
+    it.effect(
+      "returns verified products with attribution and servings, matches aliases, ranks them ahead of OFF and looks them up by slug",
+      () =>
+        Effect.gen(function* () {
+          yield* seedCatalog;
+          const importStore = yield* CatalogImportStore;
+          const store = yield* CatalogStore;
+
+          yield* importStore.replaceVerified([
+            catalogProductRecord({
+              barcode: "piers-z-kurczaka-surowa",
+              name: "Pierś z kurczaka, surowa",
+              verified: true,
+              attribution: "ANSES Ciqual 2025",
+              sourceId: "36017",
+              aliases: "filet z kurczaka kurczak pierś",
+              servings: [
+                new Serving({ name: ServingName.make("Filet"), amount: 200 }),
+                new Serving({ name: ServingName.make("Porcja"), amount: 150 }),
+              ],
+            }),
+            catalogProductRecord({
+              barcode: "mleko-3-2",
+              name: "Mleko krowie 3,2%",
+              verified: true,
+              attribution: "ANSES Ciqual 2025",
+              sourceId: "19023",
+              aliases: "mleko pełne mleko",
+              servings: [new Serving({ name: ServingName.make("Szklanka"), amount: 250 })],
+            }),
+          ]);
+
+          const byAlias = yield* store.search(anyone, ["filet", "kurczaka"], "prefix", 10);
+
+          assert.strictEqual(byAlias.count, 1);
+          assert.strictEqual(byAlias.products[0]?.barcode, "piers-z-kurczaka-surowa");
+          assert.strictEqual(byAlias.products[0]?.name, "Pierś z kurczaka, surowa");
+          assert.isTrue(byAlias.products[0]?.verified);
+          assert.strictEqual(byAlias.products[0]?.attribution, "ANSES Ciqual 2025");
+          assert.deepStrictEqual(
+            byAlias.products[0]?.servings.map(({ name, amount }) => [name, amount]),
+            [
+              ["Filet", 200],
+              ["Porcja", 150],
+            ],
+          );
+
+          assert.deepStrictEqual((yield* search(["mleko"], "prefix")).names, [
+            "Mleko krowie 3,2%",
+            "Mleko UHT 3,2%",
+            "Masło ekstra",
+          ]);
+          assert.strictEqual((yield* search(["mlko"], "similar")).names[0], "Mleko krowie 3,2%");
+
+          const bySlug = yield* store.findFirstByBarcode([
+            CatalogSlug.make("piers-z-kurczaka-surowa"),
+          ]);
+
+          const batch = yield* store.findByBarcodes([
+            CatalogSlug.make("piers-z-kurczaka-surowa"),
+            Barcode.make("5900820021474"),
+          ]);
+
+          assert.strictEqual(
+            Option.getOrNull(Option.map(bySlug, ({ name }) => name)),
+            "Pierś z kurczaka, surowa",
+          );
+          assert.deepStrictEqual(batch.map(({ barcode }) => barcode).toSorted(), [
+            "5900820021474",
+            "piers-z-kurczaka-surowa",
+          ]);
+        }),
     );
   });
 });

@@ -7,6 +7,8 @@ export const PRODUCT_NAME_MAX_LENGTH = 200;
 
 export const BRAND_MAX_LENGTH = 100;
 
+export const ATTRIBUTION_MAX_LENGTH = 100;
+
 export const ATTRIBUTION = "Open Food Facts";
 
 export const Barcode = Schema.String.check(Schema.isPattern(/^\d{8,14}$/)).pipe(
@@ -14,6 +16,18 @@ export const Barcode = Schema.String.check(Schema.isPattern(/^\d{8,14}$/)).pipe(
 );
 
 export type Barcode = typeof Barcode.Type;
+
+export const isBarcode = Schema.is(Barcode);
+
+export const CatalogSlug = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,79}$/)).pipe(
+  Schema.brand("CatalogSlug"),
+);
+
+export type CatalogSlug = typeof CatalogSlug.Type;
+
+export const CatalogCode = Schema.Union([Barcode, CatalogSlug]);
+
+export type CatalogCode = typeof CatalogCode.Type;
 
 export const ProductName = Schema.Trimmed.check(
   Schema.isNonEmpty(),
@@ -29,17 +43,23 @@ export const Brand = Schema.Trimmed.check(
 
 export type Brand = typeof Brand.Type;
 
-export const Attribution = Schema.Literal(ATTRIBUTION);
+export const Attribution = Schema.Trimmed.check(
+  Schema.isNonEmpty(),
+  Schema.isMaxLength(ATTRIBUTION_MAX_LENGTH),
+);
+
+export type Attribution = typeof Attribution.Type;
 
 export class CatalogProduct extends Schema.TaggedClass<
   CatalogProduct,
   { readonly catalogProduct: unique symbol }
 >()("CatalogProduct", {
-  barcode: Barcode,
+  barcode: CatalogCode,
   name: ProductName,
   brand: Schema.NullOr(Brand),
   nutritionBasis: NutritionBasis,
   nutritionValues: NutritionValues,
   servings: Schema.Array(Serving),
+  verified: Schema.Boolean,
   attribution: Attribution,
 }) {}
