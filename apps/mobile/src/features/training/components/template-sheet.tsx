@@ -1,259 +1,139 @@
-import { createTemplate } from "@body-os/client-runtime/training";
+import { createTemplate, updateTemplate } from "@body-os/client-runtime/training";
 import type { Exercise } from "@body-os/domain/training/exercise";
-import { MAX_TARGET_SETS, TemplateExercise, TemplateName } from "@body-os/domain/training/template";
+import { TemplateName } from "@body-os/domain/training/template";
+import type { Template } from "@body-os/domain/training/template";
 import { useAtom } from "@effect/atom-react";
 import { Exit, Option, Schema } from "effect";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
-import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { ExerciseCatalogList } from "./exercise-catalog-list.tsx";
+import { plansOf, targetsOf } from "../workout-plan.ts";
+import { Field, StatusLine } from "./controls.tsx";
+import type { Status } from "./controls.tsx";
+import { ExercisePlanEditor } from "./exercise-plan-editor.tsx";
 import { failureReason } from "./training-failure.ts";
+import { SheetModal, TrainingSheet } from "./training-sheet.tsx";
+import { WatchPreview } from "./watch-preview.tsx";
 
-const DEFAULT_TARGET = {
-  targetSets: 3,
-  targetRepsMin: 8,
-  targetRepsMax: 12,
-  targetRir: 2,
-} as const;
+const TEST_ID = "training-template";
 
-type PlannedExercise = { readonly exercise: Exercise; readonly targetSets: number };
+const decodeName = Schema.decodeOption(TemplateName);
 
-const Stepper = ({
-  label,
-  onPress,
-  disabled,
-  accessibilityLabel,
-  testID,
-}: {
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly disabled: boolean;
-  readonly accessibilityLabel: string;
-  readonly testID: string;
-}) => (
-  <Pressable
-    className="size-11 items-center justify-center rounded-full bg-surface-quiet active:opacity-70 disabled:opacity-40"
-    onPress={onPress}
-    disabled={disabled}
-    hitSlop={4}
-    accessibilityRole="button"
-    accessibilityLabel={accessibilityLabel}
-    accessibilityState={{ disabled }}
-    testID={testID}
-  >
-    <Text className="font-sans-medium text-[18px] leading-6 text-ink-primary">{label}</Text>
-  </Pressable>
-);
-
-const PlannedRow = ({
-  planned,
-  onChangeSets,
-}: {
-  readonly planned: PlannedExercise;
-  readonly onChangeSets: (targetSets: number) => void;
-}) => {
-  const { exercise, targetSets } = planned;
-
-  return (
-    <View
-      className="flex-row items-center gap-3"
-      testID={`training-template-planned-${exercise.id}`}
-    >
-      <View className="flex-1">
-        <Typography variant="label">{exercise.name}</Typography>
-        <Typography variant="caption" numeric>
-          {m.training_template_target({
-            sets: targetSets,
-            min: DEFAULT_TARGET.targetRepsMin,
-            max: DEFAULT_TARGET.targetRepsMax,
-            rir: DEFAULT_TARGET.targetRir,
-          })}
-        </Typography>
-      </View>
-      <Stepper
-        label="−"
-        onPress={() => onChangeSets(targetSets - 1)}
-        disabled={false}
-        accessibilityLabel={m.training_template_sets_less({ name: exercise.name })}
-        testID={`training-template-sets-less-${exercise.id}`}
-      />
-      <Stepper
-        label="+"
-        onPress={() => onChangeSets(targetSets + 1)}
-        disabled={targetSets >= MAX_TARGET_SETS}
-        accessibilityLabel={m.training_template_sets_more({ name: exercise.name })}
-        testID={`training-template-sets-more-${exercise.id}`}
-      />
-    </View>
-  );
-};
-
-const templateExerciseOf = ({ exercise, targetSets }: PlannedExercise) =>
-  TemplateExercise.make({
-    exerciseId: exercise.id,
-    targetSets,
-    targetRepsMin: DEFAULT_TARGET.targetRepsMin,
-    targetRepsMax: DEFAULT_TARGET.targetRepsMax,
-    targetRir: DEFAULT_TARGET.targetRir,
-  });
-
-const TemplateForm = ({
-  catalog,
-  onClose,
-}: {
+type TemplateFormProps = {
+  readonly template: Option.Option<Template>;
   readonly catalog: ReadonlyArray<Exercise>;
   readonly onClose: () => void;
-}) => {
-  const [name, setName] = useState("");
-  const [planned, setPlanned] = useState<ReadonlyArray<PlannedExercise>>([]);
-  const [notice, setNotice] = useState<string | undefined>(undefined);
-  const [saving, save] = useAtom(createTemplate, { mode: "promiseExit" });
+};
+
+const TemplateForm = ({ template, catalog, onClose }: TemplateFormProps) => {
   const haptics = useHaptics();
 
-  const pick = (exercise: Exercise) => {
-    haptics.selection();
-    setPlanned((current) =>
-      current.some((entry) => entry.exercise.id === exercise.id)
-        ? current.filter((entry) => entry.exercise.id !== exercise.id)
-        : [...current, { exercise, targetSets: DEFAULT_TARGET.targetSets }],
-    );
+  const [name, setName] = useState<string>(
+    Option.match(template, { onNone: () => "", onSome: (edited) => edited.name }),
+  );
+
+  const [plans, setPlans] = useState(() =>
+    Option.match(template, {
+      onNone: () => [],
+      onSome: ({ exercises }) => plansOf(exercises, catalog),
+    }),
+  );
+
+  const [status, setStatus] = useState<Status | undefined>(undefined);
+  const [creating, create] = useAtom(createTemplate, { mode: "promiseExit" });
+  const [updating, update] = useAtom(updateTemplate, { mode: "promiseExit" });
+  const saving = creating.waiting || updating.waiting;
+
+  const refuse = (text: string) => {
+    haptics.failure();
+    setStatus({ tone: "alert", text });
   };
 
-  const changeSets = (exercise: Exercise, targetSets: number) =>
-    setPlanned((current) =>
-      targetSets < 1
-        ? current.filter((entry) => entry.exercise.id !== exercise.id)
-        : current.map((entry) =>
-            entry.exercise.id === exercise.id ? { ...entry, targetSets } : entry,
-          ),
-    );
-
   const submit = async () => {
-    const templateName = Schema.decodeOption(TemplateName)(name.trim());
+    const templateName = decodeName(name.trim());
+    const exercises = targetsOf(plans);
 
-    if (Option.isNone(templateName) || planned.length === 0) {
-      haptics.failure();
-      setNotice(m.training_template_invalid());
+    if (Option.isNone(templateName) || plans.length === 0) {
+      refuse(m.training_template_invalid());
 
       return;
     }
 
-    setNotice(undefined);
+    if (Option.isNone(exercises)) {
+      refuse(m.training_plan_load_invalid());
 
-    const exit = await save({
-      name: templateName.value,
-      exercises: planned.map(templateExerciseOf),
+      return;
+    }
+
+    setStatus(undefined);
+
+    const content = { name: templateName.value, exercises: exercises.value };
+
+    const exit = await Option.match(template, {
+      onNone: () => create(content),
+      onSome: ({ id }) => update({ id, ...content }),
     });
 
-    if (Exit.isSuccess(exit)) {
-      haptics.success();
-      onClose();
+    if (Exit.isFailure(exit)) {
+      refuse(m.training_save_failed({ reason: failureReason(exit.cause) }));
 
       return;
     }
 
-    haptics.failure();
-    setNotice(m.training_save_failed({ reason: failureReason(exit.cause) }));
+    haptics.success();
+    onClose();
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-surface-quiet" behavior="padding">
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="gap-4 p-5 pb-12"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        testID="training-template-sheet"
-      >
-        <SheetHeader
-          title={m.training_template_sheet_title()}
-          closeLabel={m.training_close()}
-          onClose={onClose}
-          closeTestID="training-template-close"
-        />
-        <Card>
-          <Typography variant="label">{m.training_template_name()}</Typography>
-          <TextInput
-            className="min-h-11 rounded-[14px] bg-surface-quiet px-4 py-3 font-sans text-[15px] leading-5 text-ink-primary"
-            placeholderTextColorClassName="accent-ink-secondary"
-            value={name}
-            onChangeText={setName}
-            placeholder={m.training_template_name_placeholder()}
-            accessibilityLabel={m.training_template_name()}
-            returnKeyType="done"
-            testID="training-template-name"
+    <TrainingSheet
+      title={
+        Option.isNone(template)
+          ? m.training_template_sheet_title()
+          : m.training_template_sheet_edit_title()
+      }
+      onClose={onClose}
+      footer={
+        <>
+          <WatchPreview plans={plans} testID={`${TEST_ID}-watch`} />
+          <StatusLine status={status} testID={`${TEST_ID}-notice`} />
+          <PrimaryButton
+            label={saving ? m.training_template_saving() : m.training_template_save()}
+            onPress={() => void submit()}
+            disabled={saving}
+            testID={`${TEST_ID}-save`}
           />
-        </Card>
-        <Card testID="training-template-planned">
-          <Typography variant="label">{m.training_template_exercises()}</Typography>
-          {planned.length === 0 ? (
-            <Typography variant="caption">{m.training_template_exercises_empty()}</Typography>
-          ) : (
-            planned.map((entry) => (
-              <PlannedRow
-                key={entry.exercise.id}
-                planned={entry}
-                onChangeSets={(targetSets) => changeSets(entry.exercise, targetSets)}
-              />
-            ))
-          )}
-        </Card>
-        {notice === undefined ? undefined : (
-          <Typography
-            variant="body"
-            className="text-status-alert"
-            testID="training-template-notice"
-          >
-            {notice}
-          </Typography>
-        )}
-        <PrimaryButton
-          label={saving.waiting ? m.training_template_saving() : m.training_template_save()}
-          onPress={() => void submit()}
-          disabled={saving.waiting}
-          testID="training-template-save"
+        </>
+      }
+      testID={`${TEST_ID}-sheet`}
+    >
+      <Card>
+        <Typography variant="label">{m.training_template_name()}</Typography>
+        <Field
+          label={m.training_template_name()}
+          value={name}
+          onChange={setName}
+          placeholder={m.training_template_name_placeholder()}
+          testID={`${TEST_ID}-name`}
         />
-        <Typography variant="label" className="pt-2">
-          {m.training_catalog_title()}
-        </Typography>
-        <ExerciseCatalogList
-          catalog={catalog}
-          picked={planned.map((entry) => entry.exercise.id)}
-          onPick={pick}
-          testID="training-catalog"
-        />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </Card>
+      <ExercisePlanEditor plans={plans} onChange={setPlans} testID={TEST_ID} />
+    </TrainingSheet>
   );
 };
 
 type TemplateSheetProps = {
-  readonly catalog: ReadonlyArray<Exercise>;
   readonly open: boolean;
+  readonly template: Option.Option<Template>;
+  readonly catalog: ReadonlyArray<Exercise>;
   readonly onClose: () => void;
 };
 
-export const TemplateSheet = ({ catalog, open, onClose }: TemplateSheetProps) => (
-  <Modal
-    visible={open}
-    animationType="slide"
-    presentationStyle="pageSheet"
-    onRequestClose={onClose}
-  >
-    {open ? <TemplateForm catalog={catalog} onClose={onClose} /> : undefined}
-  </Modal>
+export const TemplateSheet = ({ open, ...form }: TemplateSheetProps) => (
+  <SheetModal open={open} onClose={form.onClose}>
+    <TemplateForm {...form} />
+  </SheetModal>
 );

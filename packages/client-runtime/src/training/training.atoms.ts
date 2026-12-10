@@ -17,7 +17,6 @@ import { Atom } from "effect/reactivity";
 import { clientRuntime } from "../atom-runtime/index.ts";
 import { TrainingClient } from "./training-client.ts";
 import type {
-  ExerciseFavouriteChange,
   ExerciseMappingChange,
   PlannedWorkoutChange,
   PlannedWorkoutMove,
@@ -118,10 +117,12 @@ export const updateExerciseMapping = clientRuntime.fn(
   { reactivityKeys: trainingExerciseKeys },
 );
 
-export const setExerciseFavourite = clientRuntime.fn(
-  (change: ExerciseFavouriteChange) =>
-    TrainingClient.use((client) => client.setExerciseFavourite(change)),
-  { reactivityKeys: trainingExerciseKeys },
+export const setExerciseFavourite = Atom.family((id: ExerciseId) =>
+  clientRuntime.fn(
+    (favourite: boolean) =>
+      TrainingClient.use((client) => client.setExerciseFavourite({ id, favourite })),
+    { reactivityKeys: trainingExerciseKeys },
+  ),
 );
 
 export const setWatchAlias = clientRuntime.fn(

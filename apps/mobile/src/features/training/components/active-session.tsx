@@ -1,13 +1,12 @@
 import { previousPerformance, templatePreviousPerformance } from "@body-os/client-runtime/training";
 import { Day } from "@body-os/domain/telemetry/day";
-import type { Exercise } from "@body-os/domain/training/exercise";
 import type { TemplateId } from "@body-os/domain/training/template";
 import type { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { DateTime, Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
-import { Modal, ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { decimalText } from "../../../shared/decimal.ts";
@@ -15,7 +14,6 @@ import { useHaptics } from "../../../shared/haptics.tsx";
 import { localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card, HeroCard } from "../../../shared/ui/card.tsx";
-import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import type { SessionUpload } from "../api/session-uploads.ts";
 import { finishStrengthSession } from "../api/training-storage.atoms.ts";
@@ -31,7 +29,7 @@ import {
   suggestionFor,
 } from "../session-draft.ts";
 import type { ExerciseDraft, SessionDraft, SetChange, SetDraft } from "../session-draft.ts";
-import { ExerciseCatalogList } from "./exercise-catalog-list.tsx";
+import { ExercisePickerSheet } from "./exercise-picker-sheet.tsx";
 import { SetTileRow } from "./set-tile-row.tsx";
 import { failureReason } from "./training-failure.ts";
 
@@ -150,61 +148,14 @@ const FromExercise = (props: {
   return <ExerciseCard {...props} previous={previous} />;
 };
 
-const ExercisePicker = ({
-  catalog,
-  open,
-  onPick,
-  onClose,
-}: {
-  readonly catalog: ReadonlyArray<Exercise>;
-  readonly open: boolean;
-  readonly onPick: (exercise: Exercise) => void;
-  readonly onClose: () => void;
-}) => (
-  <Modal
-    visible={open}
-    animationType="slide"
-    presentationStyle="pageSheet"
-    onRequestClose={onClose}
-  >
-    {open ? (
-      <ScrollView
-        className="flex-1 bg-surface-quiet"
-        contentContainerClassName="gap-4 p-5 pb-12"
-        testID="training-picker-sheet"
-      >
-        <SheetHeader
-          title={m.training_picker_title()}
-          closeLabel={m.training_close()}
-          onClose={onClose}
-          closeTestID="training-picker-close"
-        />
-        <ExerciseCatalogList
-          catalog={catalog}
-          picked={[]}
-          onPick={onPick}
-          testID="training-picker"
-        />
-      </ScrollView>
-    ) : undefined}
-  </Modal>
-);
-
 type ActiveSessionProps = {
   readonly draft: SessionDraft;
-  readonly catalog: ReadonlyArray<Exercise>;
   readonly onChange: (draft: SessionDraft) => void;
   readonly onDiscard: () => void;
   readonly onSaved: (upload: SessionUpload) => void;
 };
 
-export const ActiveSession = ({
-  draft,
-  catalog,
-  onChange,
-  onDiscard,
-  onSaved,
-}: ActiveSessionProps) => {
+export const ActiveSession = ({ draft, onChange, onDiscard, onSaved }: ActiveSessionProps) => {
   const [invalidKey, setInvalidKey] = useState<Option.Option<number>>(Option.none());
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
@@ -329,12 +280,11 @@ export const ActiveSession = ({
           testID="training-session-discard"
         />
       </View>
-      <ExercisePicker
-        catalog={catalog}
+      <ExercisePickerSheet
         open={picking}
-        onPick={(exercise) => {
-          haptics.selection();
-          onChange(addExercise(draft, exercise));
+        multiple={false}
+        onPick={(picked) => {
+          onChange(picked.reduce(addExercise, draft));
           setPicking(false);
         }}
         onClose={() => setPicking(false)}

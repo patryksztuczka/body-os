@@ -1,4 +1,5 @@
 import { Day } from "@body-os/domain/telemetry/day";
+import { estimateE1rm } from "@body-os/domain/training/e1rm";
 import { Exercise, ExerciseId, ExerciseName } from "@body-os/domain/training/exercise";
 import { MAX_LOAD_KG, MAX_RIR, Reps } from "@body-os/domain/training/set";
 import type { LoggedSet } from "@body-os/domain/training/set";
@@ -6,7 +7,7 @@ import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/str
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Schema } from "effect";
 
-import { e1rmProgression, estimateE1rm, topE1rm } from "./e1rm.ts";
+import { e1rmProgression, topE1rm } from "./e1rm.ts";
 
 const squat = new Exercise({
   id: ExerciseId.make("00000000-0000-4000-8000-000000000001"),

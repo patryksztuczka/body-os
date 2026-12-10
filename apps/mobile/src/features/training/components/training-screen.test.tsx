@@ -2,43 +2,45 @@ import { Connectivity } from "@body-os/client-runtime/connectivity";
 import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
 import { TrainingUnavailableError } from "@body-os/client-runtime/training";
 import { Day } from "@body-os/domain/telemetry/day";
-import { StrengthSessionId } from "@body-os/domain/training/strength-session";
+import { DraftIssue, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { useAtomMount } from "@effect/atom-react";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { Effect, Layer, Stream, SubscriptionRef } from "effect";
+import { act, screen, waitFor } from "@testing-library/react";
+import { DateTime, Effect, Layer, Stream, SubscriptionRef } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { HapticsProvider } from "../../../shared/haptics.tsx";
 import type { HapticFeedback } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
-import { renderSignedIn } from "../../../test/render.tsx";
+import { recordingHaptics, renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
+import { TrainingLocalStore } from "../api/training-sqlite.ts";
 import { sessionUploadSync } from "../api/training-storage.atoms.ts";
 import { layerWithTrainingStorage } from "../api/training-storage.ts";
 import {
   bench,
   cockpit,
+  plannedWorkoutOf,
   row,
   squat,
+  strengthSessionOf,
   templateOf,
   trainingInMemory,
 } from "../testing/training-in-memory.ts";
+import { Training } from "../testing/training-stack.tsx";
 import { layerMemory } from "../testing/training-storage-in-memory.ts";
-import { TrainingScreen } from "./training-screen.tsx";
+
+const benchTarget = TemplateExercise.make({
+  exerciseId: bench.id,
+  targetSets: 2,
+  targetRepsMin: 6,
+  targetRepsMax: 8,
+  targetRir: 2,
+});
 
 const upper = templateOf("00000000-0000-4000-9000-000000000009", {
   name: TemplateName.make("Góra A"),
-  exercises: [
-    TemplateExercise.make({
-      exerciseId: bench.id,
-      targetSets: 2,
-      targetRepsMin: 6,
-      targetRepsMax: 8,
-      targetRir: 2,
-    }),
-  ],
+  exercises: [benchTarget],
 });
 
 const benchBefore = new PreviousPerformance({
@@ -52,47 +54,26 @@ const benchBefore = new PreviousPerformance({
   topE1rm: 102,
 });
 
-const recordingHaptics = () => {
-  const felt: Array<keyof HapticFeedback> = [];
-
-  return {
-    felt,
-    haptics: {
-      selection: () => felt.push("selection"),
-      success: () => felt.push("success"),
-      failure: () => felt.push("failure"),
-    },
-  };
-};
-
 const renderTraining = (
-  memory: ReturnType<typeof trainingInMemory>,
+  memory: Pick<ReturnType<typeof trainingInMemory>, "training">,
   {
-    haptics = recordingHaptics().haptics,
+    haptics,
     getDailyCockpit = () => Effect.succeed(cockpit()),
   }: {
     readonly haptics?: HapticFeedback;
     readonly getDailyCockpit?: DiagnosticsClientApi["getDailyCockpit"];
   } = {},
 ) =>
-  renderSignedIn(
-    <HapticsProvider value={haptics}>
-      <TrainingScreen />
-    </HapticsProvider>,
+  renderWithHaptics(
+    <Training />,
     clientsWith({}, { ...noDiagnostics, getDailyCockpit }, memory.training),
+    haptics,
   );
 
-const tap = async (testID: string) => {
-  await act(async () => {
-    fireEvent.click(screen.getByTestId(testID));
-  });
-};
-
-const type = (testID: string, value: string) =>
-  fireEvent.change(screen.getByTestId(testID), { target: { value } });
+const openTab = (tab: "templates" | "exercises") => tap(`training-tabs-${tab}`);
 
 describe("TrainingScreen", () => {
-  it("shows the recovery signal, no Templates yet and an empty week", async () => {
+  it("shows the recovery signal, an empty day and week, and no Templates yet", async () => {
     const asked: Array<Day> = [];
 
     renderTraining(trainingInMemory(), {
@@ -116,8 +97,12 @@ describe("TrainingScreen", () => {
     );
     expect(screen.getByText("Utrzymaj ciężar, zrób o 25–30% mniej serii roboczych.")).toBeTruthy();
     expect(screen.getByText("Połóż się dziś wcześniej.")).toBeTruthy();
-    expect(await screen.findByTestId("training-templates-empty")).toBeTruthy();
+    expect(await screen.findByTestId("training-day-empty")).toBeTruthy();
     expect(await screen.findByTestId("training-volume-empty")).toBeTruthy();
+    expect(screen.queryByTestId("training-recovery-adjust")).toBeNull();
+
+    await tap("training-tabs-templates");
+    expect(await screen.findByTestId("training-templates-empty")).toBeTruthy();
   });
 
   it("stays quiet when the watch has no data for today", async () => {
@@ -134,7 +119,7 @@ describe("TrainingScreen", () => {
   it("holds the recovery banner's place while the Daily Cockpit loads", async () => {
     renderTraining(trainingInMemory(), { getDailyCockpit: () => Effect.never });
 
-    expect(await screen.findByTestId("training-templates-empty")).toBeTruthy();
+    expect(await screen.findByTestId("training-day-empty")).toBeTruthy();
     expect(screen.getByTestId("training-recovery-loading")).toBeTruthy();
     expect(screen.queryByTestId("training-recovery-title")).toBeNull();
   });
@@ -148,14 +133,14 @@ describe("TrainingScreen", () => {
     });
 
     expect(await screen.findByTestId("training-skeleton")).toBeTruthy();
-    expect(screen.queryByTestId("training-templates")).toBeNull();
+    expect(screen.queryByTestId("training-tabs")).toBeNull();
   });
 
   it("creates a Template from the Exercise Catalog with its target Sets", async () => {
     const memory = trainingInMemory();
 
     renderTraining(memory);
-    await screen.findByTestId("training-templates-empty");
+    await openTab("templates");
     await tap("training-template-new");
 
     await tap("training-template-save");
@@ -164,14 +149,17 @@ describe("TrainingScreen", () => {
     );
 
     type("training-template-name", "  Nogi ");
-    await tap(`training-catalog-${squat.id}`);
-    await tap(`training-catalog-${row.id}`);
-    await tap(`training-catalog-${row.id}`);
-    await tap(`training-template-sets-more-${squat.id}`);
-
-    expect(screen.getByTestId(`training-catalog-${squat.id}`).getAttribute("aria-checked")).toBe(
+    await tap("training-template-add");
+    await screen.findByTestId(`training-picker-${squat.id}`);
+    await tap(`training-picker-${squat.id}`);
+    await tap(`training-picker-${row.id}`);
+    await tap(`training-picker-${row.id}`);
+    expect(screen.getByTestId(`training-picker-${squat.id}`).getAttribute("aria-checked")).toBe(
       "true",
     );
+    await tap("training-picker-add");
+    await tap("training-template-exercise-1-open");
+    await tap("training-template-exercise-1-sets-more");
 
     await tap("training-template-save");
 
@@ -201,6 +189,7 @@ describe("TrainingScreen", () => {
   it("removes a Template after a second tap", async () => {
     renderTraining(trainingInMemory({ templates: [upper] }));
 
+    await openTab("templates");
     await screen.findByText("Góra A");
     await tap(`training-template-remove-${upper.id}`);
     expect(screen.getByText("Usunąć szablon Góra A?")).toBeTruthy();
@@ -214,6 +203,7 @@ describe("TrainingScreen", () => {
     const { felt, haptics } = recordingHaptics();
 
     renderTraining(memory, { haptics });
+    await openTab("templates");
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
 
@@ -271,10 +261,8 @@ describe("TrainingScreen", () => {
         Effect.fail(new TrainingUnavailableError({ reason: "connection refused" })),
     });
 
-    renderSignedIn(
-      <HapticsProvider value={recordingHaptics().haptics}>
-        <TrainingScreen />
-      </HapticsProvider>,
+    renderWithHaptics(
+      <Training />,
       layerWithTrainingStorage(
         unreachable,
         Layer.mergeAll(
@@ -284,6 +272,7 @@ describe("TrainingScreen", () => {
       ),
     );
 
+    await openTab("templates");
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
     await screen.findByText("Poprzednio 2 gru: 80 × 8, 82,5 × 6");
@@ -303,13 +292,11 @@ describe("TrainingScreen", () => {
     const Uploading = () => {
       useAtomMount(sessionUploadSync);
 
-      return <TrainingScreen />;
+      return <Training />;
     };
 
-    renderSignedIn(
-      <HapticsProvider value={recordingHaptics().haptics}>
-        <Uploading />
-      </HapticsProvider>,
+    renderWithHaptics(
+      <Uploading />,
       layerWithTrainingStorage(
         clientsWith({}, noDiagnostics, memory.training),
         Layer.mergeAll(
@@ -319,6 +306,7 @@ describe("TrainingScreen", () => {
       ),
     );
 
+    await openTab("templates");
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
     await screen.findByText("Poprzednio 2 gru: 80 × 8, 82,5 × 6");
@@ -344,9 +332,10 @@ describe("TrainingScreen", () => {
     const { felt, haptics } = recordingHaptics();
 
     renderTraining(memory, { haptics });
-    await screen.findByTestId("training-templates-empty");
+    await screen.findByTestId("training-day-empty");
     await tap("training-ad-hoc-start");
     await tap("training-session-add-exercise");
+    await screen.findByTestId(`training-picker-${squat.id}`);
     await tap(`training-picker-${squat.id}`);
 
     expect(screen.getByText("Przysiad ze sztangą")).toBeTruthy();
@@ -364,6 +353,130 @@ describe("TrainingScreen", () => {
 
     await tap("training-session-discard");
     await tap("training-session-discard");
-    expect(await screen.findByTestId("training-templates")).toBeTruthy();
+    expect(await screen.findByTestId("training-calendar")).toBeTruthy();
+  });
+
+  it("takes a quarter of the sets off today's Planned Workout with one tap", async () => {
+    const now = dayOf(localNow());
+
+    const planned = plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
+      day: now,
+      title: "Góra A",
+      exercises: [{ ...benchTarget, suggestedLoadKg: 80 }],
+    });
+
+    const memory = trainingInMemory({ plannedWorkouts: [planned] });
+    const { felt, haptics } = recordingHaptics();
+
+    renderTraining(memory, {
+      haptics,
+      getDailyCockpit: () => Effect.succeed(cockpit({ severity: "alert", headline: "Zmęczenie" })),
+    });
+
+    expect((await screen.findByTestId("training-recovery-adjust")).textContent).toBe(
+      "Dostosuj dzisiejszy trening (-25% serii)",
+    );
+    await tap("training-recovery-adjust");
+
+    expect(memory.adjusted).toStrictEqual([planned.id]);
+    expect(felt.at(-1)).toBe("success");
+    expect((await screen.findByTestId("training-recovery-outcome")).textContent).toBe(
+      "Dzisiejszy trening ma teraz mniej serii.",
+    );
+    await waitFor(() => expect(screen.queryByTestId("training-recovery-adjust")).toBeNull());
+    expect(await screen.findByText("Wariant lżejszy")).toBeTruthy();
+  });
+
+  it("offers no lighter variant when recovery is normal", async () => {
+    renderTraining(
+      trainingInMemory({
+        plannedWorkouts: [
+          plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
+            day: dayOf(localNow()),
+            title: "Góra A",
+            exercises: [{ ...benchTarget, suggestedLoadKg: 80 }],
+          }),
+        ],
+      }),
+    );
+
+    expect(await screen.findByTestId("training-recovery-ok")).toBeTruthy();
+    expect(await screen.findByText("Góra A")).toBeTruthy();
+    expect(screen.queryByTestId("training-recovery-adjust")).toBeNull();
+  });
+
+  it("opens a Workout Draft from its banner and lists what to check", async () => {
+    const draft = strengthSessionOf("00000000-0000-4000-a000-000000000031", {
+      day: Day.make("2026-12-05"),
+      exercises: [],
+      status: "draft",
+      draftReview: {
+        detectedExercises: [
+          {
+            position: 0,
+            garminCategory: null,
+            garminExerciseName: null,
+            exerciseId: bench.id,
+            sets: [{ kind: "working", load: 0, reps: 8, rir: null }],
+          },
+        ],
+        issues: [
+          DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: 1 }),
+          DraftIssue.cases.SkippedPlannedExercise.make({ exerciseId: squat.id }),
+        ],
+      },
+    });
+
+    renderTraining(trainingInMemory({ drafts: [draft] }));
+
+    expect((await screen.findByTestId(`training-draft-${draft.id}-title`)).textContent).toBe(
+      "Szkic z zegarka · 2 rzeczy do sprawdzenia",
+    );
+    await tap(`training-draft-${draft.id}`);
+
+    expect((await screen.findByTestId("training-draft-review-issue-1")).textContent).toBe(
+      "Wyciskanie sztangi na ławce płaskiej, seria 1: brak ciężaru",
+    );
+    expect(textOf("training-draft-review-issue-2")).toBe(
+      "Przysiad ze sztangą: było w planie, nie ma na zegarku",
+    );
+  });
+
+  it("counts the Strength Sessions waiting on the phone and says why in Polish", async () => {
+    const waiting = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const store = yield* TrainingLocalStore;
+
+        for (const startedAt of ["2026-12-04T17:00:00.000Z", "2026-12-05T17:00:00.000Z"]) {
+          yield* store.enqueueSessionWrite({
+            day: Day.make(startedAt.slice(0, 10)),
+            startedAt: DateTime.makeUnsafe(startedAt),
+            exercises: [{ exerciseId: bench.id, sets: [{ load: 80, reps: 8 }] }],
+          });
+        }
+
+        const [first] = yield* store.listPendingSessionWrites;
+
+        if (first !== undefined) {
+          yield* store.recordPendingSessionWriteError(first.seq, "ExerciseNotFoundError");
+        }
+      }),
+    );
+
+    renderWithHaptics(
+      <Training />,
+      layerWithTrainingStorage(
+        clientsWith({}, noDiagnostics, trainingInMemory().training),
+        Layer.mergeAll(
+          waiting.pipe(Layer.provideMerge(layerMemory)),
+          Layer.succeed(Connectivity, Connectivity.of({ online: Stream.make(false) })),
+        ),
+      ),
+    );
+
+    expect((await screen.findByTestId("training-pending")).textContent).toBe(
+      "2 treningi czekają na wysłanie",
+    );
+    expect(textOf("training-pending-reason")).toBe("Ostatnia próba: nie ma już takiego ćwiczenia.");
   });
 });

@@ -55,6 +55,9 @@ export const noDiagnostics: Partial<DiagnosticsClientApi> = {
 const nothingTrained: Partial<TrainingClientApi> = {
   listExercises: () => Effect.succeed([]),
   listTemplates: Effect.succeed([]),
+  listPlannedWorkouts: () => Effect.succeed([]),
+  listWorkoutDrafts: Effect.succeed([]),
+  listWatchAliases: Effect.succeed([]),
   getTrainingLoad: () =>
     Effect.succeed(
       new TrainingLoad({

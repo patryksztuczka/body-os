@@ -17,6 +17,7 @@ import {
   NutritionFlows,
 } from "../features/nutrition/index.ts";
 import { MetricHistoryScreen } from "../features/today/index.ts";
+import { ExerciseDetailScreen, WorkoutDraftReviewScreen } from "../features/training/index.ts";
 import { SessionAtoms } from "./session-atoms.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
@@ -71,6 +72,16 @@ export const RootStack = createNativeStackNavigator({
     CircumferencesHistory: {
       if: useIsSignedIn,
       screen: CircumferencesHistoryScreen,
+      options: { headerShown: false },
+    },
+    ExerciseDetail: {
+      if: useIsSignedIn,
+      screen: ExerciseDetailScreen,
+      options: { headerShown: false },
+    },
+    WorkoutDraftReview: {
+      if: useIsSignedIn,
+      screen: WorkoutDraftReviewScreen,
       options: { headerShown: false },
     },
   },

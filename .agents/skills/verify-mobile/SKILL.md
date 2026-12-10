@@ -69,7 +69,7 @@ Then open the feature file for what you changed and follow its steps:
 - [features/check-in.md](features/check-in.md): the daily check-in sheet on Dziś
 - [features/today-and-analysis.md](features/today-and-analysis.md): the Daily Cockpit on Dziś, "Pokaż liczby", Experiment Adherence, and Analiza's Wzorce and Eksperyment
 - [features/nutrition.md](features/nutrition.md): the Jedzenie tab, browsing Food Days, a Meal, editing and deleting a Food Entry with undo, closing and reopening a Day
-- [features/training.md](features/training.md): the Trening tab, the recovery signal, Templates, logging Sets and the Weekly Volume
+- [features/training.md](features/training.md): the Trening tab, the recovery signal, the calendar, Templates, the Exercise Catalog, logging Sets, the Weekly Volume and the watch sheet
 
 Select controls by `id="<testID>"`. Every control in `apps/mobile/src` has one (the `@body-os/frontend/accessible-controls` lint rule, [mobile.md](../../../docs/operations/mobile.md#accessibility-and-test-ids)); read them from the screen's source or from `snapshot -i`. A ref like `@e3` comes from your own latest snapshot and goes stale after every change on the screen. Every relaunch needs the same `--metro-port` and `--launch-url`. After a JavaScript change, `pnpm -s device metro reload --session "$SESSION"` loads it without a rebuild.
 
@@ -109,5 +109,6 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **A sheet that ignores every tap after a reload.** `metro reload` while a page sheet is open leaves the native sheet on screen without its JavaScript. Relaunch with `open --relaunch` instead.
 - **An edit that never reaches the app.** Metro started with `CI=1`, for example to run it in the background, prints "reloads are disabled" and serves the first bundle until it restarts. Start it without `CI`, or restart it after each edit.
 - **A reload right after `git checkout` of app files** can serve a bundle that mixes old and new modules, such as "Service not found" for a client the new code added. Wait a few seconds after the checkout, then relaunch.
+- **Black blocks in the corner of a very tall card.** iOS fails to draw the `boxShadow` of `Card` when it holds a long list. Put the list in a plain `bg-surface-card` view without the shadow.
 
 When you find a new one, add it here in one line with how to see it.

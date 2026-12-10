@@ -1,22 +1,72 @@
-import type { TrainingClientError } from "@body-os/client-runtime/training";
+import type { TrainingClientError, WorkoutSyncError } from "@body-os/client-runtime/training";
+import type {
+  ExerciseAlreadyMappedError,
+  ExerciseNameTakenError,
+  ExerciseNotFoundError,
+  ExerciseWatchAliasNotFoundError,
+  GarminExerciseTakenError,
+  PlannedWorkoutNotFoundError,
+  StrengthSessionNotFoundError,
+  TemplateNotFoundError,
+  WorkoutDraftNotFoundError,
+} from "@body-os/domain/training/training.errors";
 import { Cause, Match, Option } from "effect";
 
 import { m } from "../../../paraglide/messages.js";
 
-type SaveFailure =
+export type TrainingFailure =
   | TrainingClientError
-  | { readonly _tag: "ExerciseNotFoundError" }
-  | { readonly _tag: "TemplateNotFoundError" }
-  | { readonly _tag: "PlannedWorkoutNotFoundError" }
-  | { readonly _tag: "ExerciseNameTakenError" };
+  | WorkoutSyncError
+  | ExerciseAlreadyMappedError
+  | ExerciseNameTakenError
+  | ExerciseNotFoundError
+  | ExerciseWatchAliasNotFoundError
+  | GarminExerciseTakenError
+  | PlannedWorkoutNotFoundError
+  | StrengthSessionNotFoundError
+  | TemplateNotFoundError
+  | WorkoutDraftNotFoundError;
 
-export const failureReason = (cause: Cause.Cause<SaveFailure>): string =>
+const reasons: Record<TrainingFailure["_tag"], () => string> = {
+  TrainingUnavailableError: m.training_failure_unavailable,
+  UnauthorizedError: m.auth_session_expired,
+  ExerciseAlreadyMappedError: m.training_failure_already_mapped,
+  ExerciseNameTakenError: m.training_failure_name_taken,
+  ExerciseNotFoundError: m.training_failure_exercise_not_found,
+  ExerciseWatchAliasNotFoundError: m.training_failure_alias_not_found,
+  GarminExerciseTakenError: m.training_failure_garmin_taken,
+  PlannedWorkoutNotFoundError: m.training_failure_planned_not_found,
+  StrengthSessionNotFoundError: m.training_failure_session_not_found,
+  TemplateNotFoundError: m.training_failure_template_not_found,
+  WorkoutDraftNotFoundError: m.training_failure_draft_not_found,
+  WorkoutSyncAuthError: m.training_failure_sync_auth,
+  WorkoutSyncUnavailableError: m.training_failure_sync_unavailable,
+  WorkoutSyncValidationError: m.training_failure_sync_refused,
+};
+
+export const reasonOf = ({ _tag }: TrainingFailure): string => reasons[_tag]();
+
+export const failureReason = (cause: Cause.Cause<TrainingFailure>): string =>
   Option.match(Cause.findErrorOption(cause), {
-    onNone: () => String(Cause.squash(cause)),
-    onSome: (error) =>
-      Match.value(error).pipe(
-        Match.tag("TrainingUnavailableError", ({ reason }) => reason),
-        Match.tag("UnauthorizedError", () => m.auth_session_expired()),
-        Match.orElse(({ _tag }) => _tag),
-      ),
+    onNone: m.training_failure_unexpected,
+    onSome: reasonOf,
   });
+
+const isKnownTag = (text: string): text is TrainingFailure["_tag"] => Object.hasOwn(reasons, text);
+
+export const uploadFailureReason = (lastError: string): string =>
+  isKnownTag(lastError) ? reasons[lastError]() : m.training_failure_unavailable();
+
+export const watchRefusalReason = (syncError: string): string =>
+  Match.value(syncError).pipe(
+    Match.when(
+      (text) => text.startsWith("Not linked to a Garmin exercise"),
+      m.training_refusal_not_linked,
+    ),
+    Match.when((text) => text.includes("the watch holds at most"), m.training_refusal_too_long),
+    Match.when(
+      (text) => text.includes("no longer exists in Garmin Connect"),
+      m.training_refusal_deleted,
+    ),
+    Match.orElse(() => m.training_refusal_other()),
+  );

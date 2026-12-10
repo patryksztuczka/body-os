@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { PanResponder, StyleSheet, Text, View } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
@@ -45,9 +45,25 @@ type AreaTrendChartProps = {
   readonly showStems?: boolean;
   readonly showDots?: boolean;
   readonly fadeLeftEdge?: boolean;
+  readonly selectedIndex?: number;
+  readonly onSelectIndex?: (index: number) => void;
   readonly formatTick: (value: number) => string;
   readonly accessibilityLabel: string;
   readonly testID?: string;
+};
+
+const nearestIndex = (points: ReadonlyArray<ChartPoint>, x: number) => {
+  let nearest = -1;
+  let distance = Number.POSITIVE_INFINITY;
+
+  for (const [index, point] of points.entries()) {
+    if (Math.abs(point.x - x) < distance) {
+      nearest = index;
+      distance = Math.abs(point.x - x);
+    }
+  }
+
+  return nearest;
 };
 
 export const AreaTrendChart = ({
@@ -58,6 +74,8 @@ export const AreaTrendChart = ({
   showStems = false,
   showDots = false,
   fadeLeftEdge = false,
+  selectedIndex,
+  onSelectIndex,
   formatTick,
   accessibilityLabel,
   testID,
@@ -127,7 +145,25 @@ export const AreaTrendChart = ({
     });
   }, [points, showStems, xOfT, yOfValue]);
 
-  const last = mappedPoints.at(-1);
+  const markedIndex = selectedIndex ?? mappedPoints.length - 1;
+  const marked = mappedPoints[markedIndex];
+
+  const touch = useMemo(() => {
+    if (onSelectIndex === undefined) return undefined;
+
+    const select = (x: number) => {
+      const index = nearestIndex(mappedPoints, x);
+
+      if (index !== -1) onSelectIndex(index);
+    };
+
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, { dx, dy }) => Math.abs(dx) > Math.abs(dy),
+      onPanResponderGrant: ({ nativeEvent }) => select(nativeEvent.locationX),
+      onPanResponderMove: ({ nativeEvent }) => select(nativeEvent.locationX),
+    });
+  }, [mappedPoints, onSelectIndex]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const measured = Math.round(event.nativeEvent.layout.width);
@@ -137,6 +173,7 @@ export const AreaTrendChart = ({
 
   return (
     <View
+      {...touch?.panHandlers}
       style={{ height: svgHeight + 24 }}
       onLayout={onLayout}
       accessible
@@ -211,9 +248,8 @@ export const AreaTrendChart = ({
         )}
 
         {showDots
-          ? mappedPoints
-              .slice(0, -1)
-              .map((point, index) => (
+          ? mappedPoints.map((point, index) =>
+              index === markedIndex ? undefined : (
                 <Circle
                   key={`dot-${String(index)}`}
                   cx={point.x}
@@ -223,15 +259,22 @@ export const AreaTrendChart = ({
                   stroke={palette.tintPrimary}
                   strokeWidth={1.75}
                 />
-              ))
+              ),
+            )
           : undefined}
 
-        {last === undefined ? undefined : (
+        {marked === undefined ? undefined : (
           <>
-            <Circle cx={last.x} cy={last.y} r={11} fill={palette.tintPrimary} fillOpacity={0.14} />
             <Circle
-              cx={last.x}
-              cy={last.y}
+              cx={marked.x}
+              cy={marked.y}
+              r={11}
+              fill={palette.tintPrimary}
+              fillOpacity={0.14}
+            />
+            <Circle
+              cx={marked.x}
+              cy={marked.y}
               r={5.25}
               fill={palette.surfaceCard}
               stroke={palette.tintPrimary}

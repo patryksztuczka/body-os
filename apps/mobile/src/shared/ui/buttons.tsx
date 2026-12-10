@@ -1,3 +1,4 @@
+import { cn } from "@body-os/ui/lib/utils";
 import { Pressable, Text } from "react-native";
 
 type ButtonProps = {
@@ -21,9 +22,22 @@ export const PrimaryButton = ({ label, onPress, testID, disabled = false }: Butt
   </Pressable>
 );
 
-export const QuietButton = ({ label, onPress, testID, disabled = false }: ButtonProps) => (
+const quietSurfaces = { quiet: "bg-surface-quiet", card: "bg-surface-card" } as const;
+
+type QuietButtonProps = ButtonProps & { readonly surface?: keyof typeof quietSurfaces };
+
+export const QuietButton = ({
+  label,
+  onPress,
+  testID,
+  disabled = false,
+  surface = "quiet",
+}: QuietButtonProps) => (
   <Pressable
-    className="min-h-11 items-center justify-center rounded-full bg-surface-quiet px-5 py-2.5 active:opacity-70 disabled:opacity-50"
+    className={cn(
+      "min-h-11 items-center justify-center rounded-full px-5 py-2.5 active:opacity-70 disabled:opacity-50",
+      quietSurfaces[surface],
+    )}
     onPress={onPress}
     disabled={disabled}
     hitSlop={4}

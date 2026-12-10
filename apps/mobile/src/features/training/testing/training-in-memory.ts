@@ -1,17 +1,42 @@
-import type { TrainingClientApi } from "@body-os/client-runtime/training";
+import type {
+  ExerciseMappingChange,
+  PlannedWorkoutChange,
+  PlannedWorkoutMove,
+  PlannedWorkoutRemoval,
+  TemplateUpdate,
+  TrainingClientApi,
+  WatchPull,
+  WatchPush,
+} from "@body-os/client-runtime/training";
 import { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
 import type { Severity } from "@body-os/domain/diagnostics/diagnostics";
 import { DiagnosticRuleId, Finding } from "@body-os/domain/diagnostics/diagnostics";
 import { Day } from "@body-os/domain/telemetry/day";
-import { Exercise, ExerciseId, ExerciseName } from "@body-os/domain/training/exercise";
+import {
+  EnglishExerciseName,
+  Exercise,
+  ExerciseId,
+  ExerciseName,
+  GarminCategory,
+  GarminExerciseName,
+} from "@body-os/domain/training/exercise";
+import type { NewExercise } from "@body-os/domain/training/exercise";
 import {
   PlannedWorkout,
   PlannedWorkoutId,
   WorkoutTitle,
 } from "@body-os/domain/training/planned-workout";
-import type { PlannedWorkoutExercise } from "@body-os/domain/training/planned-workout";
+import type {
+  NewPlannedWorkout,
+  PlannedWorkoutExercise,
+} from "@body-os/domain/training/planned-workout";
 import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
+import {
+  DEFAULT_SYNC_PREFERENCES,
+  TrainingSyncSettings,
+} from "@body-os/domain/training/sync-settings";
+import type { TrainingSyncPreferences } from "@body-os/domain/training/sync-settings";
 import { Template, TemplateId } from "@body-os/domain/training/template";
 import type { NewTemplate } from "@body-os/domain/training/template";
 import { TrainingLoad } from "@body-os/domain/training/training-load";
@@ -19,13 +44,27 @@ import type {
   MuscleGroupVolume,
   PreviousPerformance,
 } from "@body-os/domain/training/training-load";
+import {
+  PlannedWorkoutNotFoundError,
+  StrengthSessionNotFoundError,
+} from "@body-os/domain/training/training.errors";
+import type {
+  ExerciseWatchAlias,
+  ExerciseWatchAliasId,
+} from "@body-os/domain/training/watch-alias";
+import { WatchPullSummary, WatchPushSummary } from "@body-os/domain/training/watch-sync";
 import { DateTime, Effect, Option } from "effect";
 
 export const today = Day.make("2026-12-06");
 
 const at = DateTime.makeUnsafe("2026-12-06T08:00:00.000Z");
 
-const exercise = (id: string, name: string, primaryMuscleGroup: Exercise["primaryMuscleGroup"]) =>
+const exercise = (
+  id: string,
+  name: string,
+  primaryMuscleGroup: Exercise["primaryMuscleGroup"],
+  changes: Partial<Exercise> = {},
+) =>
   new Exercise({
     id: ExerciseId.make(id),
     name: ExerciseName.make(name),
@@ -38,6 +77,7 @@ const exercise = (id: string, name: string, primaryMuscleGroup: Exercise["primar
     garminExerciseName: null,
     popular: false,
     favourite: false,
+    ...changes,
   });
 
 export const squat = exercise(
@@ -56,6 +96,25 @@ export const row = exercise("00000000-0000-4000-8000-000000000003", "Wiosłowani
 
 export const catalog = [bench, squat, row];
 
+export const garminBench = exercise(
+  "00000000-0000-4000-8000-000000000004",
+  "Wyciskanie hantli na ławce",
+  "chest",
+  {
+    englishName: EnglishExerciseName.make("Dumbbell Bench Press"),
+    equipment: "dumbbell",
+    garminCategory: GarminCategory.make("BENCH_PRESS"),
+    garminExerciseName: GarminExerciseName.make("DUMBBELL_BENCH_PRESS"),
+  },
+);
+
+export const customPress = exercise(
+  "00000000-0000-4000-8000-000000000005",
+  "Wyciskanie na maszynie Hammer",
+  "chest",
+  { equipment: "machine", builtIn: false },
+);
+
 export const templateOf = (id: string, input: NewTemplate) =>
   new Template({ id: TemplateId.make(id), ...input, createdAt: at, updatedAt: at });
 
@@ -65,11 +124,11 @@ export const plannedWorkoutOf = (
     title,
     templateId = null,
     exercises,
+    ...changes
   }: {
     readonly title: string;
-    readonly templateId?: TemplateId | null;
     readonly exercises: ReadonlyArray<PlannedWorkoutExercise>;
-  },
+  } & Partial<Omit<PlannedWorkout, "title" | "exercises">>,
 ) =>
   new PlannedWorkout({
     id: PlannedWorkoutId.make(id),
@@ -90,6 +149,28 @@ export const plannedWorkoutOf = (
     lastSyncedAt: null,
     createdAt: at,
     updatedAt: at,
+    ...changes,
+  });
+
+export const strengthSessionOf = (
+  id: string,
+  session: Pick<StrengthSession, "day" | "exercises"> & Partial<StrengthSession>,
+) =>
+  new StrengthSession({
+    id: StrengthSessionId.make(id),
+    startedAt: null,
+    endedAt: null,
+    templateId: null,
+    note: null,
+    status: "confirmed",
+    source: "manual",
+    titleSnapshot: null,
+    telemetryActivityId: null,
+    plannedWorkoutId: null,
+    perceivedExertion: null,
+    draftReview: null,
+    loggedAt: at,
+    ...session,
   });
 
 export const cockpit = ({
@@ -160,32 +241,225 @@ const volumeOf = (sessions: ReadonlyArray<StrengthSession>): ReadonlyArray<Muscl
   return [...counts].map(([muscleGroup, workingSets]) => ({ muscleGroup, workingSets }));
 };
 
-export const trainingInMemory = ({
-  templates: initialTemplates = [],
-  previous = [],
-}: {
+type Recorded = {
+  readonly logged: Array<NewStrengthSession>;
+  readonly created: Array<NewTemplate>;
+  readonly updated: Array<TemplateUpdate>;
+  readonly createdExercises: Array<NewExercise>;
+  readonly mapped: Array<ExerciseMappingChange>;
+  readonly removedAliases: Array<ExerciseWatchAliasId>;
+  readonly planned: Array<NewPlannedWorkout>;
+  readonly changed: Array<PlannedWorkoutChange>;
+  readonly moved: Array<PlannedWorkoutMove>;
+  readonly removed: Array<PlannedWorkoutRemoval>;
+  readonly adjusted: Array<PlannedWorkoutId>;
+  readonly pushed: Array<WatchPush>;
+  readonly pulled: Array<WatchPull>;
+  readonly preferences: Array<TrainingSyncPreferences>;
+  readonly loadDays: Array<Day>;
+};
+
+type Stored = {
+  readonly exercises?: ReadonlyArray<Exercise>;
   readonly templates?: ReadonlyArray<Template>;
   readonly previous?: ReadonlyArray<PreviousPerformance>;
-} = {}) => {
+  readonly plannedWorkouts?: ReadonlyArray<PlannedWorkout>;
+  readonly sessions?: ReadonlyArray<StrengthSession>;
+  readonly olderSessions?: ReadonlyArray<StrengthSession>;
+  readonly progression?: TrainingLoad["e1rmProgression"];
+  readonly drafts?: ReadonlyArray<StrengthSession>;
+  readonly onWatch?: ReadonlyArray<StrengthSession>;
+  readonly aliases?: ReadonlyArray<ExerciseWatchAlias>;
+};
+
+export const trainingInMemory = ({
+  exercises: initialExercises = catalog,
+  templates: initialTemplates = [],
+  previous = [],
+  plannedWorkouts: initialWorkouts = [],
+  sessions: initialSessions = [],
+  olderSessions = [],
+  progression = [],
+  drafts: initialDrafts = [],
+  onWatch = [],
+  aliases: initialAliases = [],
+}: Stored = {}) => {
+  let storedExercises = initialExercises;
   let storedTemplates = initialTemplates;
-  let sessions: ReadonlyArray<StrengthSession> = [];
-  const logged: Array<NewStrengthSession> = [];
-  const created: Array<NewTemplate> = [];
+  let workouts = initialWorkouts;
+  let sessions = initialSessions;
+  let drafts = initialDrafts;
+  let aliases = initialAliases;
+  let settings: TrainingSyncPreferences = DEFAULT_SYNC_PREFERENCES;
+
+  const recorded: Recorded = {
+    logged: [],
+    created: [],
+    updated: [],
+    createdExercises: [],
+    mapped: [],
+    removedAliases: [],
+    planned: [],
+    changed: [],
+    moved: [],
+    removed: [],
+    adjusted: [],
+    pushed: [],
+    pulled: [],
+    preferences: [],
+    loadDays: [],
+  };
+
+  const changeExercise = (id: ExerciseId, change: Partial<Exercise>) =>
+    Effect.suspend(() => {
+      storedExercises = storedExercises.map((known) =>
+        known.id === id ? new Exercise(Object.assign({}, known, change)) : known,
+      );
+
+      const changed = storedExercises.find((known) => known.id === id);
+
+      return changed === undefined
+        ? Effect.die(`No exercise ${id} in the test catalog`)
+        : Effect.succeed(changed);
+    });
+
+  const changeWorkout = (id: PlannedWorkoutId, change: Partial<PlannedWorkout>) => {
+    workouts = workouts.map((workout) =>
+      workout.id === id ? new PlannedWorkout(Object.assign({}, workout, change)) : workout,
+    );
+
+    return workouts.filter((workout) => workout.id === id);
+  };
 
   const training: Partial<TrainingClientApi> = {
-    listExercises: () => Effect.succeed(catalog),
+    listExercises: (filter) =>
+      Effect.sync(() =>
+        storedExercises.filter(
+          ({ name, englishName, primaryMuscleGroup, equipment }) =>
+            `${name} ${englishName ?? ""}`
+              .toLowerCase()
+              .includes((filter?.query ?? "").toLowerCase()) &&
+            (filter?.muscleGroup ?? primaryMuscleGroup) === primaryMuscleGroup &&
+            (filter?.equipment ?? equipment) === equipment,
+        ),
+      ),
+    createExercise: (input) =>
+      Effect.sync(() => {
+        recorded.createdExercises.push(input);
+
+        const created = exercise(
+          `00000000-0000-4000-8000-00000000010${recorded.createdExercises.length}`,
+          input.name,
+          input.primaryMuscleGroup,
+          {
+            builtIn: false,
+            secondaryMuscleGroups: input.secondaryMuscleGroups ?? [],
+            equipment: input.equipment ?? null,
+            garminCategory: input.garminCategory ?? null,
+            garminExerciseName: input.garminExerciseName ?? null,
+          },
+        );
+
+        storedExercises = [...storedExercises, created];
+
+        return created;
+      }),
+    updateExerciseMapping: (change) => {
+      recorded.mapped.push(change);
+
+      return changeExercise(change.id, {
+        garminCategory: change.garminCategory,
+        garminExerciseName: change.garminExerciseName,
+      });
+    },
+    setExerciseFavourite: ({ id, favourite }) => changeExercise(id, { favourite }),
+    listWatchAliases: Effect.sync(() => aliases),
+    removeWatchAlias: (id) =>
+      Effect.sync(() => {
+        recorded.removedAliases.push(id);
+        aliases = aliases.filter((alias) => alias.id !== id);
+      }),
     listTemplates: Effect.sync(() => storedTemplates),
     createTemplate: (input) =>
       Effect.sync(() => {
-        created.push(input);
-        const saved = templateOf(`00000000-0000-4000-9000-00000000000${created.length}`, input);
+        recorded.created.push(input);
+
+        const saved = templateOf(
+          `00000000-0000-4000-9000-00000000000${recorded.created.length}`,
+          input,
+        );
+
         storedTemplates = [...storedTemplates, saved];
+
+        return saved;
+      }),
+    updateTemplate: (input) =>
+      Effect.sync(() => {
+        recorded.updated.push(input);
+        const saved = templateOf(input.id, { name: input.name, exercises: input.exercises });
+
+        storedTemplates = storedTemplates.map((template) =>
+          template.id === input.id ? saved : template,
+        );
 
         return saved;
       }),
     removeTemplate: (id) =>
       Effect.sync(() => {
         storedTemplates = storedTemplates.filter((template) => template.id !== id);
+      }),
+    listPlannedWorkouts: (from, to) =>
+      Effect.sync(() => workouts.filter(({ day }) => day >= from && day <= to)),
+    createPlannedWorkout: (input) =>
+      Effect.sync(() => {
+        recorded.planned.push(input);
+
+        const saved = plannedWorkoutOf(
+          `00000000-0000-4000-b000-00000000010${recorded.planned.length}`,
+          {
+            day: input.day,
+            title: input.title ?? "",
+            templateId: input.templateId ?? null,
+            exercises: (input.exercises ?? []).map((target) => ({
+              ...target,
+              suggestedLoadKg: null,
+            })),
+          },
+        );
+
+        workouts = [...workouts, saved];
+
+        return [saved];
+      }),
+    updatePlannedWorkout: (input) =>
+      Effect.sync(() => {
+        recorded.changed.push(input);
+
+        return changeWorkout(input.id, {
+          title: input.title,
+          exercises: input.exercises.map((target) => ({ ...target, suggestedLoadKg: null })),
+          status: input.status ?? "planned",
+        });
+      }),
+    reschedulePlannedWorkout: (input) =>
+      Effect.sync(() => {
+        recorded.moved.push(input);
+
+        return changeWorkout(input.id, { day: input.day });
+      }),
+    removePlannedWorkout: (input) =>
+      Effect.sync(() => {
+        recorded.removed.push(input);
+        workouts = workouts.filter(({ id }) => id !== input.id);
+      }),
+    applyRecoveryAdjustment: (id) =>
+      Effect.suspend(() => {
+        recorded.adjusted.push(id);
+        const [changed] = changeWorkout(id, { adjustedForRecovery: true });
+
+        return changed === undefined
+          ? Effect.fail(new PlannedWorkoutNotFoundError({ id }))
+          : Effect.succeed(changed);
       }),
     getPreviousPerformance: (exerciseId) =>
       Effect.succeed(
@@ -194,50 +468,94 @@ export const trainingInMemory = ({
     getTemplatePreviousPerformance: () => Effect.succeed(previous),
     logStrengthSession: (input) =>
       Effect.sync(() => {
-        logged.push(input);
+        recorded.logged.push(input);
 
-        const saved = new StrengthSession({
-          id: StrengthSessionId.make(`00000000-0000-4000-a000-00000000000${logged.length}`),
-          day: input.day,
-          startedAt: input.startedAt ?? null,
-          endedAt: input.endedAt ?? null,
-          templateId: input.templateId ?? null,
-          note: null,
-          exercises: input.exercises.map((entry) => ({
-            exerciseId: entry.exerciseId,
-            sets: entry.sets.map((set) => ({
-              kind: set.kind ?? "working",
-              load: set.load,
-              reps: set.reps,
-              rir: set.rir ?? null,
+        const saved = strengthSessionOf(
+          `00000000-0000-4000-a000-00000000000${recorded.logged.length}`,
+          {
+            day: input.day,
+            exercises: input.exercises.map((entry) => ({
+              exerciseId: entry.exerciseId,
+              sets: entry.sets.map((set) => ({
+                kind: set.kind ?? "working",
+                load: set.load,
+                reps: set.reps,
+                rir: set.rir ?? null,
+              })),
             })),
-          })),
-          status: "confirmed",
-          source: input.source ?? "manual",
-          titleSnapshot: null,
-          telemetryActivityId: null,
-          plannedWorkoutId: input.plannedWorkoutId ?? null,
-          perceivedExertion: input.perceivedExertion ?? null,
-          draftReview: null,
-          loggedAt: at,
-        });
+            perceivedExertion: input.perceivedExertion ?? null,
+            startedAt: input.startedAt ?? null,
+            endedAt: input.endedAt ?? null,
+            templateId: input.templateId ?? null,
+            source: input.source ?? "manual",
+            plannedWorkoutId: input.plannedWorkoutId ?? null,
+          },
+        );
 
         sessions = [saved, ...sessions];
 
         return saved;
       }),
-    getTrainingLoad: () =>
-      Effect.sync(
-        () =>
-          new TrainingLoad({
-            weekStart: Day.make("2026-11-30"),
-            weekEnd: Day.make("2026-12-06"),
-            weeklyVolume: volumeOf(sessions),
-            recentSessions: sessions,
-            e1rmProgression: [],
-          }),
-      ),
+    getStrengthSession: (id) =>
+      Effect.suspend(() => {
+        const found = [...sessions, ...olderSessions].find((session) => session.id === id);
+
+        return found === undefined
+          ? Effect.fail(new StrengthSessionNotFoundError({ id }))
+          : Effect.succeed(found);
+      }),
+    listWorkoutDrafts: Effect.sync(() => drafts),
+    getTrainingLoad: (day) =>
+      Effect.sync(() => {
+        recorded.loadDays.push(...Option.toArray(day));
+
+        return new TrainingLoad({
+          weekStart: Day.make("2026-11-30"),
+          weekEnd: Day.make("2026-12-06"),
+          weeklyVolume: volumeOf(sessions),
+          recentSessions: sessions,
+          e1rmProgression: progression,
+        });
+      }),
+    getSyncSettings: Effect.sync(() => new TrainingSyncSettings({ ...settings, updatedAt: null })),
+    updateSyncSettings: (preferences) =>
+      Effect.sync(() => {
+        recorded.preferences.push(preferences);
+        settings = preferences;
+
+        return new TrainingSyncSettings({ ...settings, updatedAt: at });
+      }),
+    syncTrainingFromWatch: (pull) =>
+      Effect.sync(() => {
+        recorded.pulled.push(pull);
+        drafts = [...drafts, ...onWatch];
+
+        return new WatchPullSummary({
+          from: pull.day ?? today,
+          to: pull.day ?? today,
+          drafts: onWatch,
+          skippedActivities: 0,
+        });
+      }),
+    pushWorkoutsToWatch: (push) =>
+      Effect.sync(() => {
+        recorded.pushed.push(push);
+
+        const unsent = workouts.filter(
+          ({ status, syncStatus }) => status === "planned" && syncStatus !== "synced",
+        );
+
+        return new WatchPushSummary({
+          from: push.day ?? today,
+          to: push.day ?? today,
+          pushed: unsent.length,
+          failed: 0,
+          plannedWorkouts: unsent.flatMap(({ id }) =>
+            changeWorkout(id, { syncStatus: "synced", syncError: null }),
+          ),
+        });
+      }),
   };
 
-  return { training, logged, created };
+  return { training, ...recorded };
 };

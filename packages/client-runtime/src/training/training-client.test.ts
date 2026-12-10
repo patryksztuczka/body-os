@@ -928,10 +928,9 @@ describe("training atoms", () => {
         }),
         ["exercises"],
       );
-      assert.deepStrictEqual(
-        yield* readAgainAfter(setExerciseFavourite, { id: squatId, favourite: true }),
-        ["exercises"],
-      );
+      assert.deepStrictEqual(yield* readAgainAfter(setExerciseFavourite(squatId), true), [
+        "exercises",
+      ]);
       assert.deepStrictEqual(yield* readAgainAfter(setWatchAlias, squatAlias), ["aliases"]);
       assert.deepStrictEqual(yield* readAgainAfter(removeWatchAlias, aliasId), ["aliases"]);
     }),
