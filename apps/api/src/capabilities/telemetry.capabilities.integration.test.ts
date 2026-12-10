@@ -1,5 +1,6 @@
 import { countDays, enumerateDays, TelemetryProvider } from "@body-os/core/telemetry";
 import type { ProviderDailyTelemetry } from "@body-os/core/telemetry";
+import { WorkoutSyncProvider } from "@body-os/core/training";
 import {
   Day,
   ExternalActivityId,
@@ -7,6 +8,7 @@ import {
   SyncSummary,
 } from "@body-os/domain/telemetry/telemetry";
 import { TelemetryProviderConnectionNotFoundError } from "@body-os/domain/telemetry/telemetry.errors";
+import { StrengthSession } from "@body-os/domain/training/strength-session";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Schema } from "effect";
 
@@ -77,6 +79,57 @@ const GarminFake = Layer.mock(TelemetryProvider)({
 });
 
 const serve = serveApp(GarminFake);
+
+const LiftingFake = Layer.mock(TelemetryProvider)({
+  kind: "garmin",
+  readRange: (_userId, range) =>
+    Effect.succeed({
+      days: [],
+      activities: [
+        {
+          externalActivityId: ExternalActivityId.make(`lifting-${range.to}`),
+          day: range.to,
+          activityType: "strength_training",
+          name: "Siłownia",
+          startedAt: DateTime.makeUnsafe(`${range.to}T17:00:00.000Z`),
+          endedAt: DateTime.makeUnsafe(`${range.to}T18:00:00.000Z`),
+          durationSeconds: 3_600,
+          distanceMeters: null,
+          averageHeartRate: 110,
+          maxHeartRate: 150,
+          trainingLoad: 40,
+          aerobicTrainingEffect: 1,
+          anaerobicTrainingEffect: 1,
+          rawFitObjectKey: null,
+        },
+      ],
+    }),
+  readActivityFile: () => Effect.succeedNone,
+});
+
+const WatchFake = Layer.mock(WorkoutSyncProvider)({
+  readActivityStrengthData: () =>
+    Effect.succeed({
+      externalWorkoutId: null,
+      perceivedExertion: 7,
+      sets: [
+        {
+          garminCategory: "BENCH_PRESS",
+          garminExerciseName: "BARBELL_BENCH_PRESS",
+          reps: 8,
+          loadKg: 80,
+          wktStepIndex: null,
+        },
+      ],
+    }),
+});
+
+const DraftList = Schema.Struct({ drafts: Schema.Array(StrengthSession) });
+
+const draftsOfAlice = () =>
+  new Request("http://localhost/api/training/workout-drafts", {
+    headers: { cookie: "session=alice" },
+  });
 
 const api = (
   cookie: SessionCookie,
@@ -171,6 +224,39 @@ describe("Telemetry capabilities on Postgres", () => {
           assert.strictEqual(tooLongSeries.status, 422);
           assert.strictEqual(notConnected.status, 404);
         }),
+    );
+
+    it.effect("turns a synced strength Activity into one Workout Draft", () =>
+      Effect.gen(function* () {
+        const handler = yield* serveApp(LiftingFake, WatchFake);
+        const range = { from: "2026-09-01", to: "2026-09-02" };
+
+        yield* send(handler, api("session=alice", "POST", "/sync", range));
+        yield* send(handler, api("session=alice", "POST", "/sync", range));
+
+        const { drafts } = yield* json(DraftList, yield* send(handler, draftsOfAlice()));
+
+        assert.deepStrictEqual(
+          drafts.map(({ day, perceivedExertion }) => [day, perceivedExertion]),
+          [[Day.make("2026-09-02"), 7]],
+        );
+      }),
+    );
+
+    it.effect("finishes the Sync when the watch workouts cannot be read", () =>
+      Effect.gen(function* () {
+        const handler = yield* serveApp(LiftingFake);
+
+        const synced = yield* send(
+          handler,
+          api("session=alice", "POST", "/sync", { from: "2026-08-01", to: "2026-08-01" }),
+        );
+
+        const summary = yield* json(SyncSummary, synced);
+
+        assert.strictEqual(synced.status, 200);
+        assert.strictEqual(summary.syncedActivities, 1);
+      }),
     );
 
     it.effect("syncs the last 3 Days through MCP when no range is given", () =>

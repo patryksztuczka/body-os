@@ -7,6 +7,7 @@ type SaveFailure =
   | TrainingClientError
   | { readonly _tag: "ExerciseNotFoundError" }
   | { readonly _tag: "TemplateNotFoundError" }
+  | { readonly _tag: "PlannedWorkoutNotFoundError" }
   | { readonly _tag: "ExerciseNameTakenError" };
 
 export const failureReason = (cause: Cause.Cause<SaveFailure>): string =>

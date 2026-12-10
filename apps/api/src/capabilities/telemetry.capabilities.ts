@@ -7,13 +7,21 @@ import {
 } from "@body-os/domain/telemetry/telemetry.contracts";
 import { Effect } from "effect";
 
+import { pullWorkoutDrafts } from "../watch-sync.ts";
+
 export const TelemetryCapabilities = [
   implement(SyncTelemetryNow, (request) =>
     Effect.gen(function* () {
       const user = yield* CurrentUser;
       const telemetry = yield* TelemetryService;
 
-      return yield* telemetry.syncNow(user.id, request);
+      const summary = yield* telemetry.syncNow(user.id, request);
+
+      if (summary.syncedActivities > 0) {
+        yield* pullWorkoutDrafts(user.id, summary.range);
+      }
+
+      return summary;
     }).pipe(
       Effect.catchTags({
         TelemetryStorageError: (error) => Effect.die(error),

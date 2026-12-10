@@ -1,55 +1,29 @@
 import { ProviderConnectionStore, TelemetryProvider } from "@body-os/core/telemetry";
 import type { EncryptedProviderConnection } from "@body-os/core/telemetry";
-import { UserId } from "@body-os/domain/identity/user";
 import { Day, ExternalActivityId, ProviderConnectionId } from "@body-os/domain/telemetry/telemetry";
 import { TelemetryProviderAuthError } from "@body-os/domain/telemetry/telemetry.errors";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option, Predicate, Redacted } from "effect";
+import { DateTime, Effect, Layer, Option, Redacted } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { connectGarminAccount } from "./garmin-auth.ts";
-import type { GarminCredentials } from "./garmin-credentials.ts";
 import { GarminTelemetryProvider } from "./garmin-telemetry-provider.ts";
-import { decryptGarminCredentials, encryptGarminCredentials } from "./token-cipher.ts";
-
-const alice = UserId.make("user-alice");
-
-const encryptionKey = Redacted.make("garmin-adapter-test-encryption-key-256-bits");
-
-const consumerKey = "test-consumer-key";
-
-const consumerSecret = Redacted.make("test-consumer-secret");
-
-const testOptions = {
+import {
+  alice,
   encryptionKey,
-  consumerKey,
-  consumerSecret,
-  ssoBaseUrl: new URL("https://sso.garmin.test"),
-  connectApiBaseUrl: new URL("https://connectapi.garmin.test"),
-};
+  jsonReply,
+  makeCredentials,
+  makeStoredConnection,
+  requestText,
+  testOptions,
+} from "./testing/garmin-connect.ts";
+import type { JsonValue } from "./testing/garmin-connect.ts";
+import { decryptGarminCredentials } from "./token-cipher.ts";
 
-type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | ReadonlyArray<JsonValue>
-  | { readonly [key: string]: JsonValue };
-
-const jsonResponse = (
-  request: HttpClientRequest.HttpClientRequest,
-  body: JsonValue,
-  status: number = 200,
-) =>
-  HttpClientResponse.fromWeb(
-    request,
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    }),
-  );
+const jsonResponse = (request: HttpClientRequest.HttpClientRequest, body: JsonValue) =>
+  HttpClientResponse.fromWeb(request, jsonReply(body));
 
 const textResponse = (
   request: HttpClientRequest.HttpClientRequest,
@@ -58,53 +32,8 @@ const textResponse = (
   headers: Record<string, string> = {},
 ) => HttpClientResponse.fromWeb(request, new Response(body, { status, headers }));
 
-const makeStoredConnection = (
-  credentials: GarminCredentials,
-  now: DateTime.Utc,
-): Effect.Effect<EncryptedProviderConnection, never> =>
-  Effect.gen(function* () {
-    const encrypted = yield* encryptGarminCredentials(credentials, encryptionKey, alice).pipe(
-      Effect.orDie,
-    );
-
-    return {
-      id: ProviderConnectionId.make("00000000-0000-4000-8000-000000000777"),
-      userId: alice,
-      provider: "garmin" as const,
-      encryptedCredentials: encrypted.encryptedCredentials,
-      encryptionIv: encrypted.encryptionIv,
-      keyVersion: encrypted.keyVersion,
-      status: "active" as const,
-      expiresAt: credentials.oauth2.expiresAt,
-      connectedAt: now,
-      updatedAt: now,
-      lastSyncedAt: null,
-    };
-  });
-
-const makeCredentials = (accessToken: string, expiresAtIso: string): GarminCredentials => ({
-  oauth1: {
-    oauthToken: "oauth1-user-token",
-    oauthTokenSecret: "oauth1-user-secret",
-    mfaToken: null,
-    mfaExpirationTimestamp: null,
-  },
-  oauth2: {
-    scope: "CONNECT_READ",
-    jti: "jti-initial",
-    tokenType: "Bearer",
-    accessToken,
-    refreshToken: "refresh-token-1",
-    expiresAt: DateTime.makeUnsafe(expiresAtIso),
-    refreshTokenExpiresAt: DateTime.makeUnsafe("2026-12-31T00:00:00.000Z"),
-  },
-});
-
 const mfaPage = (csrf: string) =>
   `<html><head><title>GARMIN Authentication Application - MFA Required</title></head><form><input type="hidden" name="_csrf" value="${csrf}" /><input name="mfa-code" /></form></html>`;
-
-const requestText = (request: HttpClientRequest.HttpClientRequest): string =>
-  Predicate.isTagged(request.body, "Uint8Array") ? new TextDecoder().decode(request.body.body) : "";
 
 const makeMfaGarmin = (expectedCode: string) => {
   const signinPosts: Array<URLSearchParams> = [];

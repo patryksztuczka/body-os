@@ -1,38 +1,126 @@
 import type { UserId } from "@body-os/domain/identity/user";
-import type { Day } from "@body-os/domain/telemetry/day";
-import type { Exercise, ExerciseId, NewExercise } from "@body-os/domain/training/exercise";
+import type { Activity, Day } from "@body-os/domain/telemetry/telemetry";
 import type {
+  Exercise,
+  ExerciseFilter,
+  ExerciseId,
+  GarminMapping,
+  NewExercise,
+} from "@body-os/domain/training/exercise";
+import { PlannedWorkout, WorkoutTitle } from "@body-os/domain/training/planned-workout";
+import type {
+  NewPlannedWorkout,
+  PlannedWorkoutId,
+  PlannedWorkoutUpdate,
+  RecurrenceScope,
+} from "@body-os/domain/training/planned-workout";
+import type {
+  DraftConfirmation,
+  NewSessionExercise,
   NewStrengthSession,
+  SessionExercise,
   StrengthSession,
+  StrengthSessionDetails,
+  StrengthSessionId,
 } from "@body-os/domain/training/strength-session";
-import type { NewTemplate, Template, TemplateId } from "@body-os/domain/training/template";
-import { PreviousPerformance, TrainingLoad } from "@body-os/domain/training/training-load";
 import {
+  DEFAULT_SYNC_PREFERENCES,
+  TrainingSyncSettings,
+} from "@body-os/domain/training/sync-settings";
+import type { TrainingSyncPreferences } from "@body-os/domain/training/sync-settings";
+import type { NewTemplate, Template, TemplateId } from "@body-os/domain/training/template";
+import {
+  PreviousPerformance,
+  TrainingLoad,
+  WorkoutConfirmation,
+} from "@body-os/domain/training/training-load";
+import {
+  ExerciseAlreadyMappedError,
   ExerciseNameTakenError,
   ExerciseNotFoundError,
+  ExerciseWatchAliasNotFoundError,
+  GarminExerciseTakenError,
+  PlannedWorkoutNotFoundError,
+  StrengthSessionNotFoundError,
   TemplateNotFoundError,
+  WorkoutDraftNotFoundError,
 } from "@body-os/domain/training/training.errors";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
+import type {
+  ExerciseWatchAlias,
+  ExerciseWatchAliasId,
+  NewExerciseWatchAlias,
+} from "@body-os/domain/training/watch-alias";
+import { WatchPullSummary, WatchPushSummary } from "@body-os/domain/training/watch-sync";
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
+import { TelemetryStore } from "../telemetry/index.ts";
+import type { TelemetryStorageError } from "../telemetry/index.ts";
 import { e1rmProgression, topE1rm } from "./e1rm.ts";
-import type { TrainingStorageError } from "./training.errors.ts";
+import { exerciseProgress } from "./exercise-progress.ts";
+import { reduceSetsForRecovery, suggestNextLoadKg } from "./progression.ts";
+import { recurrenceDays } from "./recurrence.ts";
+import type { TrainingStorageError, WorkoutSyncError } from "./training.errors.ts";
 import { TrainingStore } from "./training.store.ts";
-import type { LatestSets } from "./training.store.ts";
-import { dayOf, weekOf, weeksEndingWith } from "./week.ts";
+import type { LatestSets, StoredPlannedWorkout } from "./training.store.ts";
+import { compileWatchWorkout, watchPayloadHash } from "./watch-workout.ts";
+import { addDays, dayOf, weekOf, weeksEndingWith } from "./week.ts";
 import { weeklyVolume } from "./weekly-volume.ts";
+import { watchExerciseMatcher, workoutDraftFrom } from "./workout-draft.ts";
+import type { WatchMatching } from "./workout-draft.ts";
+import { WorkoutSyncProvider } from "./workout-sync.provider.ts";
+import type { ExternalScheduledWorkout } from "./workout-sync.provider.ts";
 
 export const PROGRESSION_WEEKS = 12;
 
 export const RECENT_SESSIONS = 10;
 
+const DEFAULT_WATCH_PULL_DAYS = 7;
+
+const STRENGTH_ACTIVITY_TYPE = "strength_training";
+
+const SYNC_ERROR_MAX_LENGTH = 500;
+
+export interface WatchPullRequest {
+  readonly day?: Day | undefined;
+  readonly days?: number | undefined;
+}
+
 export interface TrainingServiceApi {
   readonly listExercises: (
     userId: UserId,
+    filter?: ExerciseFilter,
   ) => Effect.Effect<ReadonlyArray<Exercise>, TrainingStorageError>;
   readonly createExercise: (
     userId: UserId,
     input: NewExercise,
   ) => Effect.Effect<Exercise, ExerciseNameTakenError | TrainingStorageError>;
+  readonly updateExerciseMapping: (
+    userId: UserId,
+    id: ExerciseId,
+    mapping: GarminMapping,
+  ) => Effect.Effect<
+    Exercise,
+    | ExerciseNotFoundError
+    | ExerciseAlreadyMappedError
+    | GarminExerciseTakenError
+    | TrainingStorageError
+  >;
+  readonly setExerciseFavourite: (
+    userId: UserId,
+    id: ExerciseId,
+    favourite: boolean,
+  ) => Effect.Effect<Exercise, ExerciseNotFoundError | TrainingStorageError>;
+  readonly listWatchAliases: (
+    userId: UserId,
+  ) => Effect.Effect<ReadonlyArray<ExerciseWatchAlias>, TrainingStorageError>;
+  readonly setWatchAlias: (
+    userId: UserId,
+    alias: NewExerciseWatchAlias,
+  ) => Effect.Effect<ExerciseWatchAlias, ExerciseNotFoundError | TrainingStorageError>;
+  readonly removeWatchAlias: (
+    userId: UserId,
+    id: ExerciseWatchAliasId,
+  ) => Effect.Effect<void, ExerciseWatchAliasNotFoundError | TrainingStorageError>;
   readonly listTemplates: (
     userId: UserId,
   ) => Effect.Effect<ReadonlyArray<Template>, TrainingStorageError>;
@@ -71,8 +159,94 @@ export interface TrainingServiceApi {
     input: NewStrengthSession,
   ) => Effect.Effect<
     StrengthSession,
-    ExerciseNotFoundError | TemplateNotFoundError | TrainingStorageError
+    | ExerciseNotFoundError
+    | TemplateNotFoundError
+    | PlannedWorkoutNotFoundError
+    | TrainingStorageError
   >;
+  readonly getStrengthSession: (
+    userId: UserId,
+    id: StrengthSessionId,
+  ) => Effect.Effect<StrengthSession, StrengthSessionNotFoundError | TrainingStorageError>;
+  readonly updateStrengthSession: (
+    userId: UserId,
+    id: StrengthSessionId,
+    details: StrengthSessionDetails,
+  ) => Effect.Effect<
+    StrengthSession,
+    StrengthSessionNotFoundError | ExerciseNotFoundError | TrainingStorageError
+  >;
+  readonly removeStrengthSession: (
+    userId: UserId,
+    id: StrengthSessionId,
+  ) => Effect.Effect<void, StrengthSessionNotFoundError | TrainingStorageError>;
+  readonly listWorkoutDrafts: (
+    userId: UserId,
+  ) => Effect.Effect<ReadonlyArray<StrengthSession>, TrainingStorageError>;
+  readonly confirmWorkoutDraft: (
+    userId: UserId,
+    id: StrengthSessionId,
+    confirmation: DraftConfirmation,
+  ) => Effect.Effect<
+    WorkoutConfirmation,
+    WorkoutDraftNotFoundError | ExerciseNotFoundError | TrainingStorageError
+  >;
+  readonly listPlannedWorkouts: (
+    userId: UserId,
+    from: Day,
+    to: Day,
+  ) => Effect.Effect<ReadonlyArray<PlannedWorkout>, TrainingStorageError>;
+  readonly createPlannedWorkout: (
+    userId: UserId,
+    input: NewPlannedWorkout,
+  ) => Effect.Effect<
+    ReadonlyArray<PlannedWorkout>,
+    TemplateNotFoundError | ExerciseNotFoundError | TrainingStorageError
+  >;
+  readonly updatePlannedWorkout: (
+    userId: UserId,
+    id: PlannedWorkoutId,
+    update: PlannedWorkoutUpdate,
+  ) => Effect.Effect<
+    ReadonlyArray<PlannedWorkout>,
+    PlannedWorkoutNotFoundError | ExerciseNotFoundError | TrainingStorageError
+  >;
+  readonly reschedulePlannedWorkout: (
+    userId: UserId,
+    id: PlannedWorkoutId,
+    day: Day,
+    scope: RecurrenceScope | undefined,
+  ) => Effect.Effect<
+    ReadonlyArray<PlannedWorkout>,
+    PlannedWorkoutNotFoundError | TrainingStorageError
+  >;
+  readonly removePlannedWorkout: (
+    userId: UserId,
+    id: PlannedWorkoutId,
+    scope: RecurrenceScope | undefined,
+  ) => Effect.Effect<void, PlannedWorkoutNotFoundError | TrainingStorageError>;
+  readonly applyRecoveryAdjustment: (
+    userId: UserId,
+    id: PlannedWorkoutId,
+  ) => Effect.Effect<PlannedWorkout, PlannedWorkoutNotFoundError | TrainingStorageError>;
+  readonly getSyncSettings: (
+    userId: UserId,
+  ) => Effect.Effect<TrainingSyncSettings, TrainingStorageError>;
+  readonly updateSyncSettings: (
+    userId: UserId,
+    preferences: TrainingSyncPreferences,
+  ) => Effect.Effect<TrainingSyncSettings, TrainingStorageError>;
+  readonly syncTrainingFromWatch: (
+    userId: UserId,
+    request: WatchPullRequest,
+  ) => Effect.Effect<
+    WatchPullSummary,
+    WorkoutSyncError | TrainingStorageError | TelemetryStorageError
+  >;
+  readonly pushWorkoutsToWatch: (
+    userId: UserId,
+    day: Day | undefined,
+  ) => Effect.Effect<WatchPushSummary, WorkoutSyncError | TrainingStorageError>;
   readonly listStrengthSessions: (
     userId: UserId,
     from: Day,
@@ -92,11 +266,43 @@ const latestFirst = (left: StrengthSession, right: StrengthSession) =>
     ? DateTime.toEpochMillis(right.loggedAt) - DateTime.toEpochMillis(left.loggedAt)
     : right.day.localeCompare(left.day);
 
+const toSessionExercises = (
+  exercises: ReadonlyArray<NewSessionExercise>,
+): ReadonlyArray<SessionExercise> =>
+  exercises.map((exercise) => ({
+    exerciseId: exercise.exerciseId,
+    sets: exercise.sets.map((set) => ({
+      kind: set.kind ?? "working",
+      load: set.load,
+      reps: set.reps,
+      rir: set.rir ?? null,
+    })),
+  }));
+
+const idsOf = (exercises: ReadonlyArray<{ readonly exerciseId: ExerciseId }>) => [
+  ...new Set(exercises.map((exercise) => exercise.exerciseId)),
+];
+
+const byExercise = (latest: ReadonlyArray<LatestSets>) =>
+  new Map(latest.map((sets) => [sets.exerciseId, sets]));
+
+const isSkippedOnWatch = (workout: StoredPlannedWorkout) =>
+  workout.status === "skipped" &&
+  (workout.garminWorkoutId !== null || workout.garminScheduleId !== null);
+
+const isWatchStrengthActivity = (activity: Activity) =>
+  activity.provider === "garmin" && activity.activityType === STRENGTH_ACTIVITY_TYPE;
+
+const titleOfActivity = (activity: Activity) =>
+  Schema.decodeOption(WorkoutTitle)((activity.name ?? "").trim());
+
 export class TrainingService extends Context.Service<TrainingService, TrainingServiceApi>()(
   "body-os/core/training/TrainingService",
   {
     make: Effect.gen(function* () {
       const store = yield* TrainingStore;
+      const provider = yield* WorkoutSyncProvider;
+      const telemetry = yield* TelemetryStore;
 
       const catalogOf = (userId: UserId) =>
         store
@@ -119,8 +325,11 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         }
       });
 
-      const listExercises = Effect.fn("TrainingService.listExercises")(function* (userId: UserId) {
-        return yield* store.listExercises(userId);
+      const listExercises = Effect.fn("TrainingService.listExercises")(function* (
+        userId: UserId,
+        filter?: ExerciseFilter,
+      ) {
+        return yield* store.listExercises(userId, filter);
       });
 
       const createExercise = Effect.fn("TrainingService.createExercise")(function* (
@@ -133,6 +342,9 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
           primaryMuscleGroup: input.primaryMuscleGroup,
           secondaryMuscleGroups: input.secondaryMuscleGroups ?? [],
           equipment: input.equipment ?? null,
+          englishName: input.englishName ?? null,
+          garminCategory: input.garminCategory ?? null,
+          garminExerciseName: input.garminExerciseName ?? null,
         });
 
         if (Option.isNone(created)) {
@@ -140,6 +352,70 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         }
 
         return created.value;
+      });
+
+      const updateExerciseMapping = Effect.fn("TrainingService.updateExerciseMapping")(function* (
+        userId: UserId,
+        id: ExerciseId,
+        mapping: GarminMapping,
+      ) {
+        const exercise = (yield* catalogOf(userId)).get(id);
+
+        if (exercise === undefined) {
+          return yield* new ExerciseNotFoundError({ id });
+        }
+
+        if (exercise.builtIn && exercise.garminCategory !== null) {
+          return yield* new ExerciseAlreadyMappedError({ id });
+        }
+
+        const updated = yield* store.updateExerciseMapping(userId, id, mapping);
+
+        if (Option.isNone(updated)) {
+          return yield* new GarminExerciseTakenError(mapping);
+        }
+
+        return updated.value;
+      });
+
+      const setExerciseFavourite = Effect.fn("TrainingService.setExerciseFavourite")(function* (
+        userId: UserId,
+        id: ExerciseId,
+        favourite: boolean,
+      ) {
+        const exercise = yield* store.setExerciseFavourite(userId, id, favourite);
+
+        if (Option.isNone(exercise)) {
+          return yield* new ExerciseNotFoundError({ id });
+        }
+
+        return exercise.value;
+      });
+
+      const listWatchAliases = Effect.fn("TrainingService.listWatchAliases")(function* (
+        userId: UserId,
+      ) {
+        return yield* store.listWatchAliases(userId);
+      });
+
+      const setWatchAlias = Effect.fn("TrainingService.setWatchAlias")(function* (
+        userId: UserId,
+        alias: NewExerciseWatchAlias,
+      ) {
+        yield* requireExercises(userId, [alias.exerciseId]);
+
+        return yield* store.saveWatchAlias(userId, alias);
+      });
+
+      const removeWatchAlias = Effect.fn("TrainingService.removeWatchAlias")(function* (
+        userId: UserId,
+        id: ExerciseWatchAliasId,
+      ) {
+        const removed = yield* store.removeWatchAlias(userId, id);
+
+        if (!removed) {
+          return yield* new ExerciseWatchAliasNotFoundError({ id });
+        }
       });
 
       const listTemplates = Effect.fn("TrainingService.listTemplates")(function* (userId: UserId) {
@@ -215,16 +491,8 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
             return yield* new TemplateNotFoundError({ id });
           }
 
-          const exerciseIds = [
-            ...new Set(template.value.exercises.map((exercise) => exercise.exerciseId)),
-          ];
-
-          const latest = new Map(
-            (yield* store.findLatestSets(userId, exerciseIds)).map((sets) => [
-              sets.exerciseId,
-              sets,
-            ]),
-          );
+          const exerciseIds = idsOf(template.value.exercises);
+          const latest = byExercise(yield* store.findLatestSets(userId, exerciseIds));
 
           return exerciseIds.flatMap((exerciseId) => {
             const sets = latest.get(exerciseId);
@@ -234,40 +502,646 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         },
       );
 
+      const requireTemplate = (userId: UserId, id: TemplateId | undefined) =>
+        Effect.gen(function* () {
+          if (id === undefined) {
+            return undefined;
+          }
+
+          const template = yield* store.findTemplate(userId, id);
+
+          if (Option.isNone(template)) {
+            return yield* new TemplateNotFoundError({ id });
+          }
+
+          return template.value;
+        });
+
+      const requirePlannedWorkout = (userId: UserId, id: PlannedWorkoutId) =>
+        Effect.gen(function* () {
+          const workout = yield* store.findPlannedWorkout(userId, id);
+
+          if (Option.isNone(workout)) {
+            return yield* new PlannedWorkoutNotFoundError({ id });
+          }
+
+          return workout.value;
+        });
+
       const logStrengthSession = Effect.fn("TrainingService.logStrengthSession")(function* (
         userId: UserId,
         input: NewStrengthSession,
       ) {
-        yield* requireExercises(
-          userId,
-          input.exercises.map((exercise) => exercise.exerciseId),
-        );
+        yield* requireExercises(userId, idsOf(input.exercises));
 
-        if (input.templateId !== undefined) {
-          const template = yield* store.findTemplate(userId, input.templateId);
+        const template = yield* requireTemplate(userId, input.templateId);
 
-          if (Option.isNone(template)) {
-            return yield* new TemplateNotFoundError({ id: input.templateId });
-          }
-        }
+        const planned =
+          input.plannedWorkoutId === undefined
+            ? undefined
+            : yield* requirePlannedWorkout(userId, input.plannedWorkoutId);
 
         return yield* store.insertStrengthSession({
           userId,
           day: input.day,
           startedAt: input.startedAt ?? null,
           endedAt: input.endedAt ?? null,
+          templateId: input.templateId ?? planned?.templateId ?? null,
+          plannedWorkoutId: input.plannedWorkoutId ?? null,
+          titleSnapshot:
+            planned?.title ?? (template === undefined ? null : WorkoutTitle.make(template.name)),
+          source: input.source ?? "manual",
+          note: input.note ?? null,
+          perceivedExertion: input.perceivedExertion ?? null,
+          exercises: toSessionExercises(input.exercises),
+          loggedAt: yield* DateTime.now,
+        });
+      });
+
+      const getStrengthSession = Effect.fn("TrainingService.getStrengthSession")(function* (
+        userId: UserId,
+        id: StrengthSessionId,
+      ) {
+        const session = yield* store.findStrengthSession(userId, id);
+
+        if (Option.isNone(session)) {
+          return yield* new StrengthSessionNotFoundError({ id });
+        }
+
+        return session.value;
+      });
+
+      const updateStrengthSession = Effect.fn("TrainingService.updateStrengthSession")(function* (
+        userId: UserId,
+        id: StrengthSessionId,
+        details: StrengthSessionDetails,
+      ) {
+        yield* requireExercises(userId, idsOf(details.exercises));
+
+        const replaced = yield* store.replaceStrengthSession(id, {
+          userId,
+          day: details.day,
+          startedAt: details.startedAt ?? null,
+          endedAt: details.endedAt ?? null,
+          note: details.note ?? null,
+          perceivedExertion: details.perceivedExertion ?? null,
+          exercises: toSessionExercises(details.exercises),
+          savedAt: yield* DateTime.now,
+        });
+
+        if (Option.isNone(replaced)) {
+          return yield* new StrengthSessionNotFoundError({ id });
+        }
+
+        return replaced.value;
+      });
+
+      const removeStrengthSession = Effect.fn("TrainingService.removeStrengthSession")(function* (
+        userId: UserId,
+        id: StrengthSessionId,
+      ) {
+        const removed = yield* store.removeStrengthSession(userId, id, yield* DateTime.now);
+
+        if (!removed) {
+          return yield* new StrengthSessionNotFoundError({ id });
+        }
+      });
+
+      const listWorkoutDrafts = Effect.fn("TrainingService.listWorkoutDrafts")(function* (
+        userId: UserId,
+      ) {
+        return yield* store.listWorkoutDrafts(userId);
+      });
+
+      const confirmWorkoutDraft = Effect.fn("TrainingService.confirmWorkoutDraft")(function* (
+        userId: UserId,
+        id: StrengthSessionId,
+        confirmation: DraftConfirmation,
+      ) {
+        const found = yield* store.findStrengthSession(userId, id);
+
+        if (Option.isNone(found) || found.value.status !== "draft") {
+          return yield* new WorkoutDraftNotFoundError({ id });
+        }
+
+        const draft = found.value;
+        const aliases = confirmation.rememberAliases ?? [];
+        const exerciseIds = idsOf(confirmation.exercises);
+
+        yield* requireExercises(userId, [...exerciseIds, ...idsOf(aliases)]);
+
+        const confirmed = yield* store.confirmWorkoutDraft(id, {
+          userId,
+          exercises: toSessionExercises(confirmation.exercises),
+          perceivedExertion:
+            confirmation.perceivedExertion === undefined
+              ? draft.perceivedExertion
+              : confirmation.perceivedExertion,
+          note: confirmation.note ?? null,
+          aliases,
+          confirmedAt: yield* DateTime.now,
+        });
+
+        if (Option.isNone(confirmed)) {
+          return yield* new WorkoutDraftNotFoundError({ id });
+        }
+
+        const planned =
+          draft.plannedWorkoutId === null
+            ? Option.none<StoredPlannedWorkout>()
+            : yield* store.findPlannedWorkout(userId, draft.plannedWorkoutId);
+
+        return new WorkoutConfirmation({
+          ...confirmed.value,
+          progress: exerciseProgress({
+            performed: confirmed.value.strengthSession.exercises,
+            before: byExercise(yield* store.findLatestSetsBefore(userId, exerciseIds, draft.day)),
+            latest: byExercise(yield* store.findLatestSets(userId, exerciseIds)),
+            targets: Option.match(planned, {
+              onNone: () => [],
+              onSome: (workout) => workout.exercises,
+            }),
+            catalog: yield* catalogOf(userId),
+          }),
+        });
+      });
+
+      const withSuggestedLoads = (
+        userId: UserId,
+        workouts: ReadonlyArray<StoredPlannedWorkout>,
+        catalog: ReadonlyMap<ExerciseId, Exercise>,
+      ) =>
+        Effect.gen(function* () {
+          const exerciseIds = idsOf(workouts.flatMap((workout) => workout.exercises));
+          const latest = byExercise(yield* store.findLatestSets(userId, exerciseIds));
+
+          return workouts.map(
+            (workout) =>
+              new PlannedWorkout({
+                ...workout,
+                exercises: workout.exercises.map((exercise) => ({
+                  ...exercise,
+                  suggestedLoadKg: suggestNextLoadKg({
+                    ...exercise,
+                    previousSets: latest.get(exercise.exerciseId)?.sets ?? [],
+                    equipment: catalog.get(exercise.exerciseId)?.equipment ?? null,
+                  }),
+                })),
+              }),
+          );
+        });
+
+      const toPlannedWorkouts = (userId: UserId, workouts: ReadonlyArray<StoredPlannedWorkout>) =>
+        workouts.length === 0
+          ? Effect.succeed([])
+          : catalogOf(userId).pipe(
+              Effect.flatMap((catalog) => withSuggestedLoads(userId, workouts, catalog)),
+            );
+
+      const syncSettingsOf = (userId: UserId) =>
+        store
+          .findSyncSettings(userId)
+          .pipe(
+            Effect.map(
+              Option.getOrElse(
+                () => new TrainingSyncSettings({ ...DEFAULT_SYNC_PREFERENCES, updatedAt: null }),
+              ),
+            ),
+          );
+
+      const sendToWatch = (
+        userId: UserId,
+        stored: StoredPlannedWorkout,
+        workout: PlannedWorkout,
+        catalog: ReadonlyMap<ExerciseId, Exercise>,
+        calendar: ReadonlyArray<ExternalScheduledWorkout>,
+      ) =>
+        Effect.gen(function* () {
+          const compiled = compileWatchWorkout(workout, catalog);
+          const syncedPayloadHash = watchPayloadHash(compiled);
+          let garminWorkoutId = stored.garminWorkoutId;
+          let garminScheduleId = stored.garminScheduleId;
+
+          if (garminWorkoutId === null) {
+            const created = yield* provider.createWorkout(userId, compiled);
+
+            garminWorkoutId = created.externalWorkoutId;
+
+            yield* store.recordWorkoutSync({
+              userId,
+              id: stored.id,
+              sentVersion: stored.updatedAt,
+              garminWorkoutId,
+              garminScheduleId,
+              syncedPayloadHash,
+              syncStatus: "dirty",
+              syncedAt: yield* DateTime.now,
+            });
+          } else if (syncedPayloadHash !== stored.syncedPayloadHash) {
+            yield* provider.updateWorkout(userId, garminWorkoutId, compiled);
+          }
+
+          const isOnItsDay = calendar.some(
+            (entry) => entry.externalScheduleId === garminScheduleId && entry.day === stored.day,
+          );
+
+          if (!isOnItsDay) {
+            if (garminScheduleId !== null) {
+              yield* provider.unscheduleWorkout(userId, garminScheduleId);
+            }
+
+            const scheduled = yield* provider.scheduleWorkout(userId, garminWorkoutId, stored.day);
+
+            garminScheduleId = scheduled.externalScheduleId;
+          }
+
+          return yield* store.recordWorkoutSync({
+            userId,
+            id: stored.id,
+            sentVersion: stored.updatedAt,
+            garminWorkoutId,
+            garminScheduleId,
+            syncedPayloadHash,
+            syncStatus: "synced",
+            syncedAt: yield* DateTime.now,
+          });
+        }).pipe(
+          Effect.catchTag("WorkoutSyncValidationError", ({ reason }) =>
+            store.recordWorkoutSyncFailure({
+              userId,
+              id: stored.id,
+              syncError: reason.slice(0, SYNC_ERROR_MAX_LENGTH) || "Garmin refused the workout",
+            }),
+          ),
+        );
+
+      const pushToWatch = (
+        userId: UserId,
+        workouts: ReadonlyArray<StoredPlannedWorkout>,
+        from: Day,
+        to: Day,
+      ) =>
+        Effect.gen(function* () {
+          const calendar = yield* provider.listCalendarWorkouts(userId, from, to);
+          const catalog = yield* catalogOf(userId);
+          const planned = yield* withSuggestedLoads(userId, workouts, catalog);
+
+          const sent = yield* Effect.forEach(workouts, (stored, index) => {
+            const workout = planned[index];
+
+            return workout === undefined
+              ? Effect.succeedNone
+              : sendToWatch(userId, stored, workout, catalog, calendar);
+          });
+
+          return yield* withSuggestedLoads(userId, sent.flatMap(Option.toArray), catalog);
+        });
+
+      const takeOffWatch = (userId: UserId, workout: StoredPlannedWorkout) =>
+        Effect.gen(function* () {
+          if (workout.garminScheduleId !== null) {
+            yield* provider.unscheduleWorkout(userId, workout.garminScheduleId);
+          }
+
+          if (workout.garminWorkoutId !== null) {
+            yield* provider.deleteWorkout(userId, workout.garminWorkoutId);
+          }
+
+          return true;
+        }).pipe(
+          Effect.catch((error: WorkoutSyncError) =>
+            Effect.logWarning("Planned workout stayed on the watch", {
+              userId,
+              plannedWorkoutId: workout.id,
+              garminWorkoutId: workout.garminWorkoutId,
+              error,
+            }).pipe(Effect.as(false)),
+          ),
+        );
+
+      const clearSkippedFromWatch = (userId: UserId, workout: StoredPlannedWorkout) =>
+        Effect.gen(function* () {
+          if (!isSkippedOnWatch(workout) || !(yield* takeOffWatch(userId, workout))) {
+            return workout;
+          }
+
+          const cleared = yield* store.recordWorkoutOffWatch({
+            userId,
+            id: workout.id,
+            garminWorkoutId: workout.garminWorkoutId,
+          });
+
+          return Option.getOrElse(cleared, () => workout);
+        });
+
+      const listPlannedWorkouts = Effect.fn("TrainingService.listPlannedWorkouts")(function* (
+        userId: UserId,
+        from: Day,
+        to: Day,
+      ) {
+        return yield* toPlannedWorkouts(userId, yield* store.listPlannedWorkouts(userId, from, to));
+      });
+
+      const createPlannedWorkout = Effect.fn("TrainingService.createPlannedWorkout")(function* (
+        userId: UserId,
+        input: NewPlannedWorkout,
+      ) {
+        const template = yield* requireTemplate(userId, input.templateId);
+
+        const title =
+          input.title ?? (template === undefined ? undefined : WorkoutTitle.make(template.name));
+
+        const exercises = input.exercises ?? template?.exercises;
+
+        if (title === undefined || exercises === undefined) {
+          return yield* Effect.die(
+            new Error("A new Planned Workout has neither a Template nor a title and Exercises"),
+          );
+        }
+
+        yield* requireExercises(userId, idsOf(exercises));
+
+        const { autoPushEnabled } = yield* syncSettingsOf(userId);
+
+        const created = yield* store.insertPlannedWorkouts({
+          userId,
+          days: recurrenceDays(input.day, input.repeat),
+          recurrence: input.repeat ?? null,
+          title,
           templateId: input.templateId ?? null,
           note: input.note ?? null,
-          exercises: input.exercises.map((exercise) => ({
-            exerciseId: exercise.exerciseId,
-            sets: exercise.sets.map((set) => ({
-              kind: set.kind ?? "working",
-              load: set.load,
-              reps: set.reps,
-              rir: set.rir ?? null,
-            })),
-          })),
-          loggedAt: yield* DateTime.now,
+          exercises,
+          syncStatus: autoPushEnabled ? "pending" : "not_synced",
+          savedAt: yield* DateTime.now,
+        });
+
+        return yield* toPlannedWorkouts(userId, created);
+      });
+
+      const updatePlannedWorkout = Effect.fn("TrainingService.updatePlannedWorkout")(function* (
+        userId: UserId,
+        id: PlannedWorkoutId,
+        update: PlannedWorkoutUpdate,
+      ) {
+        yield* requireExercises(userId, idsOf(update.exercises));
+
+        const updated = yield* store.updatePlannedWorkouts({
+          userId,
+          id,
+          scope: update.scope ?? "single",
+          title: update.title,
+          note: update.note ?? null,
+          exercises: update.exercises,
+          status: update.status ?? null,
+          savedAt: yield* DateTime.now,
+        });
+
+        if (updated.length === 0) {
+          return yield* new PlannedWorkoutNotFoundError({ id });
+        }
+
+        const current = yield* Effect.forEach(updated, (workout) =>
+          clearSkippedFromWatch(userId, workout),
+        );
+
+        return yield* toPlannedWorkouts(userId, current);
+      });
+
+      const reschedulePlannedWorkout = Effect.fn("TrainingService.reschedulePlannedWorkout")(
+        function* (
+          userId: UserId,
+          id: PlannedWorkoutId,
+          day: Day,
+          scope: RecurrenceScope | undefined,
+        ) {
+          const moved = yield* store.reschedulePlannedWorkouts({
+            userId,
+            id,
+            day,
+            scope: scope ?? "single",
+            savedAt: yield* DateTime.now,
+          });
+
+          if (moved.length === 0) {
+            return yield* new PlannedWorkoutNotFoundError({ id });
+          }
+
+          return yield* toPlannedWorkouts(userId, moved);
+        },
+      );
+
+      const removePlannedWorkout = Effect.fn("TrainingService.removePlannedWorkout")(function* (
+        userId: UserId,
+        id: PlannedWorkoutId,
+        scope: RecurrenceScope | undefined,
+      ) {
+        const removed = yield* store.removePlannedWorkouts({
+          userId,
+          id,
+          scope: scope ?? "single",
+        });
+
+        if (removed.length === 0) {
+          return yield* new PlannedWorkoutNotFoundError({ id });
+        }
+
+        yield* Effect.forEach(removed, (workout) => takeOffWatch(userId, workout), {
+          discard: true,
+        });
+      });
+
+      const applyRecoveryAdjustment = Effect.fn("TrainingService.applyRecoveryAdjustment")(
+        function* (userId: UserId, id: PlannedWorkoutId) {
+          const workout = yield* requirePlannedWorkout(userId, id);
+
+          const adjusted = workout.adjustedForRecovery
+            ? workout
+            : yield* store
+                .adjustPlannedWorkoutForRecovery({
+                  userId,
+                  id,
+                  exercises: workout.exercises.map((exercise) => ({
+                    ...exercise,
+                    targetSets: reduceSetsForRecovery(exercise.targetSets),
+                  })),
+                  savedAt: yield* DateTime.now,
+                })
+                .pipe(
+                  Effect.flatMap(
+                    Option.match({
+                      onNone: () => requirePlannedWorkout(userId, id),
+                      onSome: Effect.succeed,
+                    }),
+                  ),
+                );
+
+          const { autoPushEnabled } = yield* syncSettingsOf(userId);
+
+          const [sent] =
+            autoPushEnabled && adjusted.status === "planned" && adjusted.syncStatus === "dirty"
+              ? yield* pushToWatch(userId, [adjusted], adjusted.day, adjusted.day).pipe(
+                  Effect.catchTag(
+                    [
+                      "WorkoutSyncUnavailableError",
+                      "WorkoutSyncAuthError",
+                      "WorkoutSyncValidationError",
+                    ],
+                    (error) =>
+                      Effect.logWarning("Eased planned workout was not sent to the watch", {
+                        userId,
+                        plannedWorkoutId: id,
+                        error,
+                      }).pipe(Effect.as([])),
+                  ),
+                )
+              : [];
+
+          if (sent !== undefined) {
+            return sent;
+          }
+
+          const [current] = yield* toPlannedWorkouts(userId, [
+            yield* requirePlannedWorkout(userId, id),
+          ]);
+
+          return current ?? (yield* new PlannedWorkoutNotFoundError({ id }));
+        },
+      );
+
+      const getSyncSettings = Effect.fn("TrainingService.getSyncSettings")(function* (
+        userId: UserId,
+      ) {
+        return yield* syncSettingsOf(userId);
+      });
+
+      const updateSyncSettings = Effect.fn("TrainingService.updateSyncSettings")(function* (
+        userId: UserId,
+        preferences: TrainingSyncPreferences,
+      ) {
+        return yield* store.saveSyncSettings(userId, preferences, yield* DateTime.now);
+      });
+
+      const onlyPlannedOn = (userId: UserId, day: Day) =>
+        store.listPlannedWorkouts(userId, day, day).pipe(
+          Effect.map((workouts) => {
+            const [only, ...others] = workouts.filter((workout) => workout.status === "planned");
+
+            return others.length === 0 ? Option.fromUndefinedOr(only) : Option.none();
+          }),
+        );
+
+      const draftFromActivity = (userId: UserId, activity: Activity, matching: WatchMatching) =>
+        Effect.gen(function* () {
+          const recorded = yield* provider.readActivityStrengthData(
+            userId,
+            activity.externalActivityId,
+          );
+
+          if (recorded === null || recorded.sets.length === 0) {
+            return Option.none<StrengthSession>();
+          }
+
+          const planned =
+            recorded.externalWorkoutId === null
+              ? yield* onlyPlannedOn(userId, activity.day)
+              : yield* store.findPlannedWorkoutOnWatch(userId, recorded.externalWorkoutId);
+
+          const workout = Option.getOrNull(planned);
+
+          return yield* store.insertWorkoutDraft({
+            userId,
+            day: activity.day,
+            startedAt: activity.startedAt,
+            endedAt: activity.endedAt,
+            templateId: workout?.templateId ?? null,
+            plannedWorkoutId: workout?.id ?? null,
+            titleSnapshot: workout?.title ?? Option.getOrNull(titleOfActivity(activity)),
+            source: "garmin",
+            note: null,
+            perceivedExertion: recorded.perceivedExertion,
+            telemetryActivityId: activity.id,
+            ...workoutDraftFrom(recorded.sets, matching, workout?.exercises ?? []),
+            loggedAt: yield* DateTime.now,
+          });
+        }).pipe(
+          Effect.catchTag("WorkoutSyncValidationError", (error) =>
+            Effect.logWarning("Strength activity could not be read from the watch", {
+              userId,
+              activityId: activity.id,
+              error,
+            }).pipe(Effect.as(Option.none<StrengthSession>())),
+          ),
+        );
+
+      const syncTrainingFromWatch = Effect.fn("TrainingService.syncTrainingFromWatch")(function* (
+        userId: UserId,
+        request: WatchPullRequest,
+      ) {
+        const to = request.day ?? dayOf(yield* DateTime.now);
+        const from = addDays(to, 1 - (request.days ?? DEFAULT_WATCH_PULL_DAYS));
+        const recorded = yield* telemetry.listActivities(userId, { from, to });
+        const activities = recorded.filter(isWatchStrengthActivity);
+
+        const imported = new Set(
+          yield* store.listImportedActivityIds(
+            userId,
+            activities.map((activity) => activity.id),
+          ),
+        );
+
+        const waiting = activities.filter((activity) => !imported.has(activity.id));
+
+        if (waiting.length === 0) {
+          return new WatchPullSummary({ from, to, drafts: [], skippedActivities: 0 });
+        }
+
+        const catalog = yield* catalogOf(userId);
+        const match = watchExerciseMatcher(catalog, yield* store.listWatchAliases(userId));
+
+        const results = yield* Effect.forEach(waiting, (activity) =>
+          draftFromActivity(userId, activity, { catalog, match }),
+        );
+
+        const drafts = results.flatMap(Option.toArray);
+
+        return new WatchPullSummary({
+          from,
+          to,
+          drafts,
+          skippedActivities: waiting.length - drafts.length,
+        });
+      });
+
+      const pushWorkoutsToWatch = Effect.fn("TrainingService.pushWorkoutsToWatch")(function* (
+        userId: UserId,
+        day: Day | undefined,
+      ) {
+        const { horizonDays } = yield* syncSettingsOf(userId);
+        const from = day ?? dayOf(yield* DateTime.now);
+        const to = addDays(from, horizonDays - 1);
+        const upcoming = yield* store.listPlannedWorkouts(userId, from, to);
+
+        yield* Effect.forEach(upcoming, (workout) => clearSkippedFromWatch(userId, workout), {
+          discard: true,
+        });
+
+        const plannedWorkouts = yield* pushToWatch(
+          userId,
+          upcoming.filter(
+            (workout) => workout.status === "planned" && workout.syncStatus !== "synced",
+          ),
+          from,
+          to,
+        );
+
+        const failed = plannedWorkouts.filter((workout) => workout.syncStatus === "failed").length;
+
+        return new WatchPushSummary({
+          from,
+          to,
+          pushed: plannedWorkouts.length - failed,
+          failed,
+          plannedWorkouts,
         });
       });
 
@@ -300,6 +1174,11 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
       return {
         listExercises,
         createExercise,
+        updateExerciseMapping,
+        setExerciseFavourite,
+        listWatchAliases,
+        setWatchAlias,
+        removeWatchAlias,
         listTemplates,
         createTemplate,
         updateTemplate,
@@ -307,6 +1186,21 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         previousPerformance,
         templatePreviousPerformance,
         logStrengthSession,
+        getStrengthSession,
+        updateStrengthSession,
+        removeStrengthSession,
+        listWorkoutDrafts,
+        confirmWorkoutDraft,
+        listPlannedWorkouts,
+        createPlannedWorkout,
+        updatePlannedWorkout,
+        reschedulePlannedWorkout,
+        removePlannedWorkout,
+        applyRecoveryAdjustment,
+        getSyncSettings,
+        updateSyncSettings,
+        syncTrainingFromWatch,
+        pushWorkoutsToWatch,
         listStrengthSessions,
         trainingLoad,
       };

@@ -1,7 +1,6 @@
 import { createTemplate } from "@body-os/client-runtime/training";
 import type { Exercise } from "@body-os/domain/training/exercise";
-import { MAX_TARGET_SETS, TemplateName } from "@body-os/domain/training/template";
-import type { TemplateExercise } from "@body-os/domain/training/template";
+import { MAX_TARGET_SETS, TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { useAtom } from "@effect/atom-react";
 import { Exit, Option, Schema } from "effect";
 import { useState } from "react";
@@ -103,13 +102,14 @@ const PlannedRow = ({
   );
 };
 
-const templateExerciseOf = ({ exercise, targetSets }: PlannedExercise): TemplateExercise => ({
-  exerciseId: exercise.id,
-  targetSets,
-  targetRepsMin: DEFAULT_TARGET.targetRepsMin,
-  targetRepsMax: DEFAULT_TARGET.targetRepsMax,
-  targetRir: DEFAULT_TARGET.targetRir,
-});
+const templateExerciseOf = ({ exercise, targetSets }: PlannedExercise) =>
+  TemplateExercise.make({
+    exerciseId: exercise.id,
+    targetSets,
+    targetRepsMin: DEFAULT_TARGET.targetRepsMin,
+    targetRepsMax: DEFAULT_TARGET.targetRepsMax,
+    targetRir: DEFAULT_TARGET.targetRir,
+  });
 
 const TemplateForm = ({
   catalog,

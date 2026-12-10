@@ -1,11 +1,19 @@
 import { AccessTokenUserNotFoundError, Auth, SocialSignIn } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
+import { WorkoutSyncProvider } from "@body-os/core/training";
 import { PgTestLayer } from "@body-os/database/testing";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { Exercise } from "@body-os/domain/training/exercise";
+import { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import { StrengthSession } from "@body-os/domain/training/strength-session";
+import { TrainingSyncSettings } from "@body-os/domain/training/sync-settings";
 import { Template } from "@body-os/domain/training/template";
-import { PreviousPerformance, TrainingLoad } from "@body-os/domain/training/training-load";
+import {
+  PreviousPerformance,
+  TrainingLoad,
+  WorkoutConfirmation,
+} from "@body-os/domain/training/training-load";
+import { ExerciseWatchAlias } from "@body-os/domain/training/watch-alias";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option, Schema } from "effect";
@@ -95,6 +103,7 @@ const serve = Effect.gen(function* () {
 
   const { handler, dispose } = HttpRouter.toWebHandler(
     AppLayer.pipe(
+      Layer.provide(WorkoutSyncProvider.layerNotConfigured),
       Layer.provide(TelemetryProviderUnused),
       Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
       Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
@@ -189,6 +198,14 @@ const ExerciseList = Schema.Struct({ exercises: Schema.Array(Exercise) });
 
 const TemplateList = Schema.Struct({ templates: Schema.Array(Template) });
 
+const PlannedWorkoutList = Schema.Struct({ plannedWorkouts: Schema.Array(PlannedWorkout) });
+
+const DraftList = Schema.Struct({ drafts: Schema.Array(StrengthSession) });
+
+const AliasList = Schema.Struct({ aliases: Schema.Array(ExerciseWatchAlias) });
+
+const missingId = "00000000-0000-4000-8000-0000000000ff";
+
 const ErrorTag = Schema.Struct({ _tag: Schema.String });
 
 const exerciseNamed = (name: string) =>
@@ -246,6 +263,41 @@ describe("Training capabilities", () => {
         assert.isTrue(
           exercises.some((exercise) => exercise.builtIn && exercise.name === "Martwy ciąg"),
         );
+      }),
+    );
+
+    it.effect("finds Exercises by words, popularity and limit over HttpApi and MCP", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+        const query = encodeURIComponent("wyciskanie sztangi");
+
+        const found = yield* read(
+          ExerciseList,
+          yield* send(api(alice, "GET", `/exercises?query=${query}&popularOnly=true&limit=2`)),
+        );
+
+        const { result } = yield* read(
+          ToolResult(ExerciseList),
+          yield* send(
+            callTool(alice, "listExercises", {
+              query: "wyciskanie sztangi",
+              popularOnly: true,
+              limit: 2,
+            }),
+          ),
+        );
+
+        const refused = yield* send(api(alice, "GET", "/exercises?limit=0"));
+
+        assert.isNotEmpty(found.exercises);
+        assert.isAtMost(found.exercises.length, 2);
+        assert.isTrue(
+          found.exercises.every(
+            ({ name, popular }) => popular && name.toLowerCase().includes("wyciskanie"),
+          ),
+        );
+        assert.deepStrictEqual(result.structuredContent.exercises, found.exercises);
+        assert.strictEqual(refused.status, 400);
       }),
     );
 
@@ -500,6 +552,276 @@ describe("Training capabilities", () => {
         );
 
         assert.include(result.content.map((part) => part.text).join(""), "ExerciseNotFoundError");
+      }),
+    );
+
+    it.effect("marks a favourite and refuses to remap a built-in Exercise", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+        const squat = yield* squatId;
+
+        const marked = yield* send(
+          api(alice, "PUT", `/exercises/${squat}/favourite`, { favourite: true }),
+        );
+
+        const remapped = yield* send(
+          api(alice, "PUT", `/exercises/${squat}/garmin-mapping`, {
+            garminCategory: "SQUAT",
+            garminExerciseName: null,
+          }),
+        );
+
+        assert.strictEqual(marked.status, 200);
+        assert.isTrue((yield* read(Exercise, marked)).favourite);
+        assert.strictEqual(remapped.status, 409);
+        assert.strictEqual((yield* read(ErrorTag, remapped))._tag, "ExerciseAlreadyMappedError");
+      }),
+    );
+
+    it.effect("saves, lists and removes an Exercise Alias", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+        const squat = yield* squatId;
+
+        const saved = yield* read(
+          ExerciseWatchAlias,
+          yield* send(
+            api(alice, "PUT", "/watch-aliases", {
+              garminCategory: "SQUAT",
+              garminExerciseName: null,
+              exerciseId: squat,
+            }),
+          ),
+        );
+
+        const { aliases } = yield* read(
+          AliasList,
+          yield* send(api(alice, "GET", "/watch-aliases")),
+        );
+
+        const removed = yield* send(api(alice, "DELETE", `/watch-aliases/${saved.id}`));
+        const removedAgain = yield* send(api(alice, "DELETE", `/watch-aliases/${saved.id}`));
+
+        assert.deepStrictEqual(
+          aliases.map((alias) => alias.id),
+          [saved.id],
+        );
+        assert.strictEqual(removed.status, 204);
+        assert.strictEqual(removedAgain.status, 404);
+      }),
+    );
+
+    it.effect("plans a Template every week, then moves, edits, eases and removes it", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+        const template = yield* createTemplate(bob, "Plan");
+
+        const created = yield* send(
+          api(bob, "POST", "/planned-workouts", {
+            day: "2027-01-04",
+            templateId: template.id,
+            repeat: { pattern: "weekly", until: "2027-01-18" },
+          }),
+        );
+
+        const { plannedWorkouts } = yield* read(PlannedWorkoutList, created);
+        const second = yield* Effect.fromOption(Option.fromUndefinedOr(plannedWorkouts[1]));
+        const path = `/planned-workouts/${second.id}`;
+
+        const moved = yield* read(
+          PlannedWorkoutList,
+          yield* send(
+            api(bob, "POST", `${path}/reschedule`, { day: "2027-01-12", scope: "following" }),
+          ),
+        );
+
+        const edited = yield* read(
+          PlannedWorkoutList,
+          yield* send(api(bob, "PUT", path, { title: "Lżej", exercises: [...template.exercises] })),
+        );
+
+        const eased = yield* read(
+          PlannedWorkout,
+          yield* send(api(bob, "POST", `${path}/recovery-adjustment`)),
+        );
+
+        const removed = yield* send(api(bob, "DELETE", `${path}?scope=following`));
+
+        const left = yield* read(
+          PlannedWorkoutList,
+          yield* send(api(bob, "GET", "/planned-workouts?from=2027-01-01&to=2027-01-31")),
+        );
+
+        assert.strictEqual(created.status, 201);
+        assert.deepStrictEqual(
+          moved.plannedWorkouts.map((workout) => workout.day),
+          ["2027-01-12", "2027-01-19"],
+        );
+        assert.deepStrictEqual(
+          edited.plannedWorkouts.map((workout) => workout.title),
+          ["Lżej"],
+        );
+        assert.isTrue(eased.adjustedForRecovery);
+        assert.deepStrictEqual(
+          eased.exercises.map((exercise) => exercise.targetSets),
+          [2, 2],
+        );
+        assert.strictEqual(removed.status, 204);
+        assert.deepStrictEqual(
+          left.plannedWorkouts.map((workout) => workout.day),
+          ["2027-01-04"],
+        );
+      }),
+    );
+
+    it.effect("refuses a planned workout with nothing to do and one that is not there", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+
+        const empty = yield* send(
+          api(alice, "POST", "/planned-workouts", { day: "2027-01-04", title: "Pusto" }),
+        );
+
+        const missing = yield* send(api(alice, "DELETE", `/planned-workouts/${missingId}`));
+
+        assert.strictEqual(empty.status, 400);
+        assert.strictEqual(missing.status, 404);
+        assert.strictEqual((yield* read(ErrorTag, missing))._tag, "PlannedWorkoutNotFoundError");
+      }),
+    );
+
+    it.effect("reads, corrects and removes a Strength Session", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+        const squat = yield* squatId;
+
+        const body = {
+          day: "2026-10-05",
+          perceivedExertion: 7,
+          exercises: [{ exerciseId: squat, sets: [{ load: 90, reps: 5 }] }],
+        };
+
+        const logged = yield* read(
+          StrengthSession,
+          yield* send(api(alice, "POST", "/strength-sessions", body)),
+        );
+
+        const path = `/strength-sessions/${logged.id}`;
+
+        const updated = yield* read(
+          StrengthSession,
+          yield* send(api(alice, "PUT", path, { ...body, day: "2026-10-06" })),
+        );
+
+        const hidden = yield* send(api(bob, "GET", path));
+        const found = yield* read(StrengthSession, yield* send(api(alice, "GET", path)));
+        const removed = yield* send(api(alice, "DELETE", path));
+        const gone = yield* send(api(alice, "GET", path));
+
+        assert.strictEqual(updated.day, "2026-10-06");
+        assert.strictEqual(found.perceivedExertion, 7);
+        assert.strictEqual(hidden.status, 404);
+        assert.strictEqual(removed.status, 204);
+        assert.strictEqual(gone.status, 404);
+      }),
+    );
+
+    it.effect("counts a Workout Draft in the training load only once it is confirmed", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const send = yield* serve;
+        const squat = yield* squatId;
+
+        yield* sql`
+          insert into "strengthSessions" ("userId", "day", "loggedAt", "status", "source")
+          values (${bob.id}, '2026-09-08', now(), 'draft', 'garmin')
+        `;
+
+        const { drafts } = yield* read(DraftList, yield* send(api(bob, "GET", "/workout-drafts")));
+        const draft = yield* Effect.fromOption(Option.fromUndefinedOr(drafts[0]));
+
+        const loadOfWeek = send(api(bob, "GET", "/load?day=2026-09-08")).pipe(
+          Effect.flatMap((response) => read(TrainingLoad, response)),
+        );
+
+        const before = yield* loadOfWeek;
+
+        const path = `/workout-drafts/${draft.id}/confirm`;
+
+        const body = {
+          exercises: [{ exerciseId: squat, sets: [{ load: 100, reps: 5 }] }],
+          perceivedExertion: 8,
+        };
+
+        const confirmed = yield* read(
+          WorkoutConfirmation,
+          yield* send(api(bob, "POST", path, body)),
+        );
+
+        const again = yield* send(api(bob, "POST", path, body));
+        const after = yield* loadOfWeek;
+
+        assert.deepStrictEqual(before.recentSessions, []);
+        assert.strictEqual(confirmed.strengthSession.status, "confirmed");
+        assert.strictEqual(confirmed.progress[0]?.e1rm, 116.7);
+        assert.strictEqual(again.status, 404);
+        assert.deepStrictEqual(
+          after.recentSessions.map((session) => session.id),
+          [draft.id],
+        );
+      }),
+    );
+
+    it.effect("dismisses a Workout Draft for good", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const send = yield* serve;
+
+        const [draft] = yield* sql<{ readonly id: string }>`
+          insert into "strengthSessions" ("userId", "day", "loggedAt", "status", "source")
+          values (${alice.id}, '2026-08-11', now(), 'draft', 'garmin')
+          returning "id"
+        `;
+
+        const path = `/strength-sessions/${draft?.id}`;
+        const dismissed = yield* send(api(alice, "DELETE", path));
+        const again = yield* send(api(alice, "DELETE", path));
+
+        const { drafts } = yield* read(
+          DraftList,
+          yield* send(api(alice, "GET", "/workout-drafts")),
+        );
+
+        assert.strictEqual(dismissed.status, 204);
+        assert.strictEqual(again.status, 404);
+        assert.isFalse(drafts.some(({ id }) => id === draft?.id));
+      }),
+    );
+
+    it.effect("keeps sync settings and answers 503 while Garmin sync is not configured", () =>
+      Effect.gen(function* () {
+        const send = yield* serve;
+
+        const defaults = yield* read(
+          TrainingSyncSettings,
+          yield* send(api(alice, "GET", "/sync-settings")),
+        );
+
+        const saved = yield* read(
+          TrainingSyncSettings,
+          yield* send(
+            api(alice, "PUT", "/sync-settings", { autoPushEnabled: false, horizonDays: 7 }),
+          ),
+        );
+
+        const push = yield* send(api(alice, "POST", "/sync/push", { day: "2026-12-07" }));
+        const pull = yield* send(api(alice, "POST", "/sync/pull", { day: "2026-12-07" }));
+
+        assert.deepInclude(defaults, { autoPushEnabled: true, horizonDays: 14, updatedAt: null });
+        assert.deepInclude(saved, { autoPushEnabled: false, horizonDays: 7 });
+        assert.strictEqual(push.status, 503);
+        assert.strictEqual((yield* read(ErrorTag, push))._tag, "WorkoutSyncUnavailableError");
+        assert.strictEqual(pull.status, 200);
       }),
     );
   });

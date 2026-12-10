@@ -1,6 +1,6 @@
 import { Day } from "@body-os/domain/telemetry/day";
 import { StrengthSessionId } from "@body-os/domain/training/strength-session";
-import { TemplateName } from "@body-os/domain/training/template";
+import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Effect } from "effect";
@@ -23,7 +23,13 @@ import { TrainingScreen } from "./training-screen.tsx";
 const upper = templateOf("00000000-0000-4000-9000-000000000009", {
   name: TemplateName.make("Góra A"),
   exercises: [
-    { exerciseId: bench.id, targetSets: 2, targetRepsMin: 6, targetRepsMax: 8, targetRir: 2 },
+    TemplateExercise.make({
+      exerciseId: bench.id,
+      targetSets: 2,
+      targetRepsMin: 6,
+      targetRepsMax: 8,
+      targetRir: 2,
+    }),
   ],
 });
 
@@ -161,6 +167,10 @@ describe("TrainingScreen", () => {
             targetRepsMin: 8,
             targetRepsMax: 12,
             targetRir: 2,
+            restSeconds: null,
+            warmUpSets: 0,
+            targetLoadKg: null,
+            loadMode: "progression",
           },
         ],
       },

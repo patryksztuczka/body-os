@@ -61,7 +61,11 @@ const RESPIRATION_MIN_ELEVATION_BRPM = 1;
 
 const PLATEAU_CONSECUTIVE_SESSIONS = 3;
 
+const PLATEAU_SESSIONS_WITHOUT_EFFORT = 4;
+
 const PLATEAU_MAX_RIR = 1.5;
+
+const PLATEAU_MIN_PERCEIVED_EXERTION = 7;
 
 const PLATEAU_RECENCY_DAYS = 21;
 
@@ -118,7 +122,31 @@ export const EMPTY_TRAINING_INPUT: DiagnosticsTrainingInput = {
 interface ExerciseSessionSummary {
   readonly day: Day;
   readonly e1rm: number;
+  readonly e1rmWithoutRir: number;
   readonly averageRir: number | null;
+  readonly perceivedExertion: number | null;
+}
+
+interface PlateauSession {
+  readonly day: Day;
+  readonly e1rm: number;
+}
+
+interface PlateauEffort {
+  readonly signal: "rir" | "perceived_exertion";
+  readonly values: ReadonlyArray<number>;
+}
+
+interface Plateau {
+  readonly sessions: ReadonlyArray<PlateauSession>;
+  readonly effort: PlateauEffort | null;
+}
+
+interface PlateauCandidate extends Plateau {
+  readonly exerciseName: string;
+  readonly first: PlateauSession;
+  readonly last: PlateauSession;
+  readonly deltaKg: number;
 }
 
 interface ExerciseStrengthWindow {
@@ -459,8 +487,9 @@ const groupExerciseSessions = (
 
     for (const [exerciseId, workingSets] of setsByExercise) {
       const e1rm = topE1rm(workingSets);
+      const e1rmWithoutRir = topE1rm(workingSets.map((set) => ({ ...set, rir: null })));
 
-      if (e1rm === null) {
+      if (e1rm === null || e1rmWithoutRir === null) {
         continue;
       }
 
@@ -472,7 +501,9 @@ const groupExerciseSessions = (
       history.push({
         day: session.day,
         e1rm,
+        e1rmWithoutRir,
         averageRir: meanRir === null ? null : round2(meanRir),
+        perceivedExertion: session.perceivedExertion,
       });
 
       grouped.set(exerciseId, history);
@@ -480,6 +511,132 @@ const groupExerciseSessions = (
   }
 
   return grouped;
+};
+
+const EFFORT_THRESHOLDS = {
+  rir: { limit: PLATEAU_MAX_RIR, label: "RIR", mean: "średni RIR", unit: "rir" },
+  perceived_exertion: {
+    limit: PLATEAU_MIN_PERCEIVED_EXERTION,
+    label: "RPE treningu",
+    mean: "średnie RPE",
+    unit: "rpe",
+  },
+} as const;
+
+const loggedForAll = (values: ReadonlyArray<number | null>): ReadonlyArray<number> | undefined => {
+  const logged = values.flatMap((value) => (value === null ? [] : [value]));
+
+  return logged.length === values.length ? logged : undefined;
+};
+
+const ignoringRir = (sessions: ReadonlyArray<ExerciseSessionSummary>) =>
+  sessions.map(({ day, e1rmWithoutRir }) => ({ day, e1rm: e1rmWithoutRir }));
+
+const hardSessionsOf = (history: ReadonlyArray<ExerciseSessionSummary>): Plateau | null => {
+  const recent = history.slice(-PLATEAU_CONSECUTIVE_SESSIONS);
+
+  if (recent.length < PLATEAU_CONSECUTIVE_SESSIONS) {
+    return null;
+  }
+
+  const rir = loggedForAll(recent.map((session) => session.averageRir));
+
+  if (rir !== undefined) {
+    return rir.every((value) => value <= PLATEAU_MAX_RIR)
+      ? { sessions: recent, effort: { signal: "rir", values: rir } }
+      : null;
+  }
+
+  const exertion = loggedForAll(recent.map((session) => session.perceivedExertion));
+
+  if (exertion !== undefined) {
+    return exertion.every((value) => value >= PLATEAU_MIN_PERCEIVED_EXERTION)
+      ? {
+          sessions: ignoringRir(recent),
+          effort: { signal: "perceived_exertion", values: exertion },
+        }
+      : null;
+  }
+
+  const longer = history.slice(-PLATEAU_SESSIONS_WITHOUT_EFFORT);
+
+  return longer.length < PLATEAU_SESSIONS_WITHOUT_EFFORT
+    ? null
+    : { sessions: ignoringRir(longer), effort: null };
+};
+
+const plateauVerdict = (
+  lead: PlateauCandidate,
+  candidates: ReadonlyArray<PlateauCandidate>,
+): string => {
+  if (candidates.length > 1) {
+    const names = candidates.map((candidate) => candidate.exerciseName).join(", ");
+
+    return candidates.every((candidate) => candidate.effort?.signal === "rir")
+      ? `Brak progresu e1RM przez 3 kolejne treningi przy wysokim wysiłku (RIR ≤ 1,5) w ćwiczeniach: ${names}.`
+      : `Brak progresu e1RM przez co najmniej 3 kolejne treningi w ćwiczeniach: ${names}.`;
+  }
+
+  const results = lead.sessions
+    .map((session) => `${session.day}: ${formatPolishNumber(session.e1rm, 1)} kg`)
+    .join(", ");
+
+  const stalled = `Brak progresu e1RM w ćwiczeniu ${lead.exerciseName} przez ${lead.sessions.length} kolejne treningi (${results})`;
+  const meanEffort = lead.effort === null ? null : meanOf(lead.effort.values);
+
+  return lead.effort === null || meanEffort === null
+    ? `${stalled}.`
+    : `${stalled} przy wysokim wysiłku (${EFFORT_THRESHOLDS[lead.effort.signal].mean} ${formatPolishNumber(round2(meanEffort), 1)}).`;
+};
+
+const plateauEvidence = ({
+  exerciseName,
+  sessions,
+  effort,
+  first,
+  last,
+}: PlateauCandidate): ReadonlyArray<EvidenceItem> => {
+  const shared = {
+    baselineStandardDeviation: null,
+    ewma: null,
+    deviation: null,
+    sampleCount: sessions.length,
+    minimumSample: sessions.length,
+    windowDays: Math.max(1, daysBetween(first.day, last.day) + 1),
+  };
+
+  return sessions.flatMap((session, index): ReadonlyArray<EvidenceItem> => {
+    const strength: EvidenceItem = {
+      ...shared,
+      signal: "e1rm",
+      label: `${exerciseName}: e1RM (${session.day})`,
+      value: session.e1rm,
+      baselineMean: first.e1rm,
+      delta: round2(session.e1rm - first.e1rm),
+      unit: "kg",
+    };
+
+    const value = effort?.values[index];
+
+    if (effort === null || value === undefined) {
+      return [strength];
+    }
+
+    const { label, limit, unit } = EFFORT_THRESHOLDS[effort.signal];
+
+    return [
+      strength,
+      {
+        ...shared,
+        signal: effort.signal,
+        label: `${exerciseName}: ${label} (${session.day})`,
+        value,
+        baselineMean: limit,
+        delta: round2(value - limit),
+        unit,
+      },
+    ];
+  });
 };
 
 export const evaluateTrainingStrengthPlateauRule = (
@@ -493,72 +650,32 @@ export const evaluateTrainingStrengthPlateauRule = (
   const catalog = new Map(training.exercises.map((exercise) => [exercise.id, exercise]));
   const lookbackFrom = shiftDay(targetDay, -TRAINING_LOOKBACK_DAYS);
   const grouped = groupExerciseSessions(training.strengthSessions, lookbackFrom, targetDay);
-
-  interface PlateauCandidate {
-    readonly exerciseName: string;
-    readonly sessions: readonly [
-      ExerciseSessionSummary & { readonly averageRir: number },
-      ExerciseSessionSummary & { readonly averageRir: number },
-      ExerciseSessionSummary & { readonly averageRir: number },
-    ];
-    readonly deltaKg: number;
-  }
-
   const candidates: Array<PlateauCandidate> = [];
 
-  for (const [exerciseId, sessions] of grouped) {
-    if (sessions.length < PLATEAU_CONSECUTIVE_SESSIONS) {
-      continue;
-    }
-
+  for (const [exerciseId, history] of grouped) {
     const exercise = catalog.get(exerciseId);
-
-    if (exercise === undefined) {
-      continue;
-    }
-
-    const lastThree = sessions.slice(-PLATEAU_CONSECUTIVE_SESSIONS);
-    const first = lastThree[0];
-    const second = lastThree[1];
-    const third = lastThree[2];
-
-    if (first === undefined || second === undefined || third === undefined) {
-      continue;
-    }
-
-    if (daysBetween(third.day, targetDay) > PLATEAU_RECENCY_DAYS) {
-      continue;
-    }
-
-    if (second.e1rm > first.e1rm || third.e1rm > first.e1rm) {
-      continue;
-    }
-
-    if (first.averageRir === null || second.averageRir === null || third.averageRir === null) {
-      continue;
-    }
+    const plateau = hardSessionsOf(history);
+    const first = plateau?.sessions[0];
+    const last = plateau?.sessions.at(-1);
 
     if (
-      first.averageRir > PLATEAU_MAX_RIR ||
-      second.averageRir > PLATEAU_MAX_RIR ||
-      third.averageRir > PLATEAU_MAX_RIR
+      exercise === undefined ||
+      plateau === null ||
+      first === undefined ||
+      last === undefined ||
+      daysBetween(last.day, targetDay) > PLATEAU_RECENCY_DAYS ||
+      plateau.sessions.some((session) => session.e1rm > first.e1rm)
     ) {
       continue;
     }
 
     candidates.push({
+      ...plateau,
       exerciseName: exercise.name,
-      sessions: [
-        { ...first, averageRir: first.averageRir },
-        { ...second, averageRir: second.averageRir },
-        { ...third, averageRir: third.averageRir },
-      ],
-      deltaKg: round2(third.e1rm - first.e1rm),
+      first,
+      last,
+      deltaKg: round2(last.e1rm - first.e1rm),
     });
-  }
-
-  if (candidates.length === 0) {
-    return null;
   }
 
   candidates.sort(
@@ -566,69 +683,22 @@ export const evaluateTrainingStrengthPlateauRule = (
       left.deltaKg - right.deltaKg || left.exerciseName.localeCompare(right.exerciseName, "pl"),
   );
 
-  const evidence: Array<EvidenceItem> = [];
-
-  for (const candidate of candidates) {
-    const [first, second, third] = candidate.sessions;
-    const windowDays = Math.max(1, daysBetween(first.day, third.day) + 1);
-
-    for (const session of [first, second, third]) {
-      evidence.push({
-        signal: "e1rm",
-        label: `${candidate.exerciseName}: e1RM (${session.day})`,
-        value: session.e1rm,
-        baselineMean: first.e1rm,
-        baselineStandardDeviation: null,
-        ewma: null,
-        deviation: null,
-        delta: round2(session.e1rm - first.e1rm),
-        sampleCount: PLATEAU_CONSECUTIVE_SESSIONS,
-        minimumSample: PLATEAU_CONSECUTIVE_SESSIONS,
-        windowDays,
-        unit: "kg",
-      });
-
-      evidence.push({
-        signal: "rir",
-        label: `${candidate.exerciseName}: RIR (${session.day})`,
-        value: session.averageRir,
-        baselineMean: PLATEAU_MAX_RIR,
-        baselineStandardDeviation: null,
-        ewma: null,
-        deviation: null,
-        delta: round2(session.averageRir - PLATEAU_MAX_RIR),
-        sampleCount: PLATEAU_CONSECUTIVE_SESSIONS,
-        minimumSample: PLATEAU_CONSECUTIVE_SESSIONS,
-        windowDays,
-        unit: "rir",
-      });
-    }
-  }
-
   const lead = candidates[0];
 
   if (lead === undefined) {
     return null;
   }
 
-  const [first, second, third] = lead.sessions;
-  const meanRir = round2((first.averageRir + second.averageRir + third.averageRir) / 3);
-
-  const verdict =
-    candidates.length === 1
-      ? `Brak progresu e1RM w ćwiczeniu ${lead.exerciseName} przez 3 kolejne treningi (${first.day}: ${formatPolishNumber(first.e1rm, 1)} kg, ${second.day}: ${formatPolishNumber(second.e1rm, 1)} kg, ${third.day}: ${formatPolishNumber(third.e1rm, 1)} kg) przy wysokim wysiłku (średni RIR ${formatPolishNumber(meanRir, 1)}).`
-      : `Brak progresu e1RM przez 3 kolejne treningi przy wysokim wysiłku (RIR ≤ 1,5) w ćwiczeniach: ${candidates.map((item) => item.exerciseName).join(", ")}.`;
-
   return new Finding({
     ruleId: DIAGNOSTIC_RULE_IDS.trainingStrengthPlateau,
     pillar: "training",
     severity: "watch",
     title: "Brak progresu siły (sygnał na deload)",
-    verdict,
+    verdict: plateauVerdict(lead, candidates),
     recommendation:
       "Zaplanuj tydzień deloadu albo zmniejsz liczbę serii roboczych o 20–30%, żeby odblokować progres siły.",
     relatedTags: [],
-    evidence,
+    evidence: candidates.flatMap(plateauEvidence),
   });
 };
 

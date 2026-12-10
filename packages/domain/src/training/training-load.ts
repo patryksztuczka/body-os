@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import { Day } from "../telemetry/day.ts";
 import { ExerciseId, ExerciseName, MuscleGroup } from "./exercise.ts";
-import { LoggedSet } from "./set.ts";
+import { Load, LoggedSet } from "./set.ts";
 import { StrengthSession, StrengthSessionId } from "./strength-session.ts";
 
 export const MuscleGroupVolume = Schema.Struct({
@@ -47,4 +47,23 @@ export class PreviousPerformance extends Schema.Class<
   day: Day,
   sets: Schema.Array(LoggedSet),
   topE1rm: Schema.NullOr(Schema.Finite),
+}) {}
+
+export const ExerciseProgress = Schema.Struct({
+  exerciseId: ExerciseId,
+  e1rm: Schema.NullOr(Schema.Finite),
+  previousE1rm: Schema.NullOr(Schema.Finite),
+  e1rmDeltaKg: Schema.NullOr(Schema.Finite),
+  nextLoadKg: Schema.NullOr(Load),
+});
+
+export type ExerciseProgress = typeof ExerciseProgress.Type;
+
+export class WorkoutConfirmation extends Schema.Class<
+  WorkoutConfirmation,
+  { readonly brand: unique symbol }
+>("WorkoutConfirmation")({
+  strengthSession: StrengthSession,
+  progress: Schema.Array(ExerciseProgress),
+  stalePlannedWorkouts: Schema.Int,
 }) {}

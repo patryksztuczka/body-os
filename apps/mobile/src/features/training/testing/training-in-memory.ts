@@ -27,6 +27,11 @@ const exercise = (id: string, name: string, primaryMuscleGroup: Exercise["primar
     secondaryMuscleGroups: [],
     equipment: "barbell",
     builtIn: true,
+    englishName: null,
+    garminCategory: null,
+    garminExerciseName: null,
+    popular: false,
+    favourite: false,
   });
 
 export const squat = exercise(
@@ -170,6 +175,13 @@ export const trainingInMemory = ({
               rir: set.rir ?? null,
             })),
           })),
+          status: "confirmed",
+          source: input.source ?? "manual",
+          titleSnapshot: null,
+          telemetryActivityId: null,
+          plannedWorkoutId: input.plannedWorkoutId ?? null,
+          perceivedExertion: input.perceivedExertion ?? null,
+          draftReview: null,
           loggedAt: at,
         });
 

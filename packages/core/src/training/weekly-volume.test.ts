@@ -15,6 +15,11 @@ const bench = new Exercise({
   secondaryMuscleGroups: ["triceps", "shoulders"],
   equipment: "barbell",
   builtIn: true,
+  englishName: null,
+  garminCategory: null,
+  garminExerciseName: null,
+  popular: false,
+  favourite: false,
 });
 
 const curl = new Exercise({
@@ -24,6 +29,11 @@ const curl = new Exercise({
   secondaryMuscleGroups: [],
   equipment: "barbell",
   builtIn: true,
+  englishName: null,
+  garminCategory: null,
+  garminExerciseName: null,
+  popular: false,
+  favourite: false,
 });
 
 const catalog = new Map([
@@ -56,6 +66,13 @@ const session = (
     templateId: null,
     note: null,
     exercises: exercises.map(({ exercise, sets }) => ({ exerciseId: exercise.id, sets })),
+    status: "confirmed",
+    source: "manual",
+    titleSnapshot: null,
+    telemetryActivityId: null,
+    plannedWorkoutId: null,
+    perceivedExertion: null,
+    draftReview: null,
     loggedAt: DateTime.makeUnsafe(`${day}T18:00:00Z`),
   });
 };

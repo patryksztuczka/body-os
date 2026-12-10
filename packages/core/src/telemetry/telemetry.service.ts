@@ -115,6 +115,7 @@ export interface ScheduledSyncReport {
   readonly connections: number;
   readonly synced: number;
   readonly failed: number;
+  readonly usersWithActivities: ReadonlyArray<UserId>;
 }
 
 export interface TelemetryServiceApi {
@@ -325,23 +326,28 @@ export class TelemetryService extends Context.Service<TelemetryService, Telemetr
 
         const outcomes = yield* Effect.forEach(connections, (connection) =>
           syncRangeInternal(connection.userId, validRange).pipe(
-            Effect.as(true),
+            Effect.map(({ syncedActivities }) =>
+              Option.some({ userId: connection.userId, syncedActivities }),
+            ),
             Effect.catch((error: TelemetryProviderError) =>
               Effect.logWarning("Scheduled telemetry sync failed", {
                 userId: connection.userId,
                 provider: provider.kind,
                 error,
-              }).pipe(Effect.as(false)),
+              }).pipe(Effect.as(Option.none())),
             ),
           ),
         );
 
-        const synced = outcomes.filter(Boolean).length;
+        const synced = outcomes.flatMap(Option.toArray);
 
         return {
           connections: connections.length,
-          synced,
-          failed: connections.length - synced,
+          synced: synced.length,
+          failed: connections.length - synced.length,
+          usersWithActivities: synced
+            .filter(({ syncedActivities }) => syncedActivities > 0)
+            .map(({ userId }) => userId),
         };
       });
 

@@ -41,6 +41,11 @@ const squat = new Exercise({
   secondaryMuscleGroups: ["glutes"],
   equipment: "barbell",
   builtIn: false,
+  englishName: null,
+  garminCategory: null,
+  garminExerciseName: null,
+  popular: false,
+  favourite: false,
 });
 
 const bench = new Exercise({
@@ -50,6 +55,11 @@ const bench = new Exercise({
   secondaryMuscleGroups: ["triceps"],
   equipment: "barbell",
   builtIn: false,
+  englishName: null,
+  garminCategory: null,
+  garminExerciseName: null,
+  popular: false,
+  favourite: false,
 });
 
 const defaultSecondary: DailySecondaryMetrics = {
@@ -137,6 +147,7 @@ const makeSession = (
     readonly exerciseId: ExerciseId;
     readonly sets: ReadonlyArray<LoggedSet>;
   }>,
+  perceivedExertion: number | null = null,
 ): StrengthSession =>
   new StrengthSession({
     id: StrengthSessionId.make(`44444444-4444-4444-8444-4444444444${idSuffix}`),
@@ -146,6 +157,13 @@ const makeSession = (
     templateId: null,
     note: null,
     exercises,
+    status: "confirmed",
+    source: "manual",
+    titleSnapshot: null,
+    telemetryActivityId: null,
+    plannedWorkoutId: null,
+    perceivedExertion,
+    draftReview: null,
     loggedAt: DateTime.makeUnsafe(`${day}T18:00:00.000Z`),
   });
 
@@ -463,6 +481,103 @@ describe("Training Pillar: strength plateau / deload signal", () => {
         ),
       );
     }
+  });
+
+  const squatSessions = (
+    sessions: ReadonlyArray<{
+      readonly load: number;
+      readonly rir?: number;
+      readonly exertion?: number;
+    }>,
+  ): DiagnosticsTrainingInput => ({
+    exercises: [squat],
+    strengthSessions: sessions.map(({ load, rir, exertion }, index) =>
+      makeSession(
+        `0${index + 1}`,
+        shiftDay(targetDay, (index - sessions.length) * 4),
+        [{ exerciseId: squatId, sets: [workingSet(load, 5, rir ?? null)] }],
+        exertion ?? null,
+      ),
+    ),
+  });
+
+  const plateauOf = (training: DiagnosticsTrainingInput) =>
+    runDiagnostics({ training }).assessment.findings.find(
+      (item) => item.ruleId === DIAGNOSTIC_RULE_IDS.trainingStrengthPlateau,
+    );
+
+  it("fires on 3 stagnant sessions without RIR when each was rated RPE 7 or more", () => {
+    const finding = plateauOf(
+      squatSessions([
+        { load: 100, exertion: 7 },
+        { load: 100, exertion: 8 },
+        { load: 100, exertion: 9 },
+      ]),
+    );
+
+    assert.isDefined(finding);
+    assert.include(finding.verdict, "średnie RPE 8,0");
+    assert.deepStrictEqual(
+      finding.evidence
+        .filter((item) => item.signal === "perceived_exertion")
+        .map((item) => [item.value, item.unit]),
+      [
+        [7, "rpe"],
+        [8, "rpe"],
+        [9, "rpe"],
+      ],
+    );
+  });
+
+  it("does not fire when one of the last 3 sessions was rated below RPE 7, however long it lasts", () => {
+    assert.isUndefined(
+      plateauOf(
+        squatSessions([
+          { load: 100, exertion: 8 },
+          { load: 100, exertion: 8 },
+          { load: 100, exertion: 6 },
+          { load: 100, exertion: 8 },
+        ]),
+      ),
+    );
+  });
+
+  it("needs 4 stagnant sessions when neither RIR nor RPE is known", () => {
+    const three = [{ load: 100 }, { load: 100 }, { load: 100 }];
+    const finding = plateauOf(squatSessions([...three, { load: 97.5 }]));
+
+    assert.isUndefined(plateauOf(squatSessions(three)));
+    assert.isUndefined(plateauOf(squatSessions([...three, { load: 102.5 }])));
+    assert.isDefined(finding);
+    assert.include(finding.verdict, "przez 4 kolejne treningi");
+    assert.deepStrictEqual(
+      finding.evidence.map((item) => item.signal),
+      ["e1rm", "e1rm", "e1rm", "e1rm"],
+    );
+  });
+
+  it("lets RIR decide over RPE when every session has both", () => {
+    const session = { load: 100, rir: 3, exertion: 9 };
+
+    assert.isUndefined(plateauOf(squatSessions([session, session, session, session])));
+  });
+
+  it("does not take the switch from logging RIR to watch sessions for a stall", () => {
+    assert.isUndefined(
+      plateauOf(
+        squatSessions([
+          { load: 100, rir: 3 },
+          { load: 102.5, exertion: 8 },
+          { load: 102.5, exertion: 8 },
+          { load: 105, exertion: 8 },
+        ]),
+      ),
+    );
+    assert.isUndefined(
+      plateauOf(
+        squatSessions([{ load: 100, rir: 3 }, { load: 100 }, { load: 102.5 }, { load: 105 }]),
+      ),
+    );
   });
 });
 

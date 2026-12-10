@@ -27,6 +27,7 @@ const unitMessage: Readonly<Record<SignalUnit, (inputs: { readonly value: string
   "kg/week": m.unit_kg_per_week,
   cm: m.unit_cm,
   rir: m.unit_rir,
+  rpe: m.unit_rpe,
   "%": m.unit_percent,
 };
 
@@ -44,6 +45,7 @@ const fractionDigits: Readonly<Record<SignalUnit, number>> = {
   "kg/week": 2,
   cm: 1,
   rir: 1,
+  rpe: 0,
   "%": 1,
 };
 

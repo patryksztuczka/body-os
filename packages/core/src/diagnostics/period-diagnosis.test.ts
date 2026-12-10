@@ -361,6 +361,11 @@ describe("assemblePeriodDiagnosis", () => {
       secondaryMuscleGroups: ["glutes"],
       equipment: "barbell",
       builtIn: false,
+      englishName: null,
+      garminCategory: null,
+      garminExerciseName: null,
+      popular: false,
+      favourite: false,
     });
 
     const sessionOn = (idSuffix: string, day: Day) =>
@@ -381,6 +386,13 @@ describe("assemblePeriodDiagnosis", () => {
             ],
           },
         ],
+        status: "confirmed",
+        source: "manual",
+        titleSnapshot: null,
+        telemetryActivityId: null,
+        plannedWorkoutId: null,
+        perceivedExertion: null,
+        draftReview: null,
         loggedAt: DateTime.makeUnsafe(`${day}T18:00:00.000Z`),
       });
 

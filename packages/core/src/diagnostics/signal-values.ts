@@ -24,6 +24,7 @@ const UNIT_LABELS_PL: Readonly<Record<SignalUnit, string>> = {
   "kg/week": "kg/tyg",
   cm: "cm",
   rir: "RIR",
+  rpe: "RPE",
   "%": "%",
 };
 

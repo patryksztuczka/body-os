@@ -1,11 +1,17 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { ExerciseId } from "./exercise.ts";
-import { MAX_REPS, Rir } from "./set.ts";
+import { Load, MAX_REPS, Rir } from "./set.ts";
 
 export const TEMPLATE_NAME_MAX_LENGTH = 100;
 
 export const MAX_TARGET_SETS = 20;
+
+export const MAX_WARM_UP_SETS = 10;
+
+export const MIN_REST_SECONDS = 10;
+
+export const MAX_REST_SECONDS = 600;
 
 export const TemplateId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TemplateId"));
 
@@ -20,10 +26,18 @@ export type TemplateName = typeof TemplateName.Type;
 
 const TargetReps = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_REPS }));
 
+export const LoadMode = Schema.Literals(["progression", "fixed"]);
+
+export type LoadMode = typeof LoadMode.Type;
+
 const hasOrderedRepRange = (exercise: {
   readonly targetRepsMin: number;
   readonly targetRepsMax: number;
 }) => exercise.targetRepsMin <= exercise.targetRepsMax;
+
+export const orderedRepRange = Schema.makeFilter(hasOrderedRepRange, {
+  expected: "targetRepsMin no greater than targetRepsMax",
+});
 
 export const TemplateExercise = Schema.Struct({
   exerciseId: ExerciseId,
@@ -31,11 +45,25 @@ export const TemplateExercise = Schema.Struct({
   targetRepsMin: TargetReps,
   targetRepsMax: TargetReps,
   targetRir: Schema.NullOr(Rir),
-}).check(
-  Schema.makeFilter(hasOrderedRepRange, {
-    expected: "targetRepsMin no greater than targetRepsMax",
-  }),
-);
+  restSeconds: Schema.NullOr(
+    Schema.Int.check(Schema.isBetween({ minimum: MIN_REST_SECONDS, maximum: MAX_REST_SECONDS })),
+  ).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+    Schema.withConstructorDefault(Effect.succeed(null)),
+  ),
+  warmUpSets: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: MAX_WARM_UP_SETS })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(0)),
+    Schema.withConstructorDefault(Effect.succeed(0)),
+  ),
+  targetLoadKg: Schema.NullOr(Load).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+    Schema.withConstructorDefault(Effect.succeed(null)),
+  ),
+  loadMode: LoadMode.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed<LoadMode>("progression")),
+    Schema.withConstructorDefault(Effect.succeed<LoadMode>("progression")),
+  ),
+}).check(orderedRepRange);
 
 export type TemplateExercise = typeof TemplateExercise.Type;
 

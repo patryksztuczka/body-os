@@ -24,7 +24,7 @@ export const DEFAULT_GARMIN_CONNECT_API_BASE_URL = new URL("https://connectapi.g
 
 const DEFAULT_AUTH_TIMEOUT: Duration.Input = "15 seconds";
 
-const GARMIN_USER_AGENT = "com.garmin.android.apps.connectmobile";
+export const GARMIN_USER_AGENT = "com.garmin.android.apps.connectmobile";
 
 const CSRF_TOKEN_PATTERN = /name="_csrf"\s+value="([^"]+)"/;
 
@@ -65,7 +65,9 @@ export type GarminAuthError =
   | TelemetryProviderUnavailableError
   | TelemetryCredentialError;
 
-const parseRetryAfterSeconds = (response: HttpClientResponse.HttpClientResponse): number | null => {
+export const parseRetryAfterSeconds = (
+  response: HttpClientResponse.HttpClientResponse,
+): number | null => {
   const raw = response.headers["retry-after"];
 
   if (raw === undefined) return null;
@@ -165,7 +167,7 @@ const submitMfaCode = (
     return verified.html;
   });
 
-const executeWithTimeout = (
+export const executeWithTimeout = (
   client: HttpClient.HttpClient,
   request: HttpClientRequest.HttpClientRequest,
   operation: string,
@@ -183,7 +185,7 @@ const executeWithTimeout = (
     ),
   );
 
-const readResponseText = (
+export const readResponseText = (
   response: HttpClientResponse.HttpClientResponse,
   operation: string,
 ): Effect.Effect<string, TelemetryProviderUnavailableError> =>

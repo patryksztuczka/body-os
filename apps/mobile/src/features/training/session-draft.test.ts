@@ -1,6 +1,6 @@
 import { Day } from "@body-os/domain/telemetry/day";
 import { StrengthSessionId } from "@body-os/domain/training/strength-session";
-import { TemplateName } from "@body-os/domain/training/template";
+import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vite-plus/test";
@@ -29,8 +29,20 @@ const today = Day.make("2026-12-06");
 const upper = templateOf("00000000-0000-4000-9000-000000000001", {
   name: TemplateName.make("Góra A"),
   exercises: [
-    { exerciseId: bench.id, targetSets: 3, targetRepsMin: 6, targetRepsMax: 8, targetRir: 2 },
-    { exerciseId: row.id, targetSets: 2, targetRepsMin: 8, targetRepsMax: 12, targetRir: null },
+    TemplateExercise.make({
+      exerciseId: bench.id,
+      targetSets: 3,
+      targetRepsMin: 6,
+      targetRepsMax: 8,
+      targetRir: 2,
+    }),
+    TemplateExercise.make({
+      exerciseId: row.id,
+      targetSets: 2,
+      targetRepsMin: 8,
+      targetRepsMax: 12,
+      targetRir: null,
+    }),
   ],
 });
 

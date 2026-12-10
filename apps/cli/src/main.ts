@@ -8,6 +8,7 @@ import { HealthCommand } from "./commands/health.ts";
 import { NutritionCommand } from "./commands/nutrition.ts";
 import { OpenApiCommand } from "./commands/openapi.ts";
 import { TelemetryCommand } from "./commands/telemetry.ts";
+import { TrainingCommand } from "./commands/training.ts";
 import { UserCommand } from "./commands/user.ts";
 
 Command.make("body-os").pipe(
@@ -18,6 +19,7 @@ Command.make("body-os").pipe(
     HealthCommand,
     NutritionCommand,
     TelemetryCommand,
+    TrainingCommand,
     UserCommand,
   ]),
   Command.run({ version: "0.0.0" }),

@@ -435,7 +435,12 @@ describe("TelemetryService", () => {
 
         const report = yield* service.syncActiveConnections({ from: sampleDay, to: sampleDay });
 
-        assert.deepStrictEqual(report, { connections: 2, synced: 1, failed: 1 });
+        assert.deepStrictEqual(report, {
+          connections: 2,
+          synced: 1,
+          failed: 1,
+          usersWithActivities: [alice],
+        });
       }),
     );
 

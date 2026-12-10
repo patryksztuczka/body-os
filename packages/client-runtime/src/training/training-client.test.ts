@@ -1,6 +1,6 @@
 import { Day } from "@body-os/domain/telemetry/day";
 import { ExerciseId } from "@body-os/domain/training/exercise";
-import { TemplateId, TemplateName } from "@body-os/domain/training/template";
+import { TemplateExercise, TemplateId, TemplateName } from "@body-os/domain/training/template";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer, Match, Option, Predicate, Ref } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
@@ -94,6 +94,11 @@ const squat = {
   secondaryMuscleGroups: ["glutes"],
   equipment: "barbell",
   builtIn: true,
+  englishName: null,
+  garminCategory: null,
+  garminExerciseName: null,
+  popular: false,
+  favourite: false,
 };
 
 const legDay = {
@@ -122,6 +127,13 @@ const loggedSession = {
       ],
     },
   ],
+  status: "confirmed",
+  source: "manual",
+  titleSnapshot: null,
+  telemetryActivityId: null,
+  plannedWorkoutId: null,
+  perceivedExertion: null,
+  draftReview: null,
   loggedAt: "2026-12-06T08:00:00.000Z",
 };
 
@@ -224,7 +236,13 @@ describe("TrainingHttpClientLayer", () => {
       const plan = {
         name: TemplateName.make("Nogi"),
         exercises: [
-          { exerciseId: squatId, targetSets: 3, targetRepsMin: 5, targetRepsMax: 8, targetRir: 2 },
+          TemplateExercise.make({
+            exerciseId: squatId,
+            targetSets: 3,
+            targetRepsMin: 5,
+            targetRepsMax: 8,
+            targetRir: 2,
+          }),
         ],
       };
 
@@ -502,7 +520,13 @@ describe("training atoms", () => {
       registry.set(createTemplate, {
         name: TemplateName.make("Nogi"),
         exercises: [
-          { exerciseId: squatId, targetSets: 3, targetRepsMin: 5, targetRepsMax: 8, targetRir: 2 },
+          TemplateExercise.make({
+            exerciseId: squatId,
+            targetSets: 3,
+            targetRepsMin: 5,
+            targetRepsMax: 8,
+            targetRir: 2,
+          }),
         ],
       });
       yield* AtomRegistry.getResult(registry, createTemplate);

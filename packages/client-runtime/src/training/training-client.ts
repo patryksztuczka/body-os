@@ -12,6 +12,7 @@ import type { PreviousPerformance, TrainingLoad } from "@body-os/domain/training
 import type {
   ExerciseNameTakenError,
   ExerciseNotFoundError,
+  PlannedWorkoutNotFoundError,
   TemplateNotFoundError,
 } from "@body-os/domain/training/training.errors";
 import { Context, Effect, Layer, Option } from "effect";
@@ -56,7 +57,10 @@ export interface TrainingClientApi {
     session: NewStrengthSession,
   ) => Effect.Effect<
     StrengthSession,
-    ExerciseNotFoundError | TemplateNotFoundError | TrainingClientError
+    | ExerciseNotFoundError
+    | TemplateNotFoundError
+    | PlannedWorkoutNotFoundError
+    | TrainingClientError
   >;
   readonly getTrainingLoad: (
     day: Option.Option<Day>,
@@ -88,7 +92,7 @@ export const TrainingHttpClientLayer = Layer.effect(
     const reportingExpiry = <A, E>(effect: Effect.Effect<A, E | UnauthorizedError>) =>
       Effect.tapErrorTag(effect, "UnauthorizedError", () => expire);
 
-    const listExercises = training.listExercises().pipe(
+    const listExercises = training.listExercises({ query: {} }).pipe(
       Effect.map(({ exercises }) => exercises),
       Effect.catchTags(transportFailures),
       reportingExpiry,

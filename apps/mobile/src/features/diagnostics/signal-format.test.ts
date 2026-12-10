@@ -31,6 +31,7 @@ describe("formatSignalValue", () => {
     expect(formatSignalValue("weight_weekly_change", -0.456, "kg/week")).toBe("−0,46 kg/tydz.");
     expect(formatSignalValue("waist_circumference", 84, "cm")).toBe("84,0 cm");
     expect(formatSignalValue("rir", 2, "rir")).toBe("RIR 2,0");
+    expect(formatSignalValue("perceived_exertion", 8, "rpe")).toBe("RPE 8");
     expect(formatSignalValue("neat_drop_percent", 12.34, "%")).toBe("12,3%");
   });
 });

@@ -1,20 +1,65 @@
 import { TrainingStore } from "@body-os/core/training";
-import type { NewStrengthSessionRecord } from "@body-os/core/training";
+import type {
+  DraftConfirmationRecord,
+  NewPlannedWorkoutsRecord,
+  NewStrengthSessionRecord,
+  NewWorkoutDraftRecord,
+  StoredPlannedWorkout,
+} from "@body-os/core/training";
 import { UserId } from "@body-os/domain/identity/user";
-import { Day } from "@body-os/domain/telemetry/day";
+import { ActivityId, Day } from "@body-os/domain/telemetry/telemetry";
 import { ExerciseName } from "@body-os/domain/training/exercise";
 import type { Exercise } from "@body-os/domain/training/exercise";
-import { SessionNote } from "@body-os/domain/training/strength-session";
-import { TemplateName } from "@body-os/domain/training/template";
+import {
+  ExternalScheduleId,
+  ExternalWorkoutId,
+  WorkoutTitle,
+} from "@body-os/domain/training/planned-workout";
+import { DraftIssue, SessionNote } from "@body-os/domain/training/strength-session";
+import type { SessionExercise } from "@body-os/domain/training/strength-session";
+import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import type { NewTemplate } from "@body-os/domain/training/template";
 import { assert, describe, layer } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option } from "effect";
+import { Array as Arr, DateTime, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { PgTestLayer } from "./testing/pg-test.ts";
 import { TrainingRepository } from "./training.repository.ts";
 
+const ORIGINAL_EXERCISES = [
+  "Przysiad ze sztangą",
+  "Martwy ciąg",
+  "Martwy ciąg rumuński",
+  "Wyciskanie sztangi na ławce płaskiej",
+  "Wyciskanie hantli na ławce skośnej",
+  "Wyciskanie żołnierskie",
+  "Podciąganie nachwytem",
+  "Wiosłowanie sztangą",
+  "Wiosłowanie hantlem",
+  "Ściąganie drążka wyciągu górnego",
+  "Hip thrust",
+  "Wykroki z hantlami",
+  "Wypychanie nogami na suwnicy",
+  "Prostowanie nóg na maszynie",
+  "Uginanie nóg na maszynie",
+  "Wspięcia na palce",
+  "Uginanie ramion ze sztangą",
+  "Prostowanie ramion na wyciągu",
+  "Wznosy hantli bokiem",
+  "Face pull",
+  "Pompki na poręczach",
+  "Plank",
+];
+
 let userCount = 0;
+
+let activityCount = 0;
+
+const newActivityId = () => {
+  activityCount += 1;
+
+  return ActivityId.make(`00000000-0000-4000-8000-${String(activityCount).padStart(12, "0")}`);
+};
 
 const newUser = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -45,6 +90,8 @@ const catalogOf = (userId: UserId) =>
     };
   });
 
+const unmapped = { englishName: null, garminCategory: null, garminExerciseName: null };
+
 const at = (iso: string) => DateTime.makeUnsafe(iso);
 
 const sessionRecord = (
@@ -56,9 +103,106 @@ const sessionRecord = (
   startedAt: null,
   endedAt: null,
   templateId: null,
+  plannedWorkoutId: null,
+  titleSnapshot: null,
+  source: "manual",
+  perceivedExertion: null,
   note: null,
   loggedAt: at("2026-12-01T19:00:00.000Z"),
   ...overrides,
+});
+
+const oneSet = (exercise: Exercise, load = 100): SessionExercise => ({
+  exerciseId: exercise.id,
+  sets: [{ kind: "working", load, reps: 5, rir: null }],
+});
+
+const threeByFive = (exercise: Exercise) =>
+  TemplateExercise.make({
+    exerciseId: exercise.id,
+    targetSets: 3,
+    targetRepsMin: 5,
+    targetRepsMax: 5,
+    targetRir: null,
+  });
+
+const plannedRecord = (
+  userId: UserId,
+  overrides: Partial<NewPlannedWorkoutsRecord> & Pick<NewPlannedWorkoutsRecord, "exercises">,
+): NewPlannedWorkoutsRecord => ({
+  userId,
+  days: [Day.make("2026-12-07")],
+  recurrence: null,
+  title: WorkoutTitle.make("Nogi"),
+  templateId: null,
+  note: null,
+  syncStatus: "pending",
+  savedAt: at("2026-12-01T08:00:00.000Z"),
+  ...overrides,
+});
+
+const weekly = {
+  days: ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"].map((day) => Day.make(day)),
+  recurrence: { pattern: "weekly" as const, until: Day.make("2026-12-31") },
+};
+
+const planWeekly = (userId: UserId, exercise: Exercise) =>
+  Effect.gen(function* () {
+    const store = yield* TrainingStore;
+
+    const series = yield* store.insertPlannedWorkouts(
+      plannedRecord(userId, { ...weekly, exercises: [threeByFive(exercise)] }),
+    );
+
+    return { series, second: Option.getOrThrow(Arr.get(series, 1)) };
+  });
+
+const december = (userId: UserId) =>
+  Effect.gen(function* () {
+    const store = yield* TrainingStore;
+
+    return yield* store.listPlannedWorkouts(userId, Day.make("2026-12-01"), Day.make("2027-01-31"));
+  });
+
+const putOnWatch = (workout: StoredPlannedWorkout, userId: UserId) =>
+  Effect.gen(function* () {
+    const store = yield* TrainingStore;
+
+    const synced = yield* store.recordWorkoutSync({
+      userId,
+      id: workout.id,
+      sentVersion: workout.updatedAt,
+      garminWorkoutId: ExternalWorkoutId.make(`workout-${workout.id}`),
+      garminScheduleId: ExternalScheduleId.make(`schedule-${workout.id}`),
+      syncedPayloadHash: "abc",
+      syncStatus: "synced",
+      syncedAt: at("2026-12-01T09:00:00.000Z"),
+    });
+
+    return Option.getOrThrow(synced);
+  });
+
+const draftRecord = (
+  userId: UserId,
+  overrides: Partial<NewWorkoutDraftRecord> & Pick<NewWorkoutDraftRecord, "exercises">,
+): NewWorkoutDraftRecord => ({
+  ...sessionRecord(userId, overrides),
+  source: "garmin",
+  telemetryActivityId: newActivityId(),
+  draftReview: { detectedExercises: [], issues: [] },
+  ...overrides,
+});
+
+const confirmation = (
+  userId: UserId,
+  exercises: ReadonlyArray<SessionExercise>,
+): DraftConfirmationRecord => ({
+  userId,
+  exercises,
+  perceivedExertion: 8,
+  note: null,
+  aliases: [],
+  confirmedAt: at("2026-12-07T20:00:00.000Z"),
 });
 
 const TestLayer = TrainingRepository.layer.pipe(Layer.provideMerge(PgTestLayer));
@@ -93,6 +237,7 @@ describe("TrainingRepository", () => {
           primaryMuscleGroup: "quadriceps",
           secondaryMuscleGroups: ["glutes", "hamstrings"],
           equipment: null,
+          ...unmapped,
         });
 
         assert.isTrue(Option.isSome(created));
@@ -124,6 +269,7 @@ describe("TrainingRepository", () => {
           primaryMuscleGroup: "back" as const,
           secondaryMuscleGroups: [],
           equipment: "barbell" as const,
+          ...unmapped,
         };
 
         yield* store.insertExercise(record);
@@ -152,20 +298,20 @@ describe("TrainingRepository", () => {
         const template: NewTemplate = {
           name: TemplateName.make("Full body A"),
           exercises: [
-            {
+            TemplateExercise.make({
               exerciseId: squat.id,
               targetSets: 3,
               targetRepsMin: 5,
               targetRepsMax: 5,
               targetRir: 1.5,
-            },
-            {
+            }),
+            TemplateExercise.make({
               exerciseId: bench.id,
               targetSets: 3,
               targetRepsMin: 6,
               targetRepsMax: 8,
               targetRir: null,
-            },
+            }),
           ],
         };
 
@@ -180,13 +326,13 @@ describe("TrainingRepository", () => {
           template: {
             name: TemplateName.make("Full body B"),
             exercises: [
-              {
+              TemplateExercise.make({
                 exerciseId: row.id,
                 targetSets: 4,
                 targetRepsMin: 8,
                 targetRepsMax: 10,
                 targetRir: 2,
-              },
+              }),
             ],
           },
           savedAt: at("2026-12-02T08:00:00.000Z"),
@@ -226,13 +372,13 @@ describe("TrainingRepository", () => {
           template: {
             name: TemplateName.make("Legs"),
             exercises: [
-              {
+              TemplateExercise.make({
                 exerciseId: squat.id,
                 targetSets: 3,
                 targetRepsMin: 5,
                 targetRepsMax: 5,
                 targetRir: null,
-              },
+              }),
             ],
           },
           savedAt: at("2026-12-01T08:00:00.000Z"),
@@ -326,7 +472,7 @@ describe("TrainingRepository", () => {
 
         assert.deepStrictEqual(
           sessions.map((session) => session.day),
-          ["2026-11-30", "2026-12-06"],
+          [Day.make("2026-11-30"), Day.make("2026-12-06")],
         );
       }),
     );
@@ -381,13 +527,13 @@ describe("TrainingRepository", () => {
           template: {
             name: TemplateName.make("Legs"),
             exercises: [
-              {
+              TemplateExercise.make({
                 exerciseId: squat.id,
                 targetSets: 3,
                 targetRepsMin: 5,
                 targetRepsMax: 5,
                 targetRir: null,
-              },
+              }),
             ],
           },
           savedAt: at("2026-12-01T08:00:00.000Z"),
@@ -411,6 +557,927 @@ describe("TrainingRepository", () => {
 
         assert.isNotNull(session);
         assert.isNull(session?.templateId);
+      }),
+    );
+
+    it.effect("holds the whole Garmin catalog and keeps the 22 original Exercises in it", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const sql = yield* SqlClient.SqlClient;
+        const exercises = yield* store.listExercises(yield* newUser);
+        const builtIns = exercises.filter((exercise) => exercise.builtIn);
+        const mapped = builtIns.filter((exercise) => exercise.garminExerciseName !== null);
+
+        assert.strictEqual(builtIns.length, 1814);
+        assert.strictEqual(new Set(builtIns.map((exercise) => exercise.id)).size, 1814);
+        assert.strictEqual(
+          new Set(
+            mapped.map((exercise) => `${exercise.garminCategory}/${exercise.garminExerciseName}`),
+          ).size,
+          mapped.length,
+        );
+        assert.isTrue(builtIns.some((exercise) => exercise.popular));
+        assert.isFalse(exercises.some((exercise) => exercise.favourite));
+
+        for (const name of ORIGINAL_EXERCISES) {
+          const exercise = builtIn(exercises, name);
+
+          assert.strictEqual(
+            exercise.garminCategory === null,
+            name === "Prostowanie nóg na maszynie",
+            name,
+          );
+        }
+
+        assert.deepInclude(builtIn(exercises, "Przysiad ze sztangą"), {
+          garminCategory: "SQUAT",
+          garminExerciseName: "BARBELL_BACK_SQUAT",
+        });
+
+        const constraints = yield* sql`
+          select pg_get_constraintdef("oid") as "definition" from "pg_constraint"
+          where "conrelid" = '"exercises"'::regclass and "contype" = 'c'
+            and pg_get_constraintdef("oid") like '%char_length(name)%'
+        `;
+
+        assert.strictEqual(constraints.length, 1);
+        assert.include(String(constraints[0]?.["definition"]), "160");
+      }),
+    );
+
+    it.effect("lists Exercises in the same order every time", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const first = yield* store.listExercises(userId);
+
+        yield* store.setExerciseFavourite(userId, Option.getOrThrow(Arr.last(first)).id, true);
+
+        const second = yield* store.listExercises(userId);
+
+        assert.deepStrictEqual(
+          second.map((exercise) => exercise.id),
+          first.map((exercise) => exercise.id),
+        );
+      }),
+    );
+
+    it.effect("finds Exercises by every word of a query, ignoring case and diacritics", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+
+        const namesFor = (query: string) =>
+          store
+            .listExercises(userId, { query })
+            .pipe(Effect.map(Arr.map((exercise): string => exercise.name)));
+
+        const polish = yield* namesFor("LAWCE  wyciskanie sztangi");
+        const category = yield* store.listExercises(userId, { query: "bench_press" });
+
+        assert.include(polish, "Wyciskanie sztangi na ławce płaskiej");
+        assert.notInclude(polish, "Przysiad ze sztangą");
+        assert.include(yield* namesFor("barbell back squat"), "Przysiad ze sztangą");
+        assert.isAbove(category.length, 0);
+        assert.isTrue(
+          category.every((exercise) => exercise.garminCategory?.includes("BENCH_PRESS") ?? false),
+        );
+        assert.deepStrictEqual(yield* namesFor("%"), []);
+        assert.deepStrictEqual(yield* namesFor("przysiad nieistniejący"), []);
+      }),
+    );
+
+    it.effect("filters Exercises by column and lists favourites, then popular ones first", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const all = yield* store.listExercises(userId);
+
+        const plain = Option.getOrThrow(
+          Arr.findLast(all, (exercise) => !exercise.popular && exercise.equipment === "barbell"),
+        );
+
+        yield* store.setExerciseFavourite(userId, plain.id, true);
+
+        const barbell = yield* store.listExercises(userId, { equipment: "barbell" });
+        const firstOrdinary = barbell.findIndex((item) => !item.popular && !item.favourite);
+
+        const chest = yield* store.listExercises(userId, {
+          muscleGroup: "chest",
+          popularOnly: true,
+        });
+
+        const favourites = yield* store.listExercises(userId, { favouritesOnly: true });
+        const limited = yield* store.listExercises(userId, { limit: 3 });
+
+        assert.strictEqual(barbell[0]?.id, plain.id);
+        assert.isAbove(firstOrdinary, 1);
+        assert.isTrue(barbell.slice(firstOrdinary).every((item) => !item.popular));
+        assert.isTrue(barbell.every((item) => item.equipment === "barbell"));
+        assert.isAbove(chest.length, 0);
+        assert.isTrue(chest.every((item) => item.popular && item.primaryMuscleGroup === "chest"));
+        assert.deepStrictEqual(
+          favourites.map((item) => item.id),
+          [plain.id],
+        );
+        assert.deepStrictEqual(
+          limited.map((item) => item.popular || item.favourite),
+          [true, true, true],
+        );
+        assert.strictEqual(
+          (yield* store.listExercises(userId, { popularOnly: false, favouritesOnly: false }))
+            .length,
+          all.length,
+        );
+      }),
+    );
+
+    it.effect("marks an Exercise as a favourite for one User only", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+        const { squat } = yield* catalogOf(alice);
+
+        const marked = yield* store.setExerciseFavourite(alice, squat.id, true);
+        const again = yield* store.setExerciseFavourite(alice, squat.id, true);
+
+        assert.isTrue(Option.getOrThrow(marked).favourite);
+        assert.isTrue(Option.getOrThrow(again).favourite);
+        assert.isTrue((yield* catalogOf(alice)).squat.favourite);
+        assert.isFalse((yield* catalogOf(bob)).squat.favourite);
+
+        const unmarked = yield* store.setExerciseFavourite(alice, squat.id, false);
+
+        assert.isFalse(Option.getOrThrow(unmarked).favourite);
+      }),
+    );
+
+    it.effect("hides another User's Exercise from favourites and mapping", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+
+        const own = Option.getOrThrow(
+          yield* store.insertExercise({
+            userId: alice,
+            name: ExerciseName.make("Przysiad z pauzą"),
+            primaryMuscleGroup: "quadriceps",
+            secondaryMuscleGroups: [],
+            equipment: "barbell",
+            englishName: "Paused squat",
+            garminCategory: "SQUAT",
+            garminExerciseName: "BARBELL_BACK_SQUAT",
+          }),
+        );
+
+        const mapping = { garminCategory: "SQUAT", garminExerciseName: null };
+
+        assert.strictEqual(own.englishName, "Paused squat");
+        assert.isTrue(Option.isNone(yield* store.setExerciseFavourite(bob, own.id, true)));
+        assert.isTrue(Option.isNone(yield* store.updateExerciseMapping(bob, own.id, mapping)));
+        assert.deepInclude(
+          Option.getOrThrow(yield* store.updateExerciseMapping(alice, own.id, mapping)),
+          mapping,
+        );
+      }),
+    );
+
+    it.effect("refuses to remap a built-in Exercise or give it a taken Garmin exercise", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const exercises = yield* store.listExercises(userId);
+        const unmappedBuiltIn = builtIn(exercises, "Prostowanie nóg na maszynie");
+        const squat = builtIn(exercises, "Przysiad ze sztangą");
+
+        const remapped = yield* store.updateExerciseMapping(userId, squat.id, {
+          garminCategory: "SQUAT",
+          garminExerciseName: null,
+        });
+
+        const taken = yield* store.updateExerciseMapping(userId, unmappedBuiltIn.id, {
+          garminCategory: "SQUAT",
+          garminExerciseName: "BARBELL_BACK_SQUAT",
+        });
+
+        assert.isTrue(Option.isNone(remapped));
+        assert.isTrue(Option.isNone(taken));
+      }),
+    );
+
+    it.effect("keeps one Exercise Alias per Garmin exercise, with or without a name", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+        const { squat, bench } = yield* catalogOf(alice);
+        const category = { garminCategory: "SQUAT", garminExerciseName: null };
+        const named = { garminCategory: "SQUAT", garminExerciseName: "GOBLET_SQUAT" };
+
+        const first = yield* store.saveWatchAlias(alice, { ...category, exerciseId: squat.id });
+        const second = yield* store.saveWatchAlias(alice, { ...category, exerciseId: bench.id });
+
+        yield* store.saveWatchAlias(alice, { ...named, exerciseId: squat.id });
+
+        assert.strictEqual(second.id, first.id);
+        assert.deepStrictEqual(
+          (yield* store.listWatchAliases(alice)).map((alias) => [
+            alias.garminExerciseName,
+            alias.exerciseId,
+          ]),
+          [
+            [null, bench.id],
+            ["GOBLET_SQUAT", squat.id],
+          ],
+        );
+        assert.deepStrictEqual(yield* store.listWatchAliases(bob), []);
+        assert.isFalse(yield* store.removeWatchAlias(bob, first.id));
+        assert.isTrue(yield* store.removeWatchAlias(alice, first.id));
+        assert.strictEqual((yield* store.listWatchAliases(alice)).length, 1);
+      }),
+    );
+
+    it.effect("round-trips rest, warm-up sets, target load and load mode of a Template", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat, bench } = yield* catalogOf(userId);
+
+        const exercises = [
+          {
+            ...threeByFive(squat),
+            restSeconds: 180,
+            warmUpSets: 2,
+            targetLoadKg: 102.25,
+            loadMode: "fixed" as const,
+          },
+          threeByFive(bench),
+        ];
+
+        const created = yield* store.insertTemplate({
+          userId,
+          template: { name: TemplateName.make("Siła"), exercises },
+          savedAt: at("2026-12-01T08:00:00.000Z"),
+        });
+
+        assert.deepStrictEqual(created.exercises, exercises);
+        assert.deepStrictEqual(
+          Option.map(yield* store.findTemplate(userId, created.id), (found) => found.exercises),
+          Option.some(exercises),
+        );
+      }),
+    );
+
+    it.effect("plans a series of workouts that share one group and their Exercises", () =>
+      Effect.gen(function* () {
+        const userId = yield* newUser;
+        const store = yield* TrainingStore;
+        const { squat } = yield* catalogOf(userId);
+        const { series } = yield* planWeekly(userId, squat);
+
+        const [single] = yield* store.insertPlannedWorkouts(
+          plannedRecord(userId, { exercises: [threeByFive(squat)], syncStatus: "not_synced" }),
+        );
+
+        assert.deepStrictEqual(
+          series.map((workout) => workout.day),
+          weekly.days,
+        );
+        assert.strictEqual(new Set(series.map((workout) => workout.recurrenceGroupId)).size, 1);
+        assert.isNotNull(series[0]?.recurrenceGroupId);
+        assert.strictEqual(series[3]?.recurrenceUntil, "2026-12-31");
+        assert.deepStrictEqual(series[3]?.exercises, [threeByFive(squat)]);
+        assert.isNull(single?.recurrenceGroupId);
+        assert.isNull(single?.recurrencePattern);
+        assert.strictEqual(single?.syncStatus, "not_synced");
+      }),
+    );
+
+    it.effect("edits one workout of a series, or it and the later ones", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat, bench } = yield* catalogOf(userId);
+        const { second } = yield* planWeekly(userId, squat);
+
+        const change = {
+          userId,
+          id: second.id,
+          scope: "single" as const,
+          title: WorkoutTitle.make("Klatka"),
+          note: null,
+          exercises: [threeByFive(bench)],
+          status: null,
+          savedAt: at("2026-12-02T08:00:00.000Z"),
+        };
+
+        yield* store.updatePlannedWorkouts(change);
+
+        assert.deepStrictEqual(
+          (yield* december(userId)).map((workout) => workout.title),
+          ["Nogi", "Klatka", "Nogi", "Nogi"],
+        );
+
+        yield* store.updatePlannedWorkouts({
+          ...change,
+          scope: "following",
+          title: WorkoutTitle.make("Góra"),
+          status: "skipped",
+        });
+
+        const workouts = yield* december(userId);
+
+        assert.deepStrictEqual(
+          workouts.map((workout) => [workout.title, workout.status]),
+          [
+            ["Nogi", "planned"],
+            ["Góra", "skipped"],
+            ["Góra", "planned"],
+            ["Góra", "planned"],
+          ],
+        );
+        assert.deepStrictEqual(
+          workouts.map((workout) => workout.exercises.map((exercise) => exercise.exerciseId)),
+          [[squat.id], [bench.id], [bench.id], [bench.id]],
+        );
+      }),
+    );
+
+    it.effect("leaves completed workouts of a series out of a following edit", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const { series, second } = yield* planWeekly(userId, squat);
+
+        yield* store.insertStrengthSession(
+          sessionRecord(userId, {
+            plannedWorkoutId: series[2]?.id ?? null,
+            exercises: [oneSet(squat)],
+          }),
+        );
+
+        const moved = yield* store.reschedulePlannedWorkouts({
+          userId,
+          id: second.id,
+          day: Day.make("2026-12-15"),
+          scope: "following",
+          savedAt: at("2026-12-02T08:00:00.000Z"),
+        });
+
+        assert.deepStrictEqual(
+          moved.map((workout) => workout.day),
+          [Day.make("2026-12-15"), Day.make("2026-12-29")],
+        );
+      }),
+    );
+
+    it.effect("moves one workout, or shifts it and the later ones by the same days", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const { second } = yield* planWeekly(userId, squat);
+        const move = { userId, id: second.id, savedAt: at("2026-12-02T08:00:00.000Z") };
+
+        yield* store.reschedulePlannedWorkouts({
+          ...move,
+          day: Day.make("2026-12-13"),
+          scope: "single",
+        });
+
+        assert.deepStrictEqual(
+          (yield* december(userId)).map((workout) => workout.day),
+          ["2026-12-07", "2026-12-13", "2026-12-21", "2026-12-28"],
+        );
+
+        yield* store.reschedulePlannedWorkouts({
+          ...move,
+          day: Day.make("2026-12-15"),
+          scope: "following",
+        });
+
+        assert.deepStrictEqual(
+          (yield* december(userId)).map((workout) => [workout.day, workout.recurrenceUntil]),
+          [
+            [Day.make("2026-12-07"), Day.make("2026-12-31")],
+            [Day.make("2026-12-15"), Day.make("2027-01-02")],
+            [Day.make("2026-12-23"), Day.make("2027-01-02")],
+            [Day.make("2026-12-30"), Day.make("2027-01-02")],
+          ],
+        );
+      }),
+    );
+
+    it.effect("removes one workout, or ends the series before it", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const { series, second } = yield* planWeekly(userId, squat);
+        const last = Option.getOrThrow(Arr.last(series));
+
+        yield* store.removePlannedWorkouts({ userId, id: last.id, scope: "single" });
+
+        assert.strictEqual((yield* december(userId)).length, 3);
+
+        const removed = yield* store.removePlannedWorkouts({
+          userId,
+          id: second.id,
+          scope: "following",
+        });
+
+        assert.deepStrictEqual(
+          removed.map((workout) => workout.day),
+          [Day.make("2026-12-14"), Day.make("2026-12-21")],
+        );
+        assert.deepStrictEqual(
+          (yield* december(userId)).map((workout) => [workout.day, workout.recurrenceUntil]),
+          [[Day.make("2026-12-07"), Day.make("2026-12-13")]],
+        );
+      }),
+    );
+
+    it.effect("never reads or changes another User's planned workouts", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+        const { squat } = yield* catalogOf(alice);
+        const { second } = yield* planWeekly(alice, squat);
+        const target = { userId: bob, id: second.id, scope: "following" as const };
+        const savedAt = at("2026-12-02T08:00:00.000Z");
+
+        assert.isTrue(Option.isNone(yield* store.findPlannedWorkout(bob, second.id)));
+        assert.deepStrictEqual(
+          yield* store.updatePlannedWorkouts({
+            ...target,
+            title: WorkoutTitle.make("Cudze"),
+            note: null,
+            exercises: [threeByFive(squat)],
+            status: null,
+            savedAt,
+          }),
+          [],
+        );
+        assert.deepStrictEqual(
+          yield* store.reschedulePlannedWorkouts({
+            ...target,
+            day: Day.make("2026-12-30"),
+            savedAt,
+          }),
+          [],
+        );
+        assert.deepStrictEqual(yield* store.removePlannedWorkouts(target), []);
+        assert.deepStrictEqual(
+          (yield* december(alice)).map((workout) => workout.title),
+          ["Nogi", "Nogi", "Nogi", "Nogi"],
+        );
+      }),
+    );
+
+    it.effect("eases a planned workout for recovery once", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const { second } = yield* planWeekly(userId, squat);
+
+        yield* putOnWatch(second, userId);
+
+        const record = {
+          userId,
+          id: second.id,
+          exercises: [{ ...threeByFive(squat), targetSets: 2 }],
+          savedAt: at("2026-12-14T08:00:00.000Z"),
+        };
+
+        const eased = Option.getOrThrow(yield* store.adjustPlannedWorkoutForRecovery(record));
+
+        assert.isTrue(eased.adjustedForRecovery);
+        assert.strictEqual(eased.exercises[0]?.targetSets, 2);
+        assert.strictEqual(eased.syncStatus, "dirty");
+        assert.isTrue(Option.isNone(yield* store.adjustPlannedWorkoutForRecovery(record)));
+      }),
+    );
+
+    it.effect("records what is on the watch, and keeps a later edit waiting", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const { second } = yield* planWeekly(userId, squat);
+        const synced = yield* putOnWatch(second, userId);
+
+        assert.strictEqual(synced.syncStatus, "synced");
+        assert.strictEqual(synced.syncedPayloadHash, "abc");
+        assert.isNotNull(synced.lastSyncedAt);
+        assert.deepStrictEqual(
+          Option.map(
+            yield* store.findPlannedWorkoutOnWatch(
+              userId,
+              ExternalWorkoutId.make(`workout-${second.id}`),
+            ),
+            (found) => found.id,
+          ),
+          Option.some(second.id),
+        );
+
+        yield* store.reschedulePlannedWorkouts({
+          userId,
+          id: second.id,
+          day: Day.make("2026-12-15"),
+          scope: "single",
+          savedAt: at("2026-12-02T08:00:00.000Z"),
+        });
+
+        assert.strictEqual((yield* putOnWatch(second, userId)).syncStatus, "dirty");
+
+        const failed = Option.getOrThrow(
+          yield* store.recordWorkoutSyncFailure({
+            userId,
+            id: second.id,
+            syncError: "Invalid step",
+          }),
+        );
+
+        assert.strictEqual(failed.syncStatus, "failed");
+        assert.strictEqual(failed.syncError, "Invalid step");
+        assert.isNotNull(failed.garminWorkoutId);
+      }),
+    );
+
+    it.effect("forgets the Garmin copy of a workout only while it is the one removed", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const stranger = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+
+        const [planned] = yield* store.insertPlannedWorkouts(
+          plannedRecord(userId, { exercises: [threeByFive(squat)] }),
+        );
+
+        const workout = yield* putOnWatch(
+          Option.getOrThrow(Option.fromUndefinedOr(planned)),
+          userId,
+        );
+
+        const { id, garminWorkoutId } = workout;
+
+        const replaced = yield* store.recordWorkoutOffWatch({
+          userId,
+          id,
+          garminWorkoutId: ExternalWorkoutId.make("another-workout"),
+        });
+
+        const foreign = yield* store.recordWorkoutOffWatch({
+          userId: stranger,
+          id,
+          garminWorkoutId,
+        });
+
+        assert.strictEqual(Option.getOrThrow(replaced).garminWorkoutId, garminWorkoutId);
+        assert.isTrue(Option.isNone(foreign));
+
+        const cleared = yield* store.recordWorkoutOffWatch({ userId, id, garminWorkoutId });
+
+        assert.isNotNull(garminWorkoutId);
+        assert.deepInclude(Option.getOrThrow(cleared), {
+          garminWorkoutId: null,
+          garminScheduleId: null,
+          syncedPayloadHash: null,
+          syncStatus: "not_synced",
+        });
+      }),
+    );
+
+    it.effect("saves sync settings and holds or releases the workouts waiting to be sent", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const savedAt = at("2026-12-02T08:00:00.000Z");
+
+        yield* planWeekly(userId, squat);
+
+        assert.isTrue(Option.isNone(yield* store.findSyncSettings(userId)));
+
+        yield* store.saveSyncSettings(userId, { autoPushEnabled: false, horizonDays: 7 }, savedAt);
+
+        assert.deepInclude(Option.getOrThrow(yield* store.findSyncSettings(userId)), {
+          autoPushEnabled: false,
+          horizonDays: 7,
+        });
+        assert.isTrue(
+          (yield* december(userId)).every((workout) => workout.syncStatus === "not_synced"),
+        );
+
+        yield* store.saveSyncSettings(userId, { autoPushEnabled: true, horizonDays: 7 }, savedAt);
+
+        assert.isTrue(
+          (yield* december(userId)).every((workout) => workout.syncStatus === "pending"),
+        );
+      }),
+    );
+
+    it.effect("completes the planned workout a Strength Session was done for, and back", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const { second } = yield* planWeekly(userId, squat);
+
+        const session = yield* store.insertStrengthSession(
+          sessionRecord(userId, {
+            plannedWorkoutId: second.id,
+            titleSnapshot: second.title,
+            source: "mcp",
+            perceivedExertion: 7,
+            exercises: [oneSet(squat)],
+          }),
+        );
+
+        assert.deepInclude(session, {
+          plannedWorkoutId: second.id,
+          titleSnapshot: second.title,
+          source: "mcp",
+          status: "confirmed",
+          perceivedExertion: 7,
+          draftReview: null,
+        });
+
+        const statusNow = store
+          .findPlannedWorkout(userId, second.id)
+          .pipe(Effect.map((found) => Option.getOrThrow(found).status));
+
+        assert.strictEqual(yield* statusNow, "completed");
+        assert.isTrue(
+          yield* store.removeStrengthSession(userId, session.id, at("2026-12-15T08:00:00.000Z")),
+        );
+        assert.strictEqual(yield* statusNow, "planned");
+      }),
+    );
+
+    it.effect("reads, replaces and removes a Strength Session of its own User only", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+        const { squat, bench } = yield* catalogOf(alice);
+        const savedAt = at("2026-12-02T08:00:00.000Z");
+
+        const session = yield* store.insertStrengthSession(
+          sessionRecord(alice, { exercises: [oneSet(squat)] }),
+        );
+
+        const change = {
+          userId: alice,
+          day: Day.make("2026-12-02"),
+          startedAt: null,
+          endedAt: null,
+          note: SessionNote.make("Poprawione"),
+          perceivedExertion: 9,
+          exercises: [oneSet(bench, 80), oneSet(squat, 105)],
+          savedAt,
+        };
+
+        assert.isTrue(Option.isNone(yield* store.findStrengthSession(bob, session.id)));
+        assert.isTrue(
+          Option.isNone(
+            yield* store.replaceStrengthSession(session.id, { ...change, userId: bob }),
+          ),
+        );
+        assert.isFalse(yield* store.removeStrengthSession(bob, session.id, savedAt));
+
+        const replaced = Option.getOrThrow(yield* store.replaceStrengthSession(session.id, change));
+
+        assert.deepInclude(replaced, {
+          id: session.id,
+          day: change.day,
+          note: change.note,
+          perceivedExertion: 9,
+        });
+        assert.deepStrictEqual(replaced.exercises, change.exercises);
+        assert.isTrue(yield* store.removeStrengthSession(alice, session.id, savedAt));
+        assert.isTrue(Option.isNone(yield* store.findStrengthSession(alice, session.id)));
+        assert.isFalse(yield* store.removeStrengthSession(alice, session.id, savedAt));
+      }),
+    );
+
+    it.effect("makes one draft per watch activity, even one with no matched Exercise", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+
+        const record = draftRecord(alice, {
+          exercises: [],
+          draftReview: {
+            detectedExercises: [
+              {
+                position: 0,
+                garminCategory: "UNKNOWN",
+                garminExerciseName: null,
+                exerciseId: null,
+                sets: [{ kind: "working", load: 0, reps: 10, rir: null }],
+              },
+            ],
+            issues: [
+              DraftIssue.cases.UnmatchedExercise.make({ position: 0 }),
+              DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: 1 }),
+            ],
+          },
+        });
+
+        const draft = Option.getOrThrow(yield* store.insertWorkoutDraft(record));
+
+        assert.strictEqual(draft.status, "draft");
+        assert.strictEqual(draft.source, "garmin");
+        assert.deepStrictEqual(draft.exercises, []);
+        assert.deepStrictEqual(draft.draftReview, record.draftReview);
+        assert.isTrue(Option.isNone(yield* store.insertWorkoutDraft(record)));
+        assert.isTrue(Option.isSome(yield* store.insertWorkoutDraft({ ...record, userId: bob })));
+        assert.deepStrictEqual(
+          (yield* store.listWorkoutDrafts(alice)).map((listed) => listed.id),
+          [draft.id],
+        );
+        assert.deepStrictEqual(
+          yield* store.listImportedActivityIds(alice, [
+            record.telemetryActivityId,
+            newActivityId(),
+          ]),
+          [record.telemetryActivityId],
+        );
+      }),
+    );
+
+    it.effect("keeps a draft out of every reading of the training until it is confirmed", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const day = Day.make("2026-12-07");
+        const nextDay = Day.make("2026-12-08");
+
+        const confirmed = yield* store.insertStrengthSession(
+          sessionRecord(userId, { exercises: [oneSet(squat, 100)] }),
+        );
+
+        const draft = Option.getOrThrow(
+          yield* store.insertWorkoutDraft(
+            draftRecord(userId, { day, exercises: [oneSet(squat, 140)] }),
+          ),
+        );
+
+        const read = Effect.gen(function* () {
+          const listed = yield* store.listStrengthSessions(userId, Day.make("2026-12-01"), day);
+          const latest = yield* store.findLatestSets(userId, [squat.id]);
+          const before = yield* store.findLatestSetsBefore(userId, [squat.id], nextDay);
+
+          return {
+            listed: listed.map((session) => session.id),
+            latest: latest.map((sets) => sets.strengthSessionId),
+            before: before.map((sets) => sets.strengthSessionId),
+          };
+        });
+
+        assert.deepStrictEqual(yield* read, {
+          listed: [confirmed.id],
+          latest: [confirmed.id],
+          before: [confirmed.id],
+        });
+        assert.isTrue(Option.isSome(yield* store.findStrengthSession(userId, draft.id)));
+
+        yield* store.confirmWorkoutDraft(draft.id, confirmation(userId, [oneSet(squat, 140)]));
+
+        assert.deepStrictEqual(yield* read, {
+          listed: [confirmed.id, draft.id],
+          latest: [draft.id],
+          before: [draft.id],
+        });
+        assert.deepStrictEqual(
+          (yield* store.findLatestSetsBefore(userId, [squat.id], day)).map(
+            (sets) => sets.strengthSessionId,
+          ),
+          [confirmed.id],
+        );
+      }),
+    );
+
+    it.effect("remembers a dismissed draft's activity and shows the draft nowhere", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const day = Day.make("2026-12-07");
+        const record = draftRecord(userId, { day, exercises: [oneSet(squat, 140)] });
+        const draft = Option.getOrThrow(yield* store.insertWorkoutDraft(record));
+        const removedAt = at("2026-12-07T20:00:00.000Z");
+
+        assert.isTrue(yield* store.removeStrengthSession(userId, draft.id, removedAt));
+
+        const replaced = yield* store.replaceStrengthSession(draft.id, {
+          userId,
+          day,
+          startedAt: null,
+          endedAt: null,
+          note: null,
+          perceivedExertion: null,
+          exercises: [oneSet(squat, 100)],
+          savedAt: removedAt,
+        });
+
+        const confirmed = yield* store.confirmWorkoutDraft(
+          draft.id,
+          confirmation(userId, [oneSet(squat, 140)]),
+        );
+
+        assert.isTrue(Option.isNone(yield* store.findStrengthSession(userId, draft.id)));
+        assert.isTrue(Option.isNone(replaced));
+        assert.isTrue(Option.isNone(confirmed));
+        assert.isFalse(yield* store.removeStrengthSession(userId, draft.id, removedAt));
+        assert.deepStrictEqual(yield* store.listWorkoutDrafts(userId), []);
+        assert.deepStrictEqual(yield* store.listStrengthSessions(userId, day, day), []);
+        assert.deepStrictEqual(yield* store.findLatestSets(userId, [squat.id]), []);
+        assert.deepStrictEqual(
+          yield* store.findLatestSetsBefore(userId, [squat.id], Day.make("2026-12-08")),
+          [],
+        );
+        assert.deepStrictEqual(
+          yield* store.listImportedActivityIds(userId, [record.telemetryActivityId]),
+          [record.telemetryActivityId],
+        );
+        assert.isTrue(Option.isNone(yield* store.insertWorkoutDraft(record)));
+      }),
+    );
+
+    it.effect("confirms a draft once, with its corrections, aliases and planned workout", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const stranger = yield* newUser;
+        const { squat, bench } = yield* catalogOf(userId);
+        const { series } = yield* planWeekly(userId, squat);
+
+        const [first] = yield* Effect.forEach(series, (workout) => putOnWatch(workout, userId));
+
+        const [benchDay] = yield* store.insertPlannedWorkouts(
+          plannedRecord(userId, {
+            days: [Day.make("2026-12-09")],
+            exercises: [threeByFive(bench)],
+          }),
+        );
+
+        yield* putOnWatch(Option.getOrThrow(Option.fromUndefinedOr(benchDay)), userId);
+
+        const draft = Option.getOrThrow(
+          yield* store.insertWorkoutDraft(
+            draftRecord(userId, {
+              day: Day.make("2026-12-07"),
+              plannedWorkoutId: first?.id ?? null,
+              exercises: [],
+            }),
+          ),
+        );
+
+        const record = {
+          ...confirmation(userId, [oneSet(squat, 110)]),
+          aliases: [{ garminCategory: "SQUAT", garminExerciseName: null, exerciseId: squat.id }],
+        };
+
+        assert.isTrue(
+          Option.isNone(
+            yield* store.confirmWorkoutDraft(draft.id, { ...record, userId: stranger }),
+          ),
+        );
+
+        const result = Option.getOrThrow(yield* store.confirmWorkoutDraft(draft.id, record));
+
+        assert.deepInclude(result.strengthSession, {
+          status: "confirmed",
+          source: "garmin",
+          perceivedExertion: 8,
+          draftReview: null,
+          telemetryActivityId: draft.telemetryActivityId,
+        });
+        assert.deepStrictEqual(result.strengthSession.exercises, record.exercises);
+        assert.strictEqual(result.stalePlannedWorkouts, 3);
+        assert.deepStrictEqual(
+          (yield* december(userId)).map((workout) => [workout.status, workout.syncStatus]),
+          [
+            ["completed", "synced"],
+            ["planned", "synced"],
+            ["planned", "dirty"],
+            ["planned", "dirty"],
+            ["planned", "dirty"],
+          ],
+        );
+        assert.strictEqual((yield* store.listWorkoutDrafts(userId)).length, 0);
+        assert.strictEqual((yield* store.listWatchAliases(userId))[0]?.exerciseId, squat.id);
+        assert.isTrue(Option.isNone(yield* store.confirmWorkoutDraft(draft.id, record)));
       }),
     );
   });

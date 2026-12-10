@@ -1,6 +1,7 @@
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
 import { TelemetryProvider } from "@body-os/core/telemetry";
+import { WorkoutSyncProvider } from "@body-os/core/training";
 import { PgTestLayer } from "@body-os/database/testing";
 import { User, UserId } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
@@ -78,13 +79,17 @@ export const layerSeededPostgres = Layer.effectDiscard(seedUsers).pipe(
   Layer.provideMerge(PgTestLayer),
 );
 
-export const serveApp = (telemetryProvider: Layer.Layer<TelemetryProvider>) =>
+export const serveApp = (
+  telemetryProvider: Layer.Layer<TelemetryProvider>,
+  workoutSyncProvider: Layer.Layer<WorkoutSyncProvider> = WorkoutSyncProvider.layerNotConfigured,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
 
     const { handler, dispose } = HttpRouter.toWebHandler(
       AppLayer.pipe(
         Layer.provide(telemetryProvider),
+        Layer.provide(workoutSyncProvider),
         Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),
         Layer.provide(AuthFake),

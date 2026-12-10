@@ -1,5 +1,6 @@
 import { Auth, SocialSignIn } from "@body-os/auth";
 import { layerSubprocess } from "@body-os/capability/code-mode";
+import { WorkoutSyncProvider } from "@body-os/core/training";
 import { insertUser, PgTestLayer } from "@body-os/database/testing";
 import { BodyAndLabs } from "@body-os/domain/body/body-and-labs";
 import { BodyProfile } from "@body-os/domain/body/body-profile";
@@ -64,6 +65,7 @@ const serveFor = (user: User) =>
 
     const { handler, dispose } = HttpRouter.toWebHandler(
       AppLayer.pipe(
+        Layer.provide(WorkoutSyncProvider.layerNotConfigured),
         Layer.provide(TelemetryProviderUnused),
         Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
         Layer.provide(SocialSignIn.layer({ github: Option.none(), google: Option.none() })),

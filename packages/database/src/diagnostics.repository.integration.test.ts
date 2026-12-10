@@ -9,7 +9,7 @@ import {
 import { FoodDaysService, NutritionGoalsService } from "@body-os/core/nutrition";
 import { TelemetryStore } from "@body-os/core/telemetry";
 import type { DailyTelemetryRecord } from "@body-os/core/telemetry";
-import { TrainingService } from "@body-os/core/training";
+import { TrainingService, WorkoutSyncProvider } from "@body-os/core/training";
 import { Tag } from "@body-os/domain/context/check-in";
 import { DIAGNOSTIC_RULE_IDS } from "@body-os/domain/diagnostics/diagnostics";
 import { UserId } from "@body-os/domain/identity/user";
@@ -65,7 +65,7 @@ const StoresLayer = Layer.mergeAll(
 const ServicesLayer = Layer.mergeAll(
   CheckInsService.layer,
   BodyService.layer,
-  TrainingService.layer,
+  TrainingService.layer.pipe(Layer.provide(WorkoutSyncProvider.layerNotConfigured)),
   FoodDaysService.layer.pipe(Layer.provide(NutritionGoalsService.layer)),
 ).pipe(Layer.provideMerge(StoresLayer));
 

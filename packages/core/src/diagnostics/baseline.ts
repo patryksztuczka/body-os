@@ -43,6 +43,7 @@ export const SIGNAL_METADATA: Readonly<Record<DiagnosticSignal, SignalMetadata>>
   recovery_drop_streak: { unit: "days", label: "Dni spadku regeneracji z rzędu" },
   e1rm: { unit: "kg", label: "e1RM" },
   rir: { unit: "rir", label: "RIR serii roboczych" },
+  perceived_exertion: { unit: "rpe", label: "RPE treningu" },
   weight_weekly_change: { unit: "kg/week", label: "Zmiana tygodniowa trendu wagi" },
   waist_circumference: { unit: "cm", label: "Obwód talii" },
   neat_drop_percent: { unit: "%", label: "Spadek kroków (NEAT) po treningu" },

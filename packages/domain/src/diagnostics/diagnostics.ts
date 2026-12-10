@@ -67,6 +67,7 @@ export const DIAGNOSTIC_SIGNALS = [
   "recovery_drop_streak",
   "e1rm",
   "rir",
+  "perceived_exertion",
   "weight_weekly_change",
   "waist_circumference",
   "neat_drop_percent",
@@ -93,6 +94,7 @@ export const SignalUnit = Schema.Literals([
   "kg/week",
   "cm",
   "rir",
+  "rpe",
   "%",
 ]);
 

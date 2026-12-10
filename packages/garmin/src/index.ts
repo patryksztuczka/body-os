@@ -34,7 +34,9 @@ export {
 
 export { GarminTelemetryProvider } from "./garmin-telemetry-provider.ts";
 
-export type { GarminProviderOptions } from "./garmin-telemetry-provider.ts";
+export type { GarminProviderOptions } from "./garmin-client.ts";
+
+export { GarminWorkoutSyncProvider } from "./garmin-workout-sync-provider.ts";
 
 export { buildOAuth1AuthorizationHeader, buildOAuth1BaseString, percentEncode } from "./oauth1.ts";
 

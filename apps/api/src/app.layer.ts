@@ -18,8 +18,8 @@ import {
   ProductsService,
   RecipesService,
 } from "@body-os/core/nutrition";
-import { dayOf, lastDays, TelemetryService } from "@body-os/core/telemetry";
-import { TrainingService } from "@body-os/core/training";
+import { TelemetryService } from "@body-os/core/telemetry";
+import { TrainingService, WorkoutSyncProvider } from "@body-os/core/training";
 import {
   BodyRepository,
   CatalogProductRepository,
@@ -39,13 +39,14 @@ import {
   TelemetryRepository,
   TrainingRepository,
 } from "@body-os/database";
-import { GarminTelemetryProvider } from "@body-os/garmin";
+import { GarminTelemetryProvider, GarminWorkoutSyncProvider } from "@body-os/garmin";
 import { DateTime, Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 
 import { HttpLayer } from "./http/http.layer.ts";
 import { McpLayer } from "./mcp/mcp.layer.ts";
+import { runScheduledSync } from "./watch-sync.ts";
 
 const NutritionLayer = Layer.mergeAll(
   FavouritesService.layer,
@@ -73,20 +74,32 @@ const DiagnosticsLayer = DiagnosticsService.layer.pipe(
   Layer.provide(AdherenceService.layer),
   Layer.provide(DiagnosticsRepository.layer),
   Layer.provide(ExperimentRepository.layer),
-  Layer.provide(TelemetryRepository.layer),
   Layer.provide(CheckInsService.layer.pipe(Layer.provide(CheckInRepository.layer))),
   Layer.provide(BodyService.layer.pipe(Layer.provide(BodyRepository.layer))),
-  Layer.provide(TrainingService.layer.pipe(Layer.provide(TrainingRepository.layer))),
+  Layer.provide(
+    TrainingService.layer.pipe(
+      Layer.provide(TrainingRepository.layer),
+      Layer.provide(WorkoutSyncProvider.layerNotConfigured),
+    ),
+  ),
+  Layer.provide(TelemetryRepository.layer),
   Layer.provide(NutritionLayer),
 );
 
-const SCHEDULED_SYNC_DAYS = 3;
-
 const TelemetryLayer = TelemetryService.layer.pipe(Layer.provide(TelemetryDatabaseLayer));
 
-const TelemetryProviderLayer = GarminTelemetryProvider.layerConfig.pipe(
-  Layer.provide(ProviderConnectionRepository.layer),
-);
+const GarminLayer = Layer.mergeAll(
+  GarminTelemetryProvider.layerConfig,
+  GarminWorkoutSyncProvider.layerConfig,
+).pipe(Layer.provide(ProviderConnectionRepository.layer));
+
+const ScheduledSyncLayer = Layer.mergeAll(
+  TelemetryLayer,
+  TrainingService.layer.pipe(
+    Layer.provide(TrainingRepository.layer),
+    Layer.provide(TelemetryRepository.layer),
+  ),
+).pipe(Layer.provide(GarminLayer));
 
 export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
   Layer.provide(DiagnosticsService.layer),
@@ -110,15 +123,9 @@ export const AppLayer = Layer.mergeAll(HttpLayer, McpLayer).pipe(
 );
 
 export const ScheduledTelemetrySync = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
-  Effect.gen(function* () {
-    const telemetry = yield* TelemetryService;
-    const range = lastDays(dayOf(yield* DateTime.now), SCHEDULED_SYNC_DAYS);
-    const report = yield* telemetry.syncActiveConnections(range);
-
-    yield* Effect.logInfo("Scheduled telemetry sync finished", { ...range, ...report });
-  }).pipe(
+  runScheduledSync.pipe(
     Effect.tapCause((cause) => Effect.logError("Scheduled telemetry sync failed", cause)),
-    Effect.provide(TelemetryLayer.pipe(Layer.provide(TelemetryProviderLayer), Layer.provide(sql))),
+    Effect.provide(ScheduledSyncLayer.pipe(Layer.provide(sql))),
   );
 
 const isAuthPath = (pathname: string) =>
@@ -144,7 +151,7 @@ export const ApiHandler = <E, R>(sql: Layer.Layer<SqlClient.SqlClient, E, R>) =>
 
     const app = yield* HttpRouter.toHttpEffect(
       AppLayer.pipe(
-        Layer.provide(TelemetryProviderLayer),
+        Layer.provide(GarminLayer),
         Layer.provide(sql),
         Layer.provide(SocialSignIn.layerConfig),
       ),
