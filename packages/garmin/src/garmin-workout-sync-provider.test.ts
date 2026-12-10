@@ -7,7 +7,7 @@ import {
   WorkoutTitle,
 } from "@body-os/domain/training/planned-workout";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 
 import { GarminWorkoutSyncProvider } from "./garmin-workout-sync-provider.ts";
 import {
@@ -100,8 +100,11 @@ describe("GarminWorkoutSyncProvider", () => {
         route.startsWith("GET") ? jsonReply({ workoutId: 501, ownerId: 9 }) : emptyReply(204),
       );
 
-      yield* using(garmin, (provider) => provider.updateWorkout(alice, workoutId, workout));
+      const answer = yield* using(garmin, (provider) =>
+        provider.updateWorkout(alice, workoutId, workout),
+      );
 
+      assert.strictEqual(answer, "updated");
       assert.deepStrictEqual(garmin.routes(), [
         "GET /workout-service/workout/501",
         "PUT /workout-service/workout/501",
@@ -114,13 +117,42 @@ describe("GarminWorkoutSyncProvider", () => {
     Effect.gen(function* () {
       const garmin = yield* makeGarminConnect(() => emptyReply(404));
 
-      const error = yield* using(garmin, (provider) =>
+      const answer = yield* using(garmin, (provider) =>
         provider.updateWorkout(alice, workoutId, workout),
-      ).pipe(Effect.flip);
+      );
 
-      assert.strictEqual(error._tag, "WorkoutSyncValidationError");
-      assert.include(error.reason, "no longer exists");
+      assert.strictEqual(answer, "notFound");
       assert.deepStrictEqual(garmin.routes(), ["GET /workout-service/workout/501"]);
+    }),
+  );
+
+  it.effect("says so when the workout is deleted between the read and the update", () =>
+    Effect.gen(function* () {
+      const garmin = yield* makeGarminConnect(({ route }) =>
+        route.startsWith("GET") ? jsonReply({ workoutId: 501, ownerId: 9 }) : emptyReply(404),
+      );
+
+      const answer = yield* using(garmin, (provider) =>
+        provider.updateWorkout(alice, workoutId, workout),
+      );
+
+      assert.strictEqual(answer, "notFound");
+    }),
+  );
+
+  it.effect("schedules nothing when the workout is gone, and still fails on another refusal", () =>
+    Effect.gen(function* () {
+      const schedule = (status: number) =>
+        Effect.gen(function* () {
+          const garmin = yield* makeGarminConnect(() => emptyReply(status));
+
+          return yield* using(garmin, (provider) =>
+            provider.scheduleWorkout(alice, workoutId, Day.make("2026-12-11")),
+          );
+        });
+
+      assert.isTrue(Option.isNone(yield* schedule(404)));
+      assert.strictEqual((yield* Effect.flip(schedule(400)))._tag, "WorkoutSyncValidationError");
     }),
   );
 
@@ -132,7 +164,7 @@ describe("GarminWorkoutSyncProvider", () => {
         provider.scheduleWorkout(alice, workoutId, Day.make("2026-12-11")),
       );
 
-      assert.deepStrictEqual(scheduled, { externalScheduleId: scheduleId });
+      assert.deepStrictEqual(scheduled, Option.some({ externalScheduleId: scheduleId }));
       assert.deepStrictEqual(garmin.routes(), ["POST /workout-service/schedule/501"]);
       assert.strictEqual(garmin.calls[0]?.body, '{"date":"2026-12-11"}');
     }),

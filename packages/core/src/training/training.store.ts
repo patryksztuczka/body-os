@@ -63,6 +63,14 @@ export interface NewExerciseRecord {
   readonly garminExerciseName: string | null;
 }
 
+export interface ExerciseMappingRecord {
+  readonly userId: UserId;
+  readonly id: ExerciseId;
+  readonly mapping: GarminMapping;
+  readonly today: Day;
+  readonly changedAt: DateTime.Utc;
+}
+
 export interface TemplateRecord {
   readonly userId: UserId;
   readonly template: NewTemplate;
@@ -143,6 +151,7 @@ export interface WorkoutSyncRecord {
 export interface WorkoutSyncFailureRecord {
   readonly userId: UserId;
   readonly id: PlannedWorkoutId;
+  readonly sentVersion: DateTime.Utc;
   readonly syncError: string;
 }
 
@@ -150,6 +159,11 @@ export interface WorkoutOffWatchRecord {
   readonly userId: UserId;
   readonly id: PlannedWorkoutId;
   readonly garminWorkoutId: ExternalWorkoutId | null;
+}
+
+export interface WatchWindow {
+  readonly from: Day;
+  readonly to: Day;
 }
 
 export interface StrengthSessionRecord {
@@ -208,10 +222,12 @@ export interface TrainingStoreApi {
   readonly insertExercise: (
     record: NewExerciseRecord,
   ) => Effect.Effect<Option.Option<Exercise>, TrainingStorageError>;
-  readonly updateExerciseMapping: (
+  readonly findExercisesByIds: (
     userId: UserId,
-    id: ExerciseId,
-    mapping: GarminMapping,
+    ids: ReadonlyArray<ExerciseId>,
+  ) => Effect.Effect<ReadonlyArray<Exercise>, TrainingStorageError>;
+  readonly updateExerciseMapping: (
+    record: ExerciseMappingRecord,
   ) => Effect.Effect<Option.Option<Exercise>, TrainingStorageError>;
   readonly setExerciseFavourite: (
     userId: UserId,
@@ -251,6 +267,10 @@ export interface TrainingStoreApi {
     userId: UserId,
     from: Day,
     to: Day,
+  ) => Effect.Effect<ReadonlyArray<StoredPlannedWorkout>, TrainingStorageError>;
+  readonly listWorkoutsToTakeOffWatch: (
+    userId: UserId,
+    kept: WatchWindow,
   ) => Effect.Effect<ReadonlyArray<StoredPlannedWorkout>, TrainingStorageError>;
   readonly findPlannedWorkout: (
     userId: UserId,
@@ -331,6 +351,14 @@ export interface TrainingStoreApi {
   readonly findSyncSettings: (
     userId: UserId,
   ) => Effect.Effect<Option.Option<TrainingSyncSettings>, TrainingStorageError>;
+  readonly acquirePushLease: (
+    userId: UserId,
+    leaseMs: number,
+  ) => Effect.Effect<Option.Option<DateTime.Utc>, TrainingStorageError>;
+  readonly releasePushLease: (
+    userId: UserId,
+    lockedUntil: DateTime.Utc,
+  ) => Effect.Effect<void, TrainingStorageError>;
   readonly saveSyncSettings: (
     userId: UserId,
     preferences: TrainingSyncPreferences,

@@ -1,6 +1,7 @@
 import type { CompiledWatchExercise, CompiledWatchWorkout } from "@body-os/core/training";
 import {
   estimateGarminStepCount,
+  garminStepLayout,
   MAX_WATCH_STEPS,
   WorkoutTitle,
 } from "@body-os/domain/training/planned-workout";
@@ -218,14 +219,44 @@ describe("compileGarminStrengthWorkout", () => {
     }
   });
 
-  it("names every exercise that is not linked to Garmin", () => {
+  it("puts warm-up and working sets on the steps the layout says", () => {
+    const exercises = [
+      { ...benchPress, warmUpSets: 2 },
+      { ...benchPress, warmUpSets: 1, workingSets: 1 },
+      { ...benchPress, warmUpSets: 0, workingSets: 4 },
+    ];
+
+    const ranges = garminStepLayout(
+      exercises.map(({ warmUpSets, workingSets }) => ({ warmUpSets, targetSets: workingSets })),
+    );
+
+    const stepKeys = depthFirst(stepsOf(...exercises)).map(({ stepType }) => stepType.stepTypeKey);
+
+    assert.deepEqual(
+      ranges.map(({ firstStep, firstWorkingStep, afterLastStep }) => [
+        stepKeys.slice(firstStep, firstWorkingStep),
+        stepKeys.slice(firstWorkingStep, afterLastStep),
+      ]),
+      [
+        [
+          ["repeat", "warmup", "rest"],
+          ["repeat", "interval", "rest"],
+        ],
+        [["warmup"], ["interval"]],
+        [[], ["repeat", "interval", "rest"]],
+      ],
+    );
+  });
+
+  it("names every exercise that is not linked to Garmin once", () => {
     const reason = refusalOf(
       benchPress,
       { ...benchPress, name: "Pec Deck", garminCategory: null },
       { ...benchPress, name: "Face Pull", garminExerciseName: null },
+      { ...benchPress, name: "Pec Deck", garminCategory: null },
     );
 
-    assert.strictEqual(reason, "Not linked to a Garmin exercise: Pec Deck, Face Pull");
+    assert.strictEqual(reason, "Brak odpowiednika na zegarku Garmin dla: Pec Deck, Face Pull.");
   });
 
   it("accepts 50 steps and refuses 51", () => {
@@ -318,7 +349,7 @@ describe("parseGarminActivityDetail", () => {
       parseGarminActivityDetail({ metadataDTO: { associatedWorkoutId: 1234 } }).externalWorkoutId,
       "1234",
     );
-    assert.deepEqual([0, 70, 100, 140, null].map(exertionOf), [1, 7, 10, 10, null]);
+    assert.deepEqual([0, 4, 70, 100, 140, null].map(exertionOf), [null, 1, 7, 10, 10, null]);
   });
 
   it("reads an activity with no details as unlinked and unrated", () => {

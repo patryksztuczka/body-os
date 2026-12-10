@@ -2,6 +2,7 @@ import { WorkoutSyncProvider } from "@body-os/core/training";
 import type {
   CompiledWatchWorkout,
   ExternalScheduledWorkout,
+  ScheduledOnWatch,
   WorkoutSyncError,
 } from "@body-os/core/training";
 import type { UserId } from "@body-os/domain/identity/user";
@@ -31,6 +32,8 @@ const ACTIVITY_READ_CONCURRENCY = 2;
 const CALENDAR_READ_CONCURRENCY = 2;
 
 const MONTHS_PER_YEAR = 12;
+
+const NOT_FOUND = 404;
 
 const CreatedWorkout = Schema.Struct({ workoutId: Schema.Finite });
 
@@ -122,6 +125,15 @@ const requireAnswer =
         )
       : Effect.succeed(answer);
 
+const whenGone =
+  <B>(answer: B) =>
+  <A>(request: Effect.Effect<A, GarminClientError | WorkoutSyncError>) =>
+    request.pipe(
+      Effect.catchTag("GarminRequestRejectedError", (error) =>
+        error.status === NOT_FOUND ? Effect.succeed(answer) : Effect.fail(error),
+      ),
+    );
+
 const monthIndexOf = (day: Day) =>
   Number(day.slice(0, 4)) * MONTHS_PER_YEAR + Number(day.slice(5, 7)) - 1;
 
@@ -200,18 +212,17 @@ const layer = (options: GarminProviderOptions) =>
           );
 
           if (stored === null) {
-            return yield* new WorkoutSyncValidationError({
-              operation: "updateWorkout",
-              reason: `Workout ${externalWorkoutId} no longer exists in Garmin Connect; plan it again to send a new one`,
-            });
+            return "notFound" as const;
           }
 
-          yield* session.send({
-            operation: "updateWorkout",
-            method: "PUT",
-            path,
-            body: { workoutId: stored.workoutId, ownerId: stored.ownerId, ...payload },
-          });
+          return yield* session
+            .send({
+              operation: "updateWorkout",
+              method: "PUT",
+              path,
+              body: { workoutId: stored.workoutId, ownerId: stored.ownerId, ...payload },
+            })
+            .pipe(Effect.as("updated" as const), whenGone("notFound" as const));
         },
         Effect.mapError(toWorkoutSyncError("updateWorkout")),
       );
@@ -233,7 +244,7 @@ const layer = (options: GarminProviderOptions) =>
         function* (userId: UserId, externalWorkoutId: ExternalWorkoutId, day: Day) {
           const session = yield* openSession(userId);
 
-          const { workoutScheduleId } = yield* session
+          return yield* session
             .readJson(
               {
                 operation: "scheduleWorkout",
@@ -243,9 +254,15 @@ const layer = (options: GarminProviderOptions) =>
               },
               CreatedSchedule,
             )
-            .pipe(Effect.flatMap(requireAnswer("scheduleWorkout")));
-
-          return { externalScheduleId: ExternalScheduleId.make(String(workoutScheduleId)) };
+            .pipe(
+              Effect.flatMap(requireAnswer("scheduleWorkout")),
+              Effect.map(({ workoutScheduleId }) =>
+                Option.some({
+                  externalScheduleId: ExternalScheduleId.make(String(workoutScheduleId)),
+                }),
+              ),
+              whenGone(Option.none<ScheduledOnWatch>()),
+            );
         },
         Effect.mapError(toWorkoutSyncError("scheduleWorkout")),
       );

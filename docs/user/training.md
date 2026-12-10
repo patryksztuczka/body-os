@@ -42,7 +42,7 @@ Pod **Opcje** przesuniesz trening na inny dzień, zmienisz jego ćwiczenia, zast
 
 ## Zegarek Garmin
 
-Przycisk **Zegarek** otwiera synchronizację. Ustawisz tam, czy plan wysyła się sam i na ile dni do przodu, a także wyślesz plan i pobierzesz treningi od ręki. Przy treningu, którego Garmin nie przyjął, zobaczysz powód.
+Przycisk **Zegarek** otwiera synchronizację. Ustawisz tam, czy plan wysyła się sam i na ile dni do przodu, a także wyślesz plan i pobierzesz treningi od ręki. Przy treningu, którego Garmin nie przyjął, zobaczysz powód. Gdy plan wysyła się sam, każda zmiana w planie trafia do Garmina od razu po zapisaniu, a trening zrobiony lub pominięty znika z zegarka.
 
 **Wyślij na zegarek** przy treningu wysyła od tego dnia wszystko, co jeszcze czeka na wysłanie w ustawionym okresie.
 

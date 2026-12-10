@@ -81,14 +81,31 @@ export type PlannedWorkoutExercise = typeof PlannedWorkoutExercise.Type;
 
 const watchStepsOfSets = (sets: number) => (sets > 1 ? STEPS_OF_REPEATED_SETS : sets);
 
-export const estimateGarminStepCount = (
-  exercises: ReadonlyArray<Pick<TemplateExercise, "targetSets" | "warmUpSets">>,
-) =>
-  exercises.reduce(
-    (steps, { targetSets, warmUpSets }) =>
-      steps + watchStepsOfSets(warmUpSets) + watchStepsOfSets(targetSets),
-    0,
-  );
+type SetsToWatch = Pick<TemplateExercise, "targetSets" | "warmUpSets">;
+
+export interface GarminExerciseSteps {
+  readonly firstStep: number;
+  readonly firstWorkingStep: number;
+  readonly afterLastStep: number;
+}
+
+export const garminStepLayout = (
+  exercises: ReadonlyArray<SetsToWatch>,
+): ReadonlyArray<GarminExerciseSteps> => {
+  let nextStep = 0;
+
+  return exercises.map(({ targetSets, warmUpSets }) => {
+    const firstStep = nextStep;
+    const firstWorkingStep = firstStep + watchStepsOfSets(warmUpSets);
+
+    nextStep = firstWorkingStep + watchStepsOfSets(targetSets);
+
+    return { firstStep, firstWorkingStep, afterLastStep: nextStep };
+  });
+};
+
+export const estimateGarminStepCount = (exercises: ReadonlyArray<SetsToWatch>) =>
+  garminStepLayout(exercises).at(-1)?.afterLastStep ?? 0;
 
 export class PlannedWorkout extends Schema.Class<PlannedWorkout, { readonly brand: unique symbol }>(
   "PlannedWorkout",

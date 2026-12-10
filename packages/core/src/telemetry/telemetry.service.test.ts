@@ -439,7 +439,7 @@ describe("TelemetryService", () => {
           connections: 2,
           synced: 1,
           failed: 1,
-          usersWithActivities: [alice],
+          syncedUsers: [{ userId: alice, syncedActivities: 1 }],
         });
       }),
     );

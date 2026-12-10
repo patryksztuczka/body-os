@@ -555,26 +555,31 @@ describe("Training capabilities", () => {
       }),
     );
 
-    it.effect("marks a favourite and refuses to remap a built-in Exercise", () =>
+    it.effect("marks a favourite and refuses to map a built-in Exercise", () =>
       Effect.gen(function* () {
         const send = yield* serve;
         const squat = yield* squatId;
+        const withoutMapping = yield* exerciseNamed("Prostowanie nóg na maszynie");
 
         const marked = yield* send(
           api(alice, "PUT", `/exercises/${squat}/favourite`, { favourite: true }),
         );
 
-        const remapped = yield* send(
-          api(alice, "PUT", `/exercises/${squat}/garmin-mapping`, {
-            garminCategory: "SQUAT",
-            garminExerciseName: null,
-          }),
-        );
+        const map = (id: string) =>
+          send(
+            api(alice, "PUT", `/exercises/${id}/garmin-mapping`, {
+              garminCategory: "SQUAT",
+              garminExerciseName: null,
+            }),
+          );
+
+        const remapped = yield* map(squat);
 
         assert.strictEqual(marked.status, 200);
         assert.isTrue((yield* read(Exercise, marked)).favourite);
         assert.strictEqual(remapped.status, 409);
         assert.strictEqual((yield* read(ErrorTag, remapped))._tag, "ExerciseAlreadyMappedError");
+        assert.strictEqual((yield* map(withoutMapping.id)).status, 409);
       }),
     );
 
@@ -815,13 +820,11 @@ describe("Training capabilities", () => {
         );
 
         const push = yield* send(api(alice, "POST", "/sync/push", { day: "2026-12-07" }));
-        const pull = yield* send(api(alice, "POST", "/sync/pull", { day: "2026-12-07" }));
 
         assert.deepInclude(defaults, { autoPushEnabled: true, horizonDays: 14, updatedAt: null });
         assert.deepInclude(saved, { autoPushEnabled: false, horizonDays: 7 });
         assert.strictEqual(push.status, 503);
         assert.strictEqual((yield* read(ErrorTag, push))._tag, "WorkoutSyncUnavailableError");
-        assert.strictEqual(pull.status, 200);
       }),
     );
   });

@@ -8,6 +8,7 @@ import {
   WorkoutTitle,
 } from "@body-os/domain/training/planned-workout";
 import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
+import { TrainingSyncSettings } from "@body-os/domain/training/sync-settings";
 import {
   Template,
   TemplateExercise,
@@ -19,18 +20,20 @@ import {
   WorkoutSyncValidationError,
 } from "@body-os/domain/training/training.errors";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option, Ref } from "effect";
+import { DateTime, Effect, Fiber, Layer, Option, Ref } from "effect";
 import { TestClock } from "effect/testing";
 
 import { TelemetryStore } from "../telemetry/index.ts";
 import { TrainingStorageError } from "./training.errors.ts";
 import { TrainingService } from "./training.service.ts";
+import type { TrainingServiceApi } from "./training.service.ts";
 import { TrainingStore } from "./training.store.ts";
 import type {
   NewPlannedWorkoutsRecord,
   NewStrengthSessionRecord,
   StoredPlannedWorkout,
   TrainingStoreApi,
+  WatchWindow,
   WorkoutSyncRecord,
 } from "./training.store.ts";
 import { WorkoutSyncProvider } from "./workout-sync.provider.ts";
@@ -137,6 +140,12 @@ const sessionFields = (record: NewStrengthSessionRecord) => ({
 const storedSession = (record: NewStrengthSessionRecord) =>
   new StrengthSession(sessionFields(record));
 
+const pushLease = {
+  acquirePushLease: () => Effect.succeedSome(savedAt),
+  releasePushLease: () => Effect.void,
+  listWorkoutsToTakeOffWatch: () => Effect.succeed([]),
+};
+
 const withStore = (
   store: Partial<TrainingStoreApi>,
   provider: Partial<WorkoutSyncProviderApi> = {},
@@ -148,6 +157,10 @@ const withStore = (
     Layer.provide(
       Layer.mock(TrainingStore)({
         listExercises: () => Effect.succeed([squat, bench]),
+        findExercisesByIds: (_userId, ids) =>
+          Effect.succeed([squat, bench].filter((exercise) => ids.includes(exercise.id))),
+        findSyncSettings: () => Effect.succeedSome(autoPushOff),
+        ...pushLease,
         ...store,
       }),
     ),
@@ -200,6 +213,12 @@ const afterSync = (record: WorkoutSyncRecord) =>
     syncedPayloadHash: record.syncedPayloadHash,
     syncStatus: record.syncStatus,
   });
+
+const autoPushOff = new TrainingSyncSettings({
+  autoPushEnabled: false,
+  horizonDays: 14,
+  updatedAt: savedAt,
+});
 
 const squatLogged = (load: number, reps = 5) => ({
   exerciseId: squat.id,
@@ -588,16 +607,20 @@ describe("TrainingService.trainingLoad", () => {
 describe("TrainingService catalog", () => {
   const mapping = { garminCategory: "SQUAT", garminExerciseName: "GOBLET_SQUAT" };
 
-  it.effect("refuses to remap a built-in Exercise that has a Garmin mapping", () =>
+  it.effect("refuses to map any built-in Exercise, with or without a Garmin mapping", () =>
     Effect.gen(function* () {
       const training = yield* TrainingService;
-      const error = yield* Effect.flip(training.updateExerciseMapping(alice, squat.id, mapping));
+      const mapped = yield* Effect.flip(training.updateExerciseMapping(alice, squat.id, mapping));
+      const unmapped = yield* Effect.flip(training.updateExerciseMapping(alice, bench.id, mapping));
 
-      assert.strictEqual(error._tag, "ExerciseAlreadyMappedError");
-    }).pipe(Effect.provide(withStore({ listExercises: () => Effect.succeed([watchSquat]) }))),
+      assert.strictEqual(mapped._tag, "ExerciseAlreadyMappedError");
+      assert.strictEqual(unmapped._tag, "ExerciseAlreadyMappedError");
+    }).pipe(
+      Effect.provide(withStore({ findExercisesByIds: () => Effect.succeed([watchSquat, bench]) })),
+    ),
   );
 
-  it.effect("tells an unknown Exercise from a Garmin exercise that is taken", () =>
+  it.effect("fails with ExerciseNotFoundError for a mapping of an unknown Exercise", () =>
     Effect.gen(function* () {
       const training = yield* TrainingService;
 
@@ -605,11 +628,8 @@ describe("TrainingService catalog", () => {
         training.updateExerciseMapping(alice, unknownExerciseId, mapping),
       );
 
-      const taken = yield* Effect.flip(training.updateExerciseMapping(alice, squat.id, mapping));
-
       assert.strictEqual(unknown._tag, "ExerciseNotFoundError");
-      assert.strictEqual(taken._tag, "GarminExerciseTakenError");
-    }).pipe(Effect.provide(withStore({ updateExerciseMapping: () => Effect.succeedNone }))),
+    }).pipe(Effect.provide(withStore({}))),
   );
 
   it.effect("fails for a favourite or an Exercise Alias that is not there", () =>
@@ -646,7 +666,7 @@ describe("TrainingService planned workouts", () => {
         ["2026-12-07", "2026-12-14", "2026-12-21"],
       );
       assert.strictEqual(planned[0]?.title, "Push");
-      assert.strictEqual(planned[0]?.syncStatus, "pending");
+      assert.strictEqual(planned[0]?.syncStatus, "not_synced");
       assert.deepStrictEqual(
         planned[0]?.exercises.map((exercise) => exercise.suggestedLoadKg),
         [null, 102.5],
@@ -655,7 +675,6 @@ describe("TrainingService planned workouts", () => {
       Effect.provide(
         withStore({
           findTemplate: () => Effect.succeedSome(pushDay),
-          findSyncSettings: () => Effect.succeedNone,
           findLatestSets: () => Effect.succeed([squatLogged(100)]),
           insertPlannedWorkouts: (record) => Effect.succeed(plannedFrom(record)),
         }),
@@ -789,6 +808,7 @@ describe("TrainingService planned workouts", () => {
       const layer = withStore(
         {
           findPlannedWorkout: () => Ref.get(stored).pipe(Effect.asSome),
+          listPlannedWorkouts: () => Ref.get(stored).pipe(Effect.map((workout) => [workout])),
           findSyncSettings: () => Effect.succeedNone,
           findLatestSets: () => Effect.succeed([]),
           adjustPlannedWorkoutForRecovery: ({ exercises }) =>
@@ -816,31 +836,6 @@ describe("TrainingService planned workouts", () => {
         assert.deepStrictEqual(again.exercises, eased.exercises);
       }).pipe(Effect.provide(layer));
     }),
-  );
-
-  it.effect("does not send an eased workout that is already completed to the watch", () =>
-    Effect.gen(function* () {
-      const training = yield* TrainingService;
-      const eased = yield* training.applyRecoveryAdjustment(alice, plannedWorkoutId);
-
-      assert.strictEqual(eased.status, "completed");
-      assert.strictEqual(eased.syncStatus, "dirty");
-    }).pipe(
-      Effect.provide(
-        withStore({
-          findPlannedWorkout: () =>
-            Effect.succeedSome({
-              ...plannedPush,
-              garminWorkoutId,
-              status: "completed",
-              syncStatus: "dirty",
-              adjustedForRecovery: true,
-            }),
-          findSyncSettings: () => Effect.succeedNone,
-          findLatestSets: () => Effect.succeed([]),
-        }),
-      ),
-    ),
   );
 });
 
@@ -1087,7 +1082,7 @@ describe("TrainingService.pushWorkoutsToWatch", () => {
         withStore(pushStore, {
           listCalendarWorkouts: () => Effect.succeed([]),
           createWorkout: () => Effect.succeed({ externalWorkoutId: garminWorkoutId }),
-          scheduleWorkout: () => Effect.succeed({ externalScheduleId: garminScheduleId }),
+          scheduleWorkout: () => Effect.succeedSome({ externalScheduleId: garminScheduleId }),
         }),
       ),
     ),
@@ -1119,14 +1114,30 @@ describe("TrainingService.pushWorkoutsToWatch", () => {
                   day: plannedPush.day,
                 },
               ]),
-            updateWorkout: () => Effect.void,
+            updateWorkout: () => Effect.succeed("updated"),
           },
         ),
       ),
     ),
   );
 
-  it.effect("takes a skipped workout off the watch before sending the others", () =>
+  const monday = Day.make("2026-12-07");
+
+  const onWatch: StoredPlannedWorkout = {
+    ...plannedPush,
+    garminWorkoutId,
+    garminScheduleId,
+    syncStatus: "dirty",
+  };
+
+  const newWorkoutId = ExternalWorkoutId.make("workout-2");
+
+  const newScheduleId = ExternalScheduleId.make("schedule-2");
+
+  const pushWith = (
+    store: Partial<TrainingStoreApi>,
+    provider: Partial<WorkoutSyncProviderApi> = {},
+  ) =>
     Effect.gen(function* () {
       const calls = yield* Ref.make<ReadonlyArray<string>>([]);
       const note = (call: string) => Ref.update(calls, (all) => [...all, call]);
@@ -1134,36 +1145,197 @@ describe("TrainingService.pushWorkoutsToWatch", () => {
       const layer = withStore(
         {
           ...pushStore,
-          listPlannedWorkouts: () =>
-            Effect.succeed([
-              plannedPush,
-              { ...plannedPush, status: "skipped", garminWorkoutId, garminScheduleId },
-              { ...plannedPush, status: "skipped" },
-            ]),
+          recordWorkoutSync: (record) =>
+            note(`saved ${record.garminWorkoutId} ${record.garminScheduleId}`).pipe(
+              Effect.andThen(afterSync(record)),
+            ),
           recordWorkoutOffWatch: (record) =>
-            note(`cleared ${record.garminWorkoutId}`).pipe(Effect.as(Option.none())),
+            note(`cleared ${record.garminWorkoutId}`).pipe(Effect.as(Option.some(plannedPush))),
+          ...store,
         },
         {
           listCalendarWorkouts: () => Effect.succeed([]),
           unscheduleWorkout: (_userId, id) => note(`unscheduled ${id}`),
           deleteWorkout: (_userId, id) => note(`deleted ${id}`),
-          createWorkout: () =>
-            note("created").pipe(Effect.as({ externalWorkoutId: garminWorkoutId })),
-          scheduleWorkout: () => Effect.succeed({ externalScheduleId: garminScheduleId }),
+          updateWorkout: (_userId, id) => note(`updated ${id}`).pipe(Effect.as("updated" as const)),
+          createWorkout: () => note("created").pipe(Effect.as({ externalWorkoutId: newWorkoutId })),
+          scheduleWorkout: (_userId, id) =>
+            note(`scheduled ${id}`).pipe(
+              Effect.as(Option.some({ externalScheduleId: newScheduleId })),
+            ),
+          ...provider,
         },
       );
 
       const summary = yield* TrainingService.use((training) =>
-        training.pushWorkoutsToWatch(alice, Day.make("2026-12-07")),
+        training.pushWorkoutsToWatch(alice, monday),
       ).pipe(Effect.provide(layer));
 
+      return { summary, calls: yield* Ref.get(calls) };
+    });
+
+  it.effect("takes off what should not be on the watch before sending the others", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-07T08:00:00.000Z"));
+
+      const windows: Array<WatchWindow> = [];
+
+      const { summary, calls } = yield* pushWith({
+        listWorkoutsToTakeOffWatch: (_userId, kept) =>
+          Effect.sync(() => {
+            windows.push(kept);
+
+            return [{ ...onWatch, status: "completed" as const }];
+          }),
+      });
+
       assert.strictEqual(summary.pushed, 1);
-      assert.deepStrictEqual(yield* Ref.get(calls), [
+      assert.deepStrictEqual(windows, [
+        { from: Day.make("2026-11-23"), to: Day.make("2026-12-20") },
+      ]);
+      assert.deepStrictEqual(calls, [
         "unscheduled schedule-1",
         "deleted workout-1",
         "cleared workout-1",
         "created",
+        "saved workout-2 null",
+        "scheduled workout-2",
+        "saved workout-2 schedule-2",
       ]);
+    }),
+  );
+
+  it.effect("keeps what is planned before a later Day the User sends from", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-01T08:00:00.000Z"));
+
+      const windows: Array<WatchWindow> = [];
+
+      yield* pushWith({
+        listWorkoutsToTakeOffWatch: (_userId, kept) =>
+          Effect.sync(() => {
+            windows.push(kept);
+
+            return [];
+          }),
+      });
+
+      assert.deepStrictEqual(windows, [
+        { from: Day.make("2026-11-17"), to: Day.make("2026-12-20") },
+      ]);
+    }),
+  );
+
+  it.effect("sends a new workout when the one to update was deleted in Garmin Connect", () =>
+    Effect.gen(function* () {
+      const { summary, calls } = yield* pushWith(
+        { listPlannedWorkouts: () => Effect.succeed([onWatch]) },
+        { updateWorkout: () => Effect.succeed("notFound") },
+      );
+
+      assert.strictEqual(summary.pushed, 1);
+      assert.strictEqual(summary.plannedWorkouts[0]?.garminWorkoutId, newWorkoutId);
+      assert.deepStrictEqual(calls, [
+        "cleared workout-1",
+        "created",
+        "saved workout-2 null",
+        "scheduled workout-2",
+        "saved workout-2 schedule-2",
+      ]);
+    }),
+  );
+
+  it.effect("sends a new workout when the one to schedule was deleted in Garmin Connect", () =>
+    Effect.gen(function* () {
+      const { summary } = yield* pushWith(
+        { listPlannedWorkouts: () => Effect.succeed([onWatch]) },
+        {
+          scheduleWorkout: (_userId, id) =>
+            Effect.succeed(
+              id === garminWorkoutId
+                ? Option.none()
+                : Option.some({ externalScheduleId: newScheduleId }),
+            ),
+        },
+      );
+
+      assert.deepInclude(summary.plannedWorkouts[0], {
+        garminWorkoutId: newWorkoutId,
+        garminScheduleId: newScheduleId,
+        syncStatus: "synced",
+      });
+    }),
+  );
+
+  it.effect("takes over a calendar entry whose answer was lost", () =>
+    Effect.gen(function* () {
+      const { calls } = yield* pushWith(
+        { listPlannedWorkouts: () => Effect.succeed([{ ...onWatch, garminScheduleId: null }]) },
+        {
+          listCalendarWorkouts: () =>
+            Effect.succeed([
+              {
+                externalScheduleId: newScheduleId,
+                externalWorkoutId: garminWorkoutId,
+                title: "Push",
+                day: monday,
+              },
+            ]),
+        },
+      );
+
+      assert.deepStrictEqual(calls, ["updated workout-1", "saved workout-1 schedule-2"]);
+    }),
+  );
+
+  it.effect("takes back a workout removed from the plan while Garmin was creating it", () =>
+    Effect.gen(function* () {
+      const { summary, calls } = yield* pushWith({ recordWorkoutSync: () => Effect.succeedNone });
+
+      assert.deepStrictEqual(summary.plannedWorkouts, []);
+      assert.deepStrictEqual(calls, ["created", "deleted workout-2"]);
+    }),
+  );
+
+  it.effect("takes back a workout removed from the plan while Garmin was scheduling it", () =>
+    Effect.gen(function* () {
+      const { calls } = yield* pushWith({
+        recordWorkoutSync: (record) =>
+          record.garminScheduleId === null ? afterSync(record) : Effect.succeedNone,
+      });
+
+      assert.deepStrictEqual(calls, [
+        "created",
+        "scheduled workout-2",
+        "unscheduled schedule-2",
+        "deleted workout-2",
+      ]);
+    }),
+  );
+
+  it.effect("sends nothing while another push is running", () =>
+    Effect.gen(function* () {
+      const { summary, calls } = yield* pushWith({ acquirePushLease: () => Effect.succeedNone });
+
+      assert.deepInclude(summary, { pushed: 0, failed: 0, plannedWorkouts: [] });
+      assert.deepStrictEqual(calls, []);
+    }),
+  );
+
+  it.effect("gives the lease back when the push fails", () =>
+    Effect.gen(function* () {
+      const released = yield* Ref.make<ReadonlyArray<DateTime.Utc>>([]);
+
+      const error = yield* pushWith(
+        {
+          releasePushLease: (_userId, lockedUntil) =>
+            Ref.update(released, (all) => [...all, lockedUntil]),
+        },
+        { listCalendarWorkouts: () => unavailable },
+      ).pipe(Effect.flip);
+
+      assert.strictEqual(error._tag, "WorkoutSyncUnavailableError");
+      assert.deepStrictEqual(yield* Ref.get(released), [savedAt]);
     }),
   );
 
@@ -1196,9 +1368,210 @@ describe("TrainingService.pushWorkoutsToWatch", () => {
         TrainingService.layer.pipe(
           Layer.provide(WorkoutSyncProvider.layerNotConfigured),
           Layer.provide(Layer.mock(TelemetryStore)({})),
-          Layer.provide(Layer.mock(TrainingStore)(pushStore)),
+          Layer.provide(
+            Layer.mock(TrainingStore)({
+              ...pushLease,
+              ...pushStore,
+              findExercisesByIds: () => Effect.succeed([squat, bench]),
+            }),
+          ),
         ),
       ),
     ),
+  );
+});
+
+describe("TrainingService automatic sending", () => {
+  const monday = plannedPush.day;
+
+  const own = new Exercise({ ...squatFields, builtIn: false });
+
+  const session = {
+    day: monday,
+    plannedWorkoutId,
+    exercises: [{ exerciseId: squat.id, sets: [{ load: 100, reps: 5 }] }],
+  };
+
+  const planWorkout = TrainingService.use((training) =>
+    training.createPlannedWorkout(alice, { day: monday, templateId }),
+  );
+
+  const logSession = TrainingService.use((training) => training.logStrengthSession(alice, session));
+
+  const write = <A, E>(use: (training: TrainingServiceApi) => Effect.Effect<A, E>) =>
+    TrainingService.use(use).pipe(Effect.asVoid, Effect.orDie);
+
+  const writes = {
+    "planning a workout": write((training) =>
+      training.createPlannedWorkout(alice, { day: monday, templateId }),
+    ),
+    "editing a workout": write((training) =>
+      training.updatePlannedWorkout(alice, plannedWorkoutId, {
+        title: plannedPush.title,
+        exercises: plannedPush.exercises,
+      }),
+    ),
+    "moving a workout": write((training) =>
+      training.reschedulePlannedWorkout(alice, plannedWorkoutId, monday, undefined),
+    ),
+    "removing a workout": write((training) =>
+      training.removePlannedWorkout(alice, plannedWorkoutId, undefined),
+    ),
+    "easing a workout": write((training) =>
+      training.applyRecoveryAdjustment(alice, plannedWorkoutId),
+    ),
+    "logging a Strength Session": write((training) => training.logStrengthSession(alice, session)),
+    "removing a Strength Session": write((training) =>
+      training.removeStrengthSession(alice, draftId),
+    ),
+    "confirming a Workout Draft": write((training) =>
+      training.confirmWorkoutDraft(alice, draftId, { exercises: session.exercises }),
+    ),
+    "mapping an Exercise": write((training) =>
+      training.updateExerciseMapping(alice, own.id, {
+        garminCategory: "SQUAT",
+        garminExerciseName: "GOBLET_SQUAT",
+      }),
+    ),
+  };
+
+  const writing: Partial<TrainingStoreApi> = {
+    findExercisesByIds: () => Effect.succeed([own, bench]),
+    findTemplate: () => Effect.succeedSome(pushDay),
+    findLatestSets: () => Effect.succeed([]),
+    findLatestSetsBefore: () => Effect.succeed([]),
+    findPlannedWorkout: () => Effect.succeedSome(plannedPush),
+    findStrengthSession: () => Effect.succeedSome(draft),
+    listPlannedWorkouts: () => Effect.succeed([plannedPush]),
+    insertPlannedWorkouts: () => Effect.succeed([plannedPush]),
+    updatePlannedWorkouts: () => Effect.succeed([plannedPush]),
+    reschedulePlannedWorkouts: () => Effect.succeed([plannedPush]),
+    removePlannedWorkouts: () => Effect.succeed([plannedPush]),
+    adjustPlannedWorkoutForRecovery: () => Effect.succeedSome(plannedPush),
+    insertStrengthSession: (record) => Effect.succeed(storedSession(record)),
+    removeStrengthSession: () => Effect.succeed(true),
+    confirmWorkoutDraft: () =>
+      Effect.succeedSome({
+        strengthSession: new StrengthSession(draftFields),
+        stalePlannedWorkouts: 0,
+      }),
+    updateExerciseMapping: () => Effect.succeedSome(own),
+    recordWorkoutSync: afterSync,
+  };
+
+  const createdAfter = (
+    write: Effect.Effect<void, never, TrainingService>,
+    store: Partial<TrainingStoreApi>,
+    createWorkout: Effect.Effect<
+      { readonly externalWorkoutId: ExternalWorkoutId },
+      WorkoutSyncUnavailableError
+    > = Effect.succeed({ externalWorkoutId: garminWorkoutId }),
+  ) =>
+    Effect.gen(function* () {
+      const created = yield* Ref.make(0);
+
+      yield* write.pipe(
+        Effect.provide(
+          withStore(
+            { ...writing, ...store },
+            {
+              listCalendarWorkouts: () => Effect.succeed([]),
+              createWorkout: () =>
+                Ref.update(created, (count) => count + 1).pipe(Effect.andThen(createWorkout)),
+              scheduleWorkout: () => Effect.succeedSome({ externalScheduleId: garminScheduleId }),
+            },
+          ),
+        ),
+      );
+
+      return yield* Ref.get(created);
+    });
+
+  const enabled = { findSyncSettings: () => Effect.succeedNone };
+
+  it.effect.each(Object.entries(writes))("sends the plan after %s", ([, write]) =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* createdAfter(write, enabled), 1);
+      assert.strictEqual(yield* createdAfter(write, {}), 0);
+    }),
+  );
+
+  it.effect.each(Object.entries(writes))("keeps %s when Garmin fails", ([, write]) =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* createdAfter(write, enabled, unavailable), 1);
+      assert.strictEqual(yield* createdAfter(write, enabled, Effect.die("unexpected")), 1);
+    }),
+  );
+
+  it.effect("returns the workout as it is after it was sent", () =>
+    Effect.gen(function* () {
+      const stored = yield* Ref.make(plannedPush);
+
+      const [planned] = yield* planWorkout.pipe(
+        Effect.provide(
+          withStore(
+            {
+              ...writing,
+              ...enabled,
+              listPlannedWorkouts: () => Ref.get(stored).pipe(Effect.map((workout) => [workout])),
+              recordWorkoutSync: (record) =>
+                Ref.updateAndGet(stored, (workout) => ({
+                  ...workout,
+                  garminWorkoutId: record.garminWorkoutId,
+                  garminScheduleId: record.garminScheduleId,
+                  syncStatus: record.syncStatus,
+                })).pipe(Effect.asSome),
+            },
+            {
+              listCalendarWorkouts: () => Effect.succeed([]),
+              createWorkout: () => Effect.succeed({ externalWorkoutId: garminWorkoutId }),
+              scheduleWorkout: () => Effect.succeedSome({ externalScheduleId: garminScheduleId }),
+            },
+          ),
+        ),
+      );
+
+      assert.deepInclude(planned, { garminWorkoutId, garminScheduleId, syncStatus: "synced" });
+    }),
+  );
+
+  it.effect("stops waiting for a Garmin that does not answer", () =>
+    Effect.gen(function* () {
+      const logging = yield* logSession.pipe(
+        Effect.provide(
+          withStore({ ...writing, ...enabled }, { listCalendarWorkouts: () => Effect.never }),
+        ),
+        Effect.forkChild,
+      );
+
+      yield* TestClock.adjust("5 seconds");
+
+      const logged = yield* Fiber.join(logging);
+
+      assert.strictEqual(logged.plannedWorkoutId, plannedWorkoutId);
+    }),
+  );
+
+  it.effect("does not call Garmin when nothing waits to be sent", () =>
+    Effect.gen(function* () {
+      const calls = yield* Ref.make(0);
+
+      yield* TrainingService.use((training) => training.autoPushToWatch(alice)).pipe(
+        Effect.provide(
+          withStore(
+            {
+              ...enabled,
+              listPlannedWorkouts: () => Effect.succeed([{ ...plannedPush, syncStatus: "synced" }]),
+            },
+            {
+              listCalendarWorkouts: () =>
+                Ref.update(calls, (count) => count + 1).pipe(Effect.as([])),
+            },
+          ),
+        ),
+      );
+
+      assert.strictEqual(yield* Ref.get(calls), 0);
+    }),
   );
 });

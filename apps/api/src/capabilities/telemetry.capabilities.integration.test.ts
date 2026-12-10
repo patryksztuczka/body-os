@@ -7,8 +7,12 @@ import {
   MetricSeries,
   SyncSummary,
 } from "@body-os/domain/telemetry/telemetry";
-import { TelemetryProviderConnectionNotFoundError } from "@body-os/domain/telemetry/telemetry.errors";
+import {
+  TelemetryProviderConnectionNotFoundError,
+  TelemetryProviderUnavailableError,
+} from "@body-os/domain/telemetry/telemetry.errors";
 import { StrengthSession } from "@body-os/domain/training/strength-session";
+import { WatchPullSummary } from "@body-os/domain/training/watch-sync";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Schema } from "effect";
 
@@ -123,6 +127,27 @@ const WatchFake = Layer.mock(WorkoutSyncProvider)({
       ],
     }),
 });
+
+const GarminDown = Layer.mock(TelemetryProvider)({
+  kind: "garmin",
+  readRange: () =>
+    Effect.fail(
+      new TelemetryProviderUnavailableError({
+        provider: "garmin",
+        operation: "readRange",
+        reason: "HTTP 503",
+      }),
+    ),
+});
+
+const ErrorTag = Schema.Struct({ _tag: Schema.String });
+
+const pullDrafts = (cookie: SessionCookie, body: { readonly [key: string]: Json }) =>
+  new Request("http://localhost/api/training/sync/pull", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 const DraftList = Schema.Struct({ drafts: Schema.Array(StrengthSession) });
 
@@ -239,6 +264,49 @@ describe("Telemetry capabilities on Postgres", () => {
         assert.deepStrictEqual(
           drafts.map(({ day, perceivedExertion }) => [day, perceivedExertion]),
           [[Day.make("2026-09-02"), 7]],
+        );
+      }),
+    );
+
+    it.effect("reads fresh Activities before it looks for Workout Drafts", () =>
+      Effect.gen(function* () {
+        const handler = yield* serveApp(LiftingFake, WatchFake);
+
+        const pull = Effect.gen(function* () {
+          const response = yield* send(
+            handler,
+            pullDrafts("session=alice", { day: "2026-07-02", days: 2 }),
+          );
+
+          assert.strictEqual(response.status, 200);
+
+          return yield* json(WatchPullSummary, response);
+        });
+
+        const first = yield* pull;
+        const second = yield* pull;
+
+        assert.deepStrictEqual(
+          first.drafts.map(({ day, status }) => [day, status]),
+          [[Day.make("2026-07-02"), "draft"]],
+        );
+        assert.deepStrictEqual(second.drafts, []);
+      }),
+    );
+
+    it.effect("says why the watch cannot be read instead of finding no Workout Drafts", () =>
+      Effect.gen(function* () {
+        const offline = yield* serveApp(GarminDown, WatchFake);
+        const request = { day: "2026-07-10", days: 1 };
+        const notConnected = yield* send(yield* serve, pullDrafts("session=bob", request));
+        const unavailable = yield* send(offline, pullDrafts("session=alice", request));
+
+        assert.strictEqual(notConnected.status, 424);
+        assert.strictEqual((yield* json(ErrorTag, notConnected))._tag, "WorkoutSyncAuthError");
+        assert.strictEqual(unavailable.status, 503);
+        assert.strictEqual(
+          (yield* json(ErrorTag, unavailable))._tag,
+          "WorkoutSyncUnavailableError",
         );
       }),
     );

@@ -203,9 +203,39 @@ describe("workoutDraftFrom", () => {
     assert.deepStrictEqual(exerciseIdsOf(draft), [squat.id]);
   });
 
-  it("groups Sets in a row and marks the planned warm-ups", () => {
+  const kindsOf = (steps: ReadonlyArray<number | null>, warmUpSets: number) =>
+    workoutDraftFrom(
+      steps.map((step) => set(backSquat, 5, 100, step)),
+      match,
+      [planned(squat, warmUpSets)],
+    ).exercises.flatMap((item) => item.sets.map((logged) => logged.kind));
+
+  it("keeps every Set a Working Set when the User skips the warm-ups on the watch", () => {
+    assert.deepStrictEqual(kindsOf([4, 4, 4], 2), ["working", "working", "working"]);
+  });
+
+  it("marks as warm-ups only the Sets done on the warm-up steps, however many there are", () => {
+    assert.deepStrictEqual(kindsOf([1, 1, 1, 4, 4], 2), [
+      "warmUp",
+      "warmUp",
+      "warmUp",
+      "working",
+      "working",
+    ]);
+  });
+
+  it("takes Sets recorded without a step for Working Sets", () => {
+    assert.deepStrictEqual(kindsOf([null, null], 1), ["working", "working"]);
+  });
+
+  it("groups Sets in a row", () => {
     const draft = workoutDraftFrom(
-      [set(backSquat, 5, 60), set(backSquat, 5, 100), set(pullUp, 8, null), set(backSquat, 5, 90)],
+      [
+        set(backSquat, 5, 60, 0),
+        set(backSquat, 5, 100, 1),
+        set(pullUp, 8, null, 4),
+        set(backSquat, 5, 90),
+      ],
       match,
       [planned(squat, 1), planned(pullUps)],
     );

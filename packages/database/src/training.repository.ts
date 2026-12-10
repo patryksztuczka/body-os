@@ -40,8 +40,10 @@ const WatchAliasRow = Schema.Struct({
 
 const SyncSettingsRow = Schema.Struct({
   ...TrainingSyncSettings.fields,
-  updatedAt: Schema.DateTimeUtcFromDate,
+  updatedAt: Schema.NullOr(Schema.DateTimeUtcFromDate),
 });
+
+const PushLeaseRow = Schema.Struct({ pushLockedUntil: Schema.DateTimeUtcFromDate });
 
 const PlannedWorkoutRow = Schema.Struct({
   ...PlannedWorkout.fields,
@@ -330,6 +332,13 @@ export const TrainingRepository = {
         "updatedAt" = ${toDate(savedAt)}
       `;
 
+      const hasAnyExercise = (exerciseIds: ReadonlyArray<ExerciseId>) => sql`
+        exists (
+          select 1 from "plannedWorkoutExercises" pe
+          where pe."plannedWorkoutId" = p."id" and pe."exerciseId" = any(${exerciseIds}::uuid[])
+        )
+      `;
+
       const markLoadsStale = (
         userId: UserId,
         exerciseIds: ReadonlyArray<ExerciseId>,
@@ -341,10 +350,7 @@ export const TrainingRepository = {
           set "syncStatus" = 'dirty', "updatedAt" = ${toDate(changedAt)}
           where p."userId" = ${userId} and p."status" = 'planned' and p."syncStatus" = 'synced'
             and p."day" >= ${from}::date
-            and exists (
-              select 1 from "plannedWorkoutExercises" pe
-              where pe."plannedWorkoutId" = p."id" and pe."exerciseId" = any(${exerciseIds}::uuid[])
-            )
+            and ${hasAnyExercise(exerciseIds)}
           returning p."id"
         `).pipe(Effect.map(Arr.length));
 
@@ -483,32 +489,38 @@ export const TrainingRepository = {
               : yield* findExercise(record.userId, id.value);
           }).pipe(sql.withTransaction, storageError("insertExercise")),
 
-        updateExerciseMapping: (userId, id, mapping) =>
+        findExercisesByIds: (userId, ids) =>
+          exercisesWhere(userId, sql`e."id" = any(${ids}::uuid[])`).pipe(
+            storageError("findExercisesByIds"),
+          ),
+
+        updateExerciseMapping: ({ userId, id, mapping, today, changedAt }) =>
           Effect.gen(function* () {
             const updated = yield* returnedId(ExerciseId)(sql`
-              update "exercises" e
+              update "exercises"
               set "garminCategory" = ${mapping.garminCategory},
                 "garminExerciseName" = ${mapping.garminExerciseName}
-              where e."id" = ${id}::uuid
-                and (
-                  e."userId" = ${userId}
-                  or (
-                    e."userId" is null
-                    and e."garminCategory" is null
-                    and not exists (
-                      select 1 from "exercises" other
-                      where other."userId" is null and other."id" <> e."id"
-                        and other."garminCategory" = ${mapping.garminCategory}
-                        and other."garminExerciseName" = ${mapping.garminExerciseName}
-                    )
-                  )
-                )
-              returning e."id"
+              where "id" = ${id}::uuid and "userId" = ${userId}
+              returning "id"
             `);
 
-            return Option.isNone(updated)
-              ? Option.none<Exercise>()
-              : yield* findExercise(userId, updated.value);
+            if (Option.isNone(updated)) {
+              return Option.none<Exercise>();
+            }
+
+            yield* sql`
+              update "plannedWorkouts" p
+              set "syncStatus" = case
+                  when p."syncStatus" in ('synced', 'failed') then 'dirty'
+                  else p."syncStatus"
+                end,
+                "syncedPayloadHash" = null, "syncError" = null,
+                "updatedAt" = ${toDate(changedAt)}
+              where p."userId" = ${userId} and p."status" = 'planned'
+                and p."day" >= ${today}::date and ${hasAnyExercise([id])}
+            `;
+
+            return yield* findExercise(userId, id);
           }).pipe(sql.withTransaction, storageError("updateExerciseMapping")),
 
         setExerciseFavourite: (userId, id, favourite) =>
@@ -597,6 +609,16 @@ export const TrainingRepository = {
           plannedWorkoutsWhere(
             sql`p."userId" = ${userId} and p."day" between ${from}::date and ${to}::date`,
           ).pipe(storageError("listPlannedWorkouts")),
+
+        listWorkoutsToTakeOffWatch: (userId, kept) =>
+          plannedWorkoutsWhere(sql`
+            p."userId" = ${userId}
+            and (p."garminWorkoutId" is not null or p."garminScheduleId" is not null)
+            and (
+              p."status" <> 'planned'
+              or p."day" not between ${kept.from}::date and ${kept.to}::date
+            )
+          `).pipe(storageError("listWorkoutsToTakeOffWatch")),
 
         findPlannedWorkout: (userId, id) =>
           findPlannedWorkout(userId, id).pipe(storageError("findPlannedWorkout")),
@@ -735,6 +757,7 @@ export const TrainingRepository = {
             update "plannedWorkouts"
             set "syncStatus" = 'failed', "syncError" = ${record.syncError}
             where "id" = ${record.id}::uuid and "userId" = ${record.userId}
+              and "updatedAt" = ${toDate(record.sentVersion)}
           `.pipe(
             Effect.andThen(findPlannedWorkout(record.userId, record.id)),
             sql.withTransaction,
@@ -745,7 +768,8 @@ export const TrainingRepository = {
           sql`
             update "plannedWorkouts"
             set "garminWorkoutId" = null, "garminScheduleId" = null, "syncedPayloadHash" = null,
-              "syncStatus" = 'not_synced', "syncError" = null
+              "syncStatus" = case when "status" = 'planned' then 'pending' else 'not_synced' end,
+              "syncError" = null
             where "id" = ${record.id}::uuid and "userId" = ${record.userId}
               and "garminWorkoutId" is not distinct from ${record.garminWorkoutId}
           `.pipe(
@@ -947,6 +971,27 @@ export const TrainingRepository = {
             Effect.map(Arr.head),
             storageError("findSyncSettings"),
           ),
+
+        acquirePushLease: (userId, leaseMs) =>
+          sql`
+            insert into "trainingSyncSettings" as s ("userId", "updatedAt", "pushLockedUntil")
+            values (${userId}, null,
+              date_trunc('milliseconds', now()) + ${leaseMs}::float8 * interval '1 millisecond')
+            on conflict ("userId") do update set "pushLockedUntil" = excluded."pushLockedUntil"
+            where s."pushLockedUntil" is null or s."pushLockedUntil" < now()
+            returning s."pushLockedUntil"
+          `.pipe(
+            Effect.flatMap(decodeRows(PushLeaseRow)),
+            Effect.map(Arr.map((row) => row.pushLockedUntil)),
+            Effect.map(Arr.head),
+            storageError("acquirePushLease"),
+          ),
+
+        releasePushLease: (userId, lockedUntil) =>
+          sql`
+            update "trainingSyncSettings" set "pushLockedUntil" = null
+            where "userId" = ${userId} and "pushLockedUntil" = ${toDate(lockedUntil)}
+          `.pipe(Effect.asVoid, storageError("releasePushLease")),
 
         saveSyncSettings: (userId, preferences, savedAt) =>
           Effect.gen(function* () {

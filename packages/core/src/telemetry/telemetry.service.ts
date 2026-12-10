@@ -115,7 +115,10 @@ export interface ScheduledSyncReport {
   readonly connections: number;
   readonly synced: number;
   readonly failed: number;
-  readonly usersWithActivities: ReadonlyArray<UserId>;
+  readonly syncedUsers: ReadonlyArray<{
+    readonly userId: UserId;
+    readonly syncedActivities: number;
+  }>;
 }
 
 export interface TelemetryServiceApi {
@@ -339,15 +342,13 @@ export class TelemetryService extends Context.Service<TelemetryService, Telemetr
           ),
         );
 
-        const synced = outcomes.flatMap(Option.toArray);
+        const syncedUsers = outcomes.flatMap(Option.toArray);
 
         return {
           connections: connections.length,
-          synced: synced.length,
-          failed: connections.length - synced.length,
-          usersWithActivities: synced
-            .filter(({ syncedActivities }) => syncedActivities > 0)
-            .map(({ userId }) => userId),
+          synced: syncedUsers.length,
+          failed: connections.length - syncedUsers.length,
+          syncedUsers,
         };
       });
 

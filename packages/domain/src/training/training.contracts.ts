@@ -34,7 +34,6 @@ import {
   ExerciseNameTakenError,
   ExerciseNotFoundError,
   ExerciseWatchAliasNotFoundError,
-  GarminExerciseTakenError,
   PlannedWorkoutNotFoundError,
   StrengthSessionNotFoundError,
   TemplateNotFoundError,
@@ -168,14 +167,10 @@ export const GetTrainingLoad = defineContract("getTrainingLoad", {
 export const UpdateExerciseMapping = defineContract("updateExerciseMapping", {
   title: "Map an exercise to the watch",
   description:
-    "Set which Garmin exercise an Exercise is, by garminCategory and garminExerciseName (for example SQUAT and BARBELL_BACK_SQUAT), so it can be sent to the watch and recognised when it comes back. Null clears them; garminExerciseName needs garminCategory. Works on an Exercise the User created and on a built-in one that has no mapping yet. Fails with ExerciseNotFoundError when the id is not in the User's Exercise Catalog, ExerciseAlreadyMappedError for a built-in Exercise that has a mapping, and GarminExerciseTakenError when another built-in Exercise already is that Garmin exercise.",
+    "Set which Garmin exercise an Exercise is, by garminCategory and garminExerciseName (for example SQUAT and BARBELL_BACK_SQUAT), so it can be sent to the watch and recognised when it comes back. Null clears them; garminExerciseName needs garminCategory. Works only on an Exercise the User created; later Planned Workouts with it are sent to the watch again. Fails with ExerciseNotFoundError when the id is not in the User's Exercise Catalog, and ExerciseAlreadyMappedError for any built-in Exercise, mapped or not: create an own Exercise with the mapping instead.",
   input: ExerciseMappingUpdate,
   output: Exercise,
-  failure: Schema.Union([
-    ExerciseNotFoundError,
-    ExerciseAlreadyMappedError,
-    GarminExerciseTakenError,
-  ]),
+  failure: Schema.Union([ExerciseNotFoundError, ExerciseAlreadyMappedError]),
   annotations: { idempotent: true },
   http: { method: "PUT", path: "/exercises/:id/garmin-mapping" },
 });
@@ -248,7 +243,7 @@ export const CreatePlannedWorkout = defineContract("createPlannedWorkout", {
 export const UpdatePlannedWorkout = defineContract("updatePlannedWorkout", {
   title: "Update a planned workout",
   description:
-    "Replace the title, Exercises and note of a Planned Workout; a note left out is cleared. scope single (the default) changes only this one; following also changes the later ones of the same repeat that are still planned. status (planned, completed or skipped) changes only this one; a skipped one is taken off the watch. Returns every Planned Workout changed. Fails with PlannedWorkoutNotFoundError when the User has no Planned Workout with that id, and ExerciseNotFoundError when an exerciseId is not in the User's Exercise Catalog.",
+    "Replace the title, Exercises and note of a Planned Workout; a note left out is cleared. scope single (the default) changes only this one; following also changes the later ones of the same repeat that are still planned. status (planned, completed or skipped) changes only this one; a completed or skipped one is taken off the watch. Returns every Planned Workout changed. Fails with PlannedWorkoutNotFoundError when the User has no Planned Workout with that id, and ExerciseNotFoundError when an exerciseId is not in the User's Exercise Catalog.",
   input: Schema.Struct({ id: PlannedWorkoutId, ...PlannedWorkoutUpdate.fields }),
   output: PlannedWorkouts,
   failure: Schema.Union([PlannedWorkoutNotFoundError, ExerciseNotFoundError]),
@@ -349,7 +344,7 @@ export const ConfirmWorkoutDraft = defineContract("confirmWorkoutDraft", {
 export const GetTrainingSyncSettings = defineContract("getTrainingSyncSettings", {
   title: "Get the watch sync settings",
   description:
-    "Return how the signed-in User's Planned Workouts go to the watch: autoPushEnabled, and horizonDays, how many days ahead are sent. updatedAt is null while the User has the defaults.",
+    "Return how the signed-in User's Planned Workouts go to the watch: autoPushEnabled, whether a change to the plan is sent right away and the plan again every 2 hours, and horizonDays, how many days ahead are sent. updatedAt is null while the User has the defaults.",
   input: Schema.Struct({}),
   output: TrainingSyncSettings,
   failure: Schema.Never,
@@ -371,7 +366,7 @@ export const UpdateTrainingSyncSettings = defineContract("updateTrainingSyncSett
 export const SyncTrainingFromWatch = defineContract("syncTrainingFromWatch", {
   title: "Read strength workouts from the watch",
   description:
-    "Create a Workout Draft for every strength Activity Telemetry has that Training has not read yet, over the given number of days (1 to 31, default 7) ending with the given Day, today in UTC when left out. A draft is compared with the Planned Workout the watch followed, or with the only one planned for that Day. skippedActivities counts the ones the watch recorded no Sets for. An Activity whose draft the User dismissed is not read again. A Sync of the watch does this on its own for the Days it covers. Safe to repeat. Fails with WorkoutSyncUnavailableError when Garmin cannot be reached or is not configured, WorkoutSyncAuthError when the User has to connect Garmin again, and WorkoutSyncValidationError when Garmin refuses the request.",
+    "Sync the watch, then create a Workout Draft for every strength Activity Training has not read yet, over the given number of days (1 to 31, default 7) ending with the given Day, today in UTC when left out. A draft is compared with the Planned Workout the watch followed, or with the only one planned for that Day. skippedActivities counts the ones the watch recorded no Sets for. An Activity whose draft the User dismissed is not read again. A Sync of the watch does this on its own for the Days it covers. Safe to repeat. Fails with WorkoutSyncUnavailableError when Garmin cannot be reached or is not configured, WorkoutSyncAuthError when the User has to connect Garmin again, and WorkoutSyncValidationError when Garmin refuses the request.",
   input: Schema.Struct({ day: Schema.optional(Day), days: Schema.optional(WatchPullDays) }),
   output: WatchPullSummary,
   failure: WorkoutSyncFailure,
@@ -382,7 +377,7 @@ export const SyncTrainingFromWatch = defineContract("syncTrainingFromWatch", {
 export const PushWorkoutsToWatch = defineContract("pushWorkoutsToWatch", {
   title: "Send planned workouts to the watch",
   description:
-    "Send the Planned Workouts the watch does not have or has outdated to the User's Garmin calendar, from the given Day (today in UTC when left out) over the horizonDays of the sync settings. Skipped ones still on the watch are taken off it. A workout Garmin refuses gets syncStatus failed and a syncError, and the others still go: every Exercise needs a Garmin category and exercise name, and a workout fits 50 steps on the watch. Fails with WorkoutSyncUnavailableError when Garmin cannot be reached or is not configured, WorkoutSyncAuthError when the User has to connect Garmin again, and WorkoutSyncValidationError when Garmin refuses to list its calendar.",
+    "Send the Planned Workouts the watch does not have or has outdated to the User's Garmin calendar, from the given Day (today in UTC when left out) over the horizonDays of the sync settings. Completed and skipped ones, and ones planned after that window, are taken off it. While another push for the User is running, nothing is sent and the summary is empty. A workout Garmin refuses gets syncStatus failed and a syncError, and the others still go: every Exercise needs a Garmin category and exercise name, and a workout fits 50 steps on the watch. Fails with WorkoutSyncUnavailableError when Garmin cannot be reached or is not configured, WorkoutSyncAuthError when the User has to connect Garmin again, and WorkoutSyncValidationError when Garmin refuses to list its calendar.",
   input: Schema.Struct({ day: Schema.optional(Day) }),
   output: WatchPushSummary,
   failure: WorkoutSyncFailure,

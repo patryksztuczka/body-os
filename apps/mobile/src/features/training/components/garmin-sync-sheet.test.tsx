@@ -21,7 +21,7 @@ const refused = plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
   title: "Góra A",
   exercises: [],
   syncStatus: "failed",
-  syncError: "Not linked to a Garmin exercise: Przysiad",
+  syncError: "Brak odpowiednika na zegarku Garmin dla: Prostowanie nóg na maszynie.",
 });
 
 const later = plannedWorkoutOf("00000000-0000-4000-b000-000000000002", {
@@ -44,7 +44,7 @@ describe("GarminSyncSheet", () => {
 
     expect(textOf(`training-sync-workout-${refused.id}-status`)).toBe("Błąd");
     expect(textOf(`training-sync-workout-${refused.id}-error`)).toBe(
-      "Jedno z ćwiczeń nie ma odpowiednika Garmina.",
+      "Brak odpowiednika na zegarku Garmin dla: Prostowanie nóg na maszynie.",
     );
     expect(screen.getByTestId(`training-sync-workout-${later.id}`)).toBeTruthy();
 

@@ -4,12 +4,12 @@ import type {
   ExerciseNameTakenError,
   ExerciseNotFoundError,
   ExerciseWatchAliasNotFoundError,
-  GarminExerciseTakenError,
   PlannedWorkoutNotFoundError,
   StrengthSessionNotFoundError,
   TemplateNotFoundError,
   WorkoutDraftNotFoundError,
 } from "@body-os/domain/training/training.errors";
+import { namesUnmappedExercises } from "@body-os/domain/training/watch-sync";
 import { Cause, Match, Option } from "effect";
 
 import { m } from "../../../paraglide/messages.js";
@@ -21,7 +21,6 @@ export type TrainingFailure =
   | ExerciseNameTakenError
   | ExerciseNotFoundError
   | ExerciseWatchAliasNotFoundError
-  | GarminExerciseTakenError
   | PlannedWorkoutNotFoundError
   | StrengthSessionNotFoundError
   | TemplateNotFoundError
@@ -34,7 +33,6 @@ const reasons: Record<TrainingFailure["_tag"], () => string> = {
   ExerciseNameTakenError: m.training_failure_name_taken,
   ExerciseNotFoundError: m.training_failure_exercise_not_found,
   ExerciseWatchAliasNotFoundError: m.training_failure_alias_not_found,
-  GarminExerciseTakenError: m.training_failure_garmin_taken,
   PlannedWorkoutNotFoundError: m.training_failure_planned_not_found,
   StrengthSessionNotFoundError: m.training_failure_session_not_found,
   TemplateNotFoundError: m.training_failure_template_not_found,
@@ -62,14 +60,7 @@ export const uploadFailureReason = (lastError: string): string =>
 
 export const watchRefusalReason = (syncError: string): string =>
   Match.value(syncError).pipe(
-    Match.when(
-      (text) => text.startsWith("Not linked to a Garmin exercise"),
-      m.training_refusal_not_linked,
-    ),
+    Match.when(namesUnmappedExercises, (text) => text),
     Match.when((text) => text.includes("the watch holds at most"), m.training_refusal_too_long),
-    Match.when(
-      (text) => text.includes("no longer exists in Garmin Connect"),
-      m.training_refusal_deleted,
-    ),
     Match.orElse(() => m.training_refusal_other()),
   );

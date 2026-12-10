@@ -1,7 +1,7 @@
 import { Day } from "@body-os/domain/telemetry/day";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import { GarminCategory } from "@body-os/domain/training/exercise";
-import { GarminExerciseTakenError } from "@body-os/domain/training/training.errors";
+import { ExerciseAlreadyMappedError } from "@body-os/domain/training/training.errors";
 import { ExerciseWatchAlias, ExerciseWatchAliasId } from "@body-os/domain/training/watch-alias";
 import { screen, waitFor } from "@testing-library/react";
 import { DateTime, Effect } from "effect";
@@ -175,19 +175,14 @@ describe("ExerciseDetailScreen", () => {
       training: {
         ...trainingInMemory({ exercises }).training,
         updateExerciseMapping: () =>
-          Effect.fail(
-            new GarminExerciseTakenError({
-              garminCategory: garminBench.garminCategory ?? alias.garminCategory,
-              garminExerciseName: garminBench.garminExerciseName,
-            }),
-          ),
+          Effect.fail(new ExerciseAlreadyMappedError({ id: customPress.id })),
       },
     });
     await tap("training-exercise-detail-mapping-change");
     await tap(`training-garmin-picker-${garminBench.id}`);
 
     expect(textOf("training-exercise-detail-mapping-notice")).toBe(
-      "Nie udało się zapisać: ten odpowiednik Garmina ma już inne ćwiczenie z katalogu. Dodaj własne ćwiczenie i przypisz go tam.",
+      "Nie udało się zapisać: ćwiczenia z katalogu nie da się zmienić. Utwórz własną kopię z dopasowaniem.",
     );
   });
 

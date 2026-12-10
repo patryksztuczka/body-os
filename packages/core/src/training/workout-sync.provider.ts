@@ -9,6 +9,7 @@ import type {
 import type { PerceivedExertion } from "@body-os/domain/training/strength-session";
 import { WorkoutSyncUnavailableError } from "@body-os/domain/training/training.errors";
 import { Context, Effect, Layer } from "effect";
+import type { Option } from "effect";
 
 import type { WorkoutSyncError } from "./training.errors.ts";
 
@@ -51,6 +52,10 @@ export interface WatchStrengthActivityData {
   readonly sets: ReadonlyArray<WatchStrengthSet>;
 }
 
+export interface ScheduledOnWatch {
+  readonly externalScheduleId: ExternalScheduleId;
+}
+
 export interface WorkoutSyncProviderApi {
   readonly createWorkout: (
     userId: UserId,
@@ -60,7 +65,7 @@ export interface WorkoutSyncProviderApi {
     userId: UserId,
     externalWorkoutId: ExternalWorkoutId,
     workout: CompiledWatchWorkout,
-  ) => Effect.Effect<void, WorkoutSyncError>;
+  ) => Effect.Effect<"updated" | "notFound", WorkoutSyncError>;
   readonly deleteWorkout: (
     userId: UserId,
     externalWorkoutId: ExternalWorkoutId,
@@ -69,7 +74,7 @@ export interface WorkoutSyncProviderApi {
     userId: UserId,
     externalWorkoutId: ExternalWorkoutId,
     day: Day,
-  ) => Effect.Effect<{ readonly externalScheduleId: ExternalScheduleId }, WorkoutSyncError>;
+  ) => Effect.Effect<Option.Option<ScheduledOnWatch>, WorkoutSyncError>;
   readonly unscheduleWorkout: (
     userId: UserId,
     externalScheduleId: ExternalScheduleId,

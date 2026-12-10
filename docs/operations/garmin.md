@@ -58,7 +58,7 @@ Prints the connection's status, when its token expires, the last Sync, and the f
 
 ## Scheduled Sync
 
-`apps/infra/src/worker.ts` registers a Cron Trigger, `0 */2 * * *`, that syncs the last 3 Days of every `active` connection. A connection Garmin refuses is marked `expired` and skipped until its User connects again; the run logs how many connections it synced and how many failed. For every User whose Sync stored Activities it then pulls Workout Drafts ([below](#workout-sync)). Under `pnpm dev` the trigger does not fire on its own; fire it by hand with `curl "http://localhost:$DEV_API_PORT/cdn-cgi/handler/scheduled?cron=0+*/2+*+*+*"`.
+`apps/infra/src/worker.ts` registers a Cron Trigger, `0 */2 * * *`, that syncs the last 3 Days of every `active` connection. A connection Garmin refuses is marked `expired` and skipped until its User connects again; the run logs how many connections it synced and how many failed. For every User whose Sync stored Activities it then pulls Workout Drafts, and for every User it synced it sends the plan to the watch, unless they turned automatic sending off ([below](#workout-sync)). Under `pnpm dev` the trigger does not fire on its own; fire it by hand with `curl "http://localhost:$DEV_API_PORT/cdn-cgi/handler/scheduled?cron=0+*/2+*+*+*"`.
 
 ## Activity files
 
@@ -76,16 +76,21 @@ pnpm cli training push --user <user id> --day 2026-12-14
 pnpm cli training drafts --user <user id>
 ```
 
-`pull` looks at strength Activities already in Postgres, so run a Sync or a backfill first. It reads the sets of each one that has no Strength Session from Garmin, two requests per Activity, and stores a Workout Draft. A Draft the User dismissed is not made again. The api does the same after every Sync that stored Activities, over the Days of that Sync. When that pull fails, the Sync still succeeds and the log says `Workout Drafts were not pulled after the Sync`.
+The `pull` command looks at strength Activities already in Postgres, so run a Sync or a backfill first. A pull through the api (`POST /api/training/sync/pull`) syncs those Days itself before it looks; without a working connection it answers `WorkoutSyncAuthError` (424), and `WorkoutSyncUnavailableError` (503) when Garmin cannot be reached. It reads the sets of each one that has no Strength Session from Garmin, two requests per Activity, and stores a Workout Draft. A Draft the User dismissed is not made again. The api does the same after every Sync that stored Activities, over the Days of that Sync. When that pull fails, the Sync still succeeds and the log says `Workout Drafts were not pulled after the Sync`.
 
-`push` sends every Planned Workout in the window that is new or changed and puts it on its Day in the Garmin calendar; the watch gets it at its next sync with the phone. It also takes skipped ones off. One that Garmin or the adapter refuses is printed as `failed` with the reason, the others still go, and the command exits with 1. The usual reasons:
+`push` sends every Planned Workout in the window that is new or changed and puts it on its Day in the Garmin calendar; the watch gets it at its next sync with the phone. It also takes off the watch every one that is completed or skipped, missed by more than 14 Days, or past the end of the window; one still planned is sent again when the window reaches it. One that Garmin or the adapter refuses is printed as `failed` with the reason, the others still go, and the command exits with 1. The usual reasons:
 
-| Reason                               | What to do                                                                                                            |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `Not linked to a Garmin exercise`    | give the User's own Exercise a Garmin category and name, or plan another Exercise                                     |
-| `takes N steps`, more than 50        | plan fewer Exercises; 2 or more sets of one Exercise take 3 steps, a single set 1, and warm-up sets are counted apart |
-| `no longer exists in Garmin Connect` | it was deleted there; remove the Planned Workout and plan it again                                                    |
+| Reason                                       | What to do                                                                                                            |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Brak odpowiednika na zegarku Garmin dla: …` | give the User's own Exercise a Garmin category and name; for a built-in one, plan an own copy that has them           |
+| `takes N steps`, more than 50                | plan fewer Exercises; 2 or more sets of one Exercise take 3 steps, a single set 1, and warm-up sets are counted apart |
+
+With automatic sending on, the api also pushes after a change to the plan, a Strength Session or an Exercise's Garmin mapping. It waits for Garmin for about 5 seconds. A push that fails or runs out of time is logged as `Planned workouts were not sent to the watch`, the change stays saved, and the next push sends the rest.
+
+One push runs per User at a time. A push that finds another one running sends nothing and reports 0 workouts. The lock is `"pushLockedUntil"` in `"trainingSyncSettings"`; if a process dies while it holds the lock, it expires after 3 minutes.
+
+A workout deleted in Garmin Connect is created again the next time its Planned Workout changes and is pushed.
 
 On the watch every set ends with the LAP button. The step shows the rep range and Load as text, such as `8–12 powt. · 80 kg`. Rest counts down when the plan has a rest time and ends with LAP when it has none.
 
-A request that creates something is never repeated after a failure. If Garmin created the workout but its answer was lost, the next push creates a second one; delete the extra in Garmin Connect.
+A request that creates something is never repeated after a failure. If Garmin created the workout but its answer was lost, the next push creates a second one; delete the extra in Garmin Connect. A lost answer to scheduling leaves no duplicate: the next push finds the entry in the calendar and keeps it.

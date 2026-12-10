@@ -71,7 +71,7 @@ const refused = new PlannedWorkout({
   garminWorkoutId: null,
   garminScheduleId: null,
   syncStatus: "failed",
-  syncError: "Not linked to a Garmin exercise: Pec Deck",
+  syncError: "Brak odpowiednika na zegarku Garmin dla: Pec Deck.",
   lastSyncedAt: null,
   createdAt: now,
   updatedAt: now,
@@ -192,7 +192,7 @@ describe("training commands", () => {
 
         assert.strictEqual(error._tag, "TrainingCommandFailedError");
         assert.deepStrictEqual(yield* printedLines, [
-          "  2026-12-10  Pull A: failed (Not linked to a Garmin exercise: Pec Deck)",
+          "  2026-12-10  Pull A: failed (Brak odpowiednika na zegarku Garmin dla: Pec Deck.)",
           "Pushed 2026-12-10 → 2026-12-23: 0 sent, 1 failed",
         ]);
       }),

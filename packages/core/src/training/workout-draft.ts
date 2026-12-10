@@ -1,6 +1,7 @@
 import { UNKNOWN_GARMIN_CATEGORY } from "@body-os/domain/training/exercise";
 import type { Exercise, ExerciseId } from "@body-os/domain/training/exercise";
-import { estimateGarminStepCount } from "@body-os/domain/training/planned-workout";
+import { garminStepLayout } from "@body-os/domain/training/planned-workout";
+import type { GarminExerciseSteps } from "@body-os/domain/training/planned-workout";
 import { MAX_LOAD_KG, MAX_REPS } from "@body-os/domain/training/set";
 import type { LoggedSet } from "@body-os/domain/training/set";
 import { DraftIssue } from "@body-os/domain/training/strength-session";
@@ -45,28 +46,19 @@ export const watchExerciseMatcher = (
       : undefined;
 };
 
-interface PlannedOnWatch {
+interface PlannedOnWatch extends GarminExerciseSteps {
   readonly exercise: Exercise;
-  readonly firstStep: number;
-  readonly afterLastStep: number;
 }
 
 const plannedOnWatch = (
   planned: ReadonlyArray<TemplateExercise>,
   catalog: ReadonlyMap<ExerciseId, Exercise>,
 ) =>
-  planned.flatMap((target, index): ReadonlyArray<PlannedOnWatch> => {
-    const exercise = catalog.get(target.exerciseId);
+  garminStepLayout(planned).flatMap((steps, index): ReadonlyArray<PlannedOnWatch> => {
+    const target = planned[index];
+    const exercise = target === undefined ? undefined : catalog.get(target.exerciseId);
 
-    return exercise === undefined
-      ? []
-      : [
-          {
-            exercise,
-            firstStep: estimateGarminStepCount(planned.slice(0, index)),
-            afterLastStep: estimateGarminStepCount(planned.slice(0, index + 1)),
-          },
-        ];
+    return exercise === undefined ? [] : [{ exercise, ...steps }];
   });
 
 const plannedAtStep = (set: WatchStrengthSet, planned: ReadonlyArray<PlannedOnWatch>) => {
@@ -79,6 +71,14 @@ const plannedAtStep = (set: WatchStrengthSet, planned: ReadonlyArray<PlannedOnWa
           firstStep <= step && step < afterLastStep && keyOf(exercise) === keyOf(set),
       );
 };
+
+const kindOf = (
+  { wktStepIndex }: WatchStrengthSet,
+  atStep: PlannedOnWatch | undefined,
+): LoggedSet["kind"] =>
+  wktStepIndex !== null && atStep !== undefined && wktStepIndex < atStep.firstWorkingStep
+    ? "warmUp"
+    : "working";
 
 interface WatchGroup {
   readonly reported: WatchExercise;
@@ -157,24 +157,6 @@ export const workoutDraftFrom = (
 ): WorkoutDraftContent => {
   const onWatch = plannedOnWatch(planned, catalog);
   const matchPlanned = plannedMatcher(onWatch);
-  const warmUpsLeft = new Map<ExerciseId, number>();
-
-  for (const { exerciseId, warmUpSets } of planned) {
-    warmUpsLeft.set(exerciseId, (warmUpsLeft.get(exerciseId) ?? 0) + warmUpSets);
-  }
-
-  const kindOfNext = (exercise: Exercise | undefined): LoggedSet["kind"] => {
-    const left = exercise === undefined ? 0 : (warmUpsLeft.get(exercise.id) ?? 0);
-
-    if (exercise === undefined || left === 0) {
-      return "working";
-    }
-
-    warmUpsLeft.set(exercise.id, left - 1);
-
-    return "warmUp";
-  };
-
   const detectedExercises: Array<DetectedExercise> = [];
   const exercises: Array<SessionExercise> = [];
   const issues: Array<DraftIssue> = [];
@@ -198,7 +180,12 @@ export const workoutDraftFrom = (
         issues.push(DraftIssue.cases.MissingReps.make({ position, setNumber }));
       }
 
-      return { kind: kindOfNext(exercise), load: storedLoad(set.loadKg), reps, rir: null };
+      return {
+        kind: kindOf(set, plannedAtStep(set, onWatch)),
+        load: storedLoad(set.loadKg),
+        reps,
+        rir: null,
+      };
     });
 
     detectedExercises.push({

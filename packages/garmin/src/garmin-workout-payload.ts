@@ -11,6 +11,7 @@ import {
 } from "@body-os/domain/training/planned-workout";
 import { MAX_PERCEIVED_EXERTION } from "@body-os/domain/training/strength-session";
 import { WorkoutSyncValidationError } from "@body-os/domain/training/training.errors";
+import { unmappedExercisesRefusal } from "@body-os/domain/training/watch-sync";
 import { Result, Schema } from "effect";
 
 const GRAMS_PER_KILOGRAM = 1000;
@@ -239,9 +240,7 @@ export const compileGarminStrengthWorkout = (
   const unmapped = workout.exercises.filter((exercise) => !isMapped(exercise));
 
   if (unmapped.length > 0) {
-    return refusedWorkout(
-      `Not linked to a Garmin exercise: ${unmapped.map(({ name }) => name).join(", ")}`,
-    );
+    return refusedWorkout(unmappedExercisesRefusal(unmapped.map(({ name }) => name)));
   }
 
   const stepCount = estimateGarminStepCount(
@@ -355,7 +354,7 @@ export const parseGarminActivityDetail = ({
     externalWorkoutId:
       associatedWorkoutId === null ? null : ExternalWorkoutId.make(String(associatedWorkoutId)),
     perceivedExertion:
-      rpe === null
+      rpe === null || rpe <= 0
         ? null
         : Math.max(1, Math.min(MAX_PERCEIVED_EXERTION, Math.round(rpe / RPE_POINTS_PER_EXERTION))),
   };

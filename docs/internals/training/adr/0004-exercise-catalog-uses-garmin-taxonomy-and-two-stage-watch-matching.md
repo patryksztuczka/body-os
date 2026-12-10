@@ -13,7 +13,7 @@ The second stage looks outside the plan. The User's Exercise Alias for that cate
 ## Consequences
 
 - One Garmin category and name belongs to at most one built-in Exercise. A User's own Exercise may reuse it and then takes precedence.
-- A built-in Exercise with a Garmin category and name cannot be remapped, because every User shares it. A User who disagrees saves an Exercise Alias.
+- The Garmin category and name of a built-in Exercise cannot be changed or filled in, because every User shares it. A User who disagrees saves an Exercise Alias or makes their own Exercise.
 - A category without a name is matched only through an Exercise Alias.
 - A list of the catalog is long, so a client has to search it or start from the popular and favourite Exercises.
 

@@ -37,7 +37,6 @@ import type {
   ExerciseNameTakenError,
   ExerciseNotFoundError,
   ExerciseWatchAliasNotFoundError,
-  GarminExerciseTakenError,
   PlannedWorkoutNotFoundError,
   StrengthSessionNotFoundError,
   TemplateNotFoundError,
@@ -107,10 +106,7 @@ export interface TrainingClientApi {
     change: ExerciseMappingChange,
   ) => Effect.Effect<
     Exercise,
-    | ExerciseNotFoundError
-    | ExerciseAlreadyMappedError
-    | GarminExerciseTakenError
-    | TrainingClientError
+    ExerciseNotFoundError | ExerciseAlreadyMappedError | TrainingClientError
   >;
   readonly setExerciseFavourite: (
     change: ExerciseFavouriteChange,

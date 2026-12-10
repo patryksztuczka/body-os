@@ -35,6 +35,8 @@ import {
 } from "@body-os/domain/training/training.contracts";
 import { Effect, Option } from "effect";
 
+import { pullFreshWorkoutDrafts } from "../watch-sync.ts";
+
 export const TrainingCapabilities = [
   implement(ListExercises, (filter) =>
     Effect.gen(function* () {
@@ -264,9 +266,8 @@ export const TrainingCapabilities = [
   implement(SyncTrainingFromWatch, (input) =>
     Effect.gen(function* () {
       const user = yield* CurrentUser;
-      const training = yield* TrainingService;
 
-      return yield* training.syncTrainingFromWatch(user.id, input);
+      return yield* pullFreshWorkoutDrafts(user.id, input);
     }).pipe(Effect.catchTag(["TrainingStorageError", "TelemetryStorageError"], Effect.die)),
   ),
   implement(PushWorkoutsToWatch, ({ day }) =>

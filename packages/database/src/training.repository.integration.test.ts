@@ -1,6 +1,7 @@
 import { TrainingStore } from "@body-os/core/training";
 import type {
   DraftConfirmationRecord,
+  ExerciseMappingRecord,
   NewPlannedWorkoutsRecord,
   NewStrengthSessionRecord,
   NewWorkoutDraftRecord,
@@ -9,7 +10,7 @@ import type {
 import { UserId } from "@body-os/domain/identity/user";
 import { ActivityId, Day } from "@body-os/domain/telemetry/telemetry";
 import { ExerciseName } from "@body-os/domain/training/exercise";
-import type { Exercise } from "@body-os/domain/training/exercise";
+import type { Exercise, ExerciseId } from "@body-os/domain/training/exercise";
 import {
   ExternalScheduleId,
   ExternalWorkoutId,
@@ -90,6 +91,14 @@ const catalogOf = (userId: UserId) =>
     };
   });
 
+const mappingRecord = (userId: UserId, exercise: Exercise): ExerciseMappingRecord => ({
+  userId,
+  id: exercise.id,
+  mapping: { garminCategory: "SQUAT", garminExerciseName: null },
+  today: Day.make("2026-12-14"),
+  changedAt: at("2026-12-02T08:00:00.000Z"),
+});
+
 const unmapped = { englishName: null, garminCategory: null, garminExerciseName: null };
 
 const at = (iso: string) => DateTime.makeUnsafe(iso);
@@ -162,6 +171,22 @@ const december = (userId: UserId) =>
     const store = yield* TrainingStore;
 
     return yield* store.listPlannedWorkouts(userId, Day.make("2026-12-01"), Day.make("2027-01-31"));
+  });
+
+const ownExercise = (userId: UserId) =>
+  Effect.gen(function* () {
+    const store = yield* TrainingStore;
+
+    const inserted = yield* store.insertExercise({
+      userId,
+      name: ExerciseName.make("Przysiad z pauzą"),
+      primaryMuscleGroup: "quadriceps",
+      secondaryMuscleGroups: [],
+      equipment: "barbell",
+      ...unmapped,
+    });
+
+    return Option.getOrThrow(inserted);
   });
 
 const putOnWatch = (workout: StoredPlannedWorkout, userId: UserId) =>
@@ -732,38 +757,121 @@ describe("TrainingRepository", () => {
           }),
         );
 
-        const mapping = { garminCategory: "SQUAT", garminExerciseName: null };
+        const record = mappingRecord(alice, own);
 
         assert.strictEqual(own.englishName, "Paused squat");
         assert.isTrue(Option.isNone(yield* store.setExerciseFavourite(bob, own.id, true)));
-        assert.isTrue(Option.isNone(yield* store.updateExerciseMapping(bob, own.id, mapping)));
+        assert.isTrue(
+          Option.isNone(yield* store.updateExerciseMapping({ ...record, userId: bob })),
+        );
         assert.deepInclude(
-          Option.getOrThrow(yield* store.updateExerciseMapping(alice, own.id, mapping)),
-          mapping,
+          Option.getOrThrow(yield* store.updateExerciseMapping(record)),
+          record.mapping,
         );
       }),
     );
 
-    it.effect("refuses to remap a built-in Exercise or give it a taken Garmin exercise", () =>
+    it.effect("never maps a built-in Exercise, with or without a Garmin mapping", () =>
       Effect.gen(function* () {
         const store = yield* TrainingStore;
         const userId = yield* newUser;
         const exercises = yield* store.listExercises(userId);
-        const unmappedBuiltIn = builtIn(exercises, "Prostowanie nóg na maszynie");
+        const withoutMapping = builtIn(exercises, "Prostowanie nóg na maszynie");
         const squat = builtIn(exercises, "Przysiad ze sztangą");
+        const { second } = yield* planWeekly(userId, squat);
 
-        const remapped = yield* store.updateExerciseMapping(userId, squat.id, {
-          garminCategory: "SQUAT",
-          garminExerciseName: null,
+        yield* putOnWatch(second, userId);
+
+        for (const exercise of [withoutMapping, squat]) {
+          assert.isTrue(
+            Option.isNone(yield* store.updateExerciseMapping(mappingRecord(userId, exercise))),
+          );
+        }
+
+        assert.sameDeepMembers(
+          [...(yield* store.findExercisesByIds(userId, [withoutMapping.id, squat.id]))],
+          [withoutMapping, squat],
+        );
+        assert.strictEqual(
+          Option.getOrThrow(yield* store.findPlannedWorkout(userId, second.id)).syncStatus,
+          "synced",
+        );
+      }),
+    );
+
+    it.effect("finds only the asked Exercises the User can see", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const alice = yield* newUser;
+        const bob = yield* newUser;
+        const { squat } = yield* catalogOf(alice);
+        const own = yield* ownExercise(alice);
+
+        const idsFor = (userId: UserId, ids: ReadonlyArray<ExerciseId>) =>
+          store
+            .findExercisesByIds(userId, ids)
+            .pipe(Effect.map((found) => found.map((exercise) => exercise.id)));
+
+        assert.sameMembers(yield* idsFor(alice, [squat.id, own.id]), [squat.id, own.id]);
+        assert.deepStrictEqual(yield* idsFor(bob, [squat.id, own.id]), [squat.id]);
+        assert.deepStrictEqual(yield* idsFor(alice, []), []);
+      }),
+    );
+
+    it.effect("marks the coming workouts with a newly mapped Exercise to be sent again", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const { squat } = yield* catalogOf(userId);
+        const own = yield* ownExercise(userId);
+        const { series } = yield* planWeekly(userId, own);
+        const other = yield* planWeekly(userId, squat);
+        const [past, today, next] = series;
+
+        for (const workout of Arr.getSomes([
+          Option.fromUndefinedOr(past),
+          Option.fromUndefinedOr(today),
+          Option.some(other.second),
+        ])) {
+          yield* putOnWatch(workout, userId);
+        }
+
+        const refused = Option.getOrThrow(Option.fromUndefinedOr(next));
+
+        yield* store.recordWorkoutSyncFailure({
+          userId,
+          id: refused.id,
+          sentVersion: refused.updatedAt,
+          syncError: "Brak odpowiednika",
         });
 
-        const taken = yield* store.updateExerciseMapping(userId, unmappedBuiltIn.id, {
-          garminCategory: "SQUAT",
-          garminExerciseName: "BARBELL_BACK_SQUAT",
-        });
+        const record = mappingRecord(userId, own);
 
-        assert.isTrue(Option.isNone(remapped));
-        assert.isTrue(Option.isNone(taken));
+        yield* store.updateExerciseMapping(record);
+
+        const after = yield* december(userId);
+
+        assert.deepStrictEqual(
+          series.map(({ id }) => {
+            const workout = after.find((candidate) => candidate.id === id);
+
+            return [workout?.syncStatus, workout?.syncedPayloadHash, workout?.syncError];
+          }),
+          [
+            ["synced", "abc", null],
+            ["dirty", null, null],
+            ["dirty", null, null],
+            ["pending", null, null],
+          ],
+        );
+        assert.deepStrictEqual(
+          after.find((workout) => workout.id === today?.id)?.updatedAt,
+          record.changedAt,
+        );
+        assert.strictEqual(
+          after.find((workout) => workout.id === other.second.id)?.syncStatus,
+          "synced",
+        );
       }),
     );
 
@@ -1085,22 +1193,29 @@ describe("TrainingRepository", () => {
           Option.some(second.id),
         );
 
+        const movedAt = at("2026-12-02T08:00:00.000Z");
+
         yield* store.reschedulePlannedWorkouts({
           userId,
           id: second.id,
           day: Day.make("2026-12-15"),
           scope: "single",
-          savedAt: at("2026-12-02T08:00:00.000Z"),
+          savedAt: movedAt,
         });
 
         assert.strictEqual((yield* putOnWatch(second, userId)).syncStatus, "dirty");
 
+        const failure = { userId, id: second.id, syncError: "Invalid step" };
+
+        const late = Option.getOrThrow(
+          yield* store.recordWorkoutSyncFailure({ ...failure, sentVersion: second.updatedAt }),
+        );
+
+        assert.strictEqual(late.syncStatus, "dirty");
+        assert.isNull(late.syncError);
+
         const failed = Option.getOrThrow(
-          yield* store.recordWorkoutSyncFailure({
-            userId,
-            id: second.id,
-            syncError: "Invalid step",
-          }),
+          yield* store.recordWorkoutSyncFailure({ ...failure, sentVersion: movedAt }),
         );
 
         assert.strictEqual(failed.syncStatus, "failed");
@@ -1149,7 +1264,113 @@ describe("TrainingRepository", () => {
           garminWorkoutId: null,
           garminScheduleId: null,
           syncedPayloadHash: null,
-          syncStatus: "not_synced",
+          syncStatus: "pending",
+        });
+      }),
+    );
+
+    it.effect("finds what should leave the watch: done workouts and those outside the window", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const stranger = yield* newUser;
+        const { squat, bench } = yield* catalogOf(userId);
+        const { series } = yield* planWeekly(userId, squat);
+        const [past, done, kept, later] = series;
+        const window = { from: Day.make("2026-12-10"), to: Day.make("2026-12-22") };
+
+        assert.deepStrictEqual(yield* store.listWorkoutsToTakeOffWatch(userId, window), []);
+
+        yield* Effect.forEach(series, (workout) => putOnWatch(workout, userId));
+
+        yield* store.insertStrengthSession(
+          sessionRecord(userId, {
+            plannedWorkoutId: done?.id ?? null,
+            exercises: [oneSet(bench)],
+          }),
+        );
+
+        const leaving = yield* store.listWorkoutsToTakeOffWatch(userId, window);
+
+        assert.sameMembers(
+          leaving.map((workout) => workout.id),
+          Arr.map([past, done, later], (workout) =>
+            Option.getOrThrow(Option.fromUndefinedOr(workout)),
+          ).map((workout) => workout.id),
+        );
+        assert.deepStrictEqual(yield* store.listWorkoutsToTakeOffWatch(stranger, window), []);
+
+        yield* Effect.forEach(leaving, ({ id, garminWorkoutId }) =>
+          store.recordWorkoutOffWatch({ userId, id, garminWorkoutId }),
+        );
+
+        const after = yield* december(userId);
+
+        assert.deepStrictEqual(
+          [past, done, kept, later].map(
+            (workout) => after.find((candidate) => candidate.id === workout?.id)?.syncStatus,
+          ),
+          ["pending", "not_synced", "synced", "pending"],
+        );
+        assert.deepStrictEqual(yield* store.listWorkoutsToTakeOffWatch(userId, window), []);
+      }),
+    );
+
+    it.effect("gives the push lease to one caller per User until it is released", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const other = yield* newUser;
+        const acquire = store.acquirePushLease(userId, 60_000);
+
+        const held = Arr.getSomes(
+          yield* Effect.all([acquire, acquire, acquire, acquire], { concurrency: "unbounded" }),
+        );
+
+        assert.strictEqual(held.length, 1);
+        assert.isTrue(Option.isSome(yield* store.acquirePushLease(other, 60_000)));
+
+        yield* Effect.forEach(held, (lockedUntil) => store.releasePushLease(userId, lockedUntil));
+
+        assert.isTrue(Option.isSome(yield* acquire));
+      }),
+    );
+
+    it.effect("hands over an expired push lease, which its old holder cannot release", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+        const expired = Option.getOrThrow(yield* store.acquirePushLease(userId, -1000));
+
+        assert.isTrue(Option.isSome(yield* store.acquirePushLease(userId, 60_000)));
+
+        yield* store.releasePushLease(userId, expired);
+
+        assert.isTrue(Option.isNone(yield* store.acquirePushLease(userId, 60_000)));
+      }),
+    );
+
+    it.effect("keeps default sync settings for a User who only has a push lease", () =>
+      Effect.gen(function* () {
+        const store = yield* TrainingStore;
+        const userId = yield* newUser;
+
+        yield* store.acquirePushLease(userId, 60_000);
+
+        assert.deepInclude(Option.getOrThrow(yield* store.findSyncSettings(userId)), {
+          autoPushEnabled: true,
+          horizonDays: 14,
+          updatedAt: null,
+        });
+
+        const savedAt = at("2026-12-02T08:00:00.000Z");
+
+        yield* store.saveSyncSettings(userId, { autoPushEnabled: false, horizonDays: 7 }, savedAt);
+
+        assert.isTrue(Option.isNone(yield* store.acquirePushLease(userId, 60_000)));
+        assert.deepInclude(Option.getOrThrow(yield* store.findSyncSettings(userId)), {
+          autoPushEnabled: false,
+          horizonDays: 7,
         });
       }),
     );

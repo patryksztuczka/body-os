@@ -114,7 +114,7 @@ export const createExercise = clientRuntime.fn(
 export const updateExerciseMapping = clientRuntime.fn(
   (change: ExerciseMappingChange) =>
     TrainingClient.use((client) => client.updateExerciseMapping(change)),
-  { reactivityKeys: trainingExerciseKeys },
+  { reactivityKeys: [...trainingExerciseKeys, ...trainingPlannedKeys] },
 );
 
 export const setExerciseFavourite = Atom.family((id: ExerciseId) =>

@@ -10,6 +10,14 @@ export const WatchPullDays = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: MAX_WATCH_PULL_DAYS }),
 );
 
+const UNMAPPED_EXERCISES = "Brak odpowiednika na zegarku Garmin dla: ";
+
+export const unmappedExercisesRefusal = (names: ReadonlyArray<string>) =>
+  `${UNMAPPED_EXERCISES}${[...new Set(names)].join(", ")}.`;
+
+export const namesUnmappedExercises = (syncError: string) =>
+  syncError.startsWith(UNMAPPED_EXERCISES);
+
 export class WatchPullSummary extends Schema.Class<
   WatchPullSummary,
   { readonly brand: unique symbol }

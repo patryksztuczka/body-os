@@ -754,7 +754,7 @@ describe("TrainingHttpClientLayer", () => {
         Effect.provide(
           training(
             apiAnswering(seen, () =>
-              json(401, '{"_tag":"WorkoutSyncAuthError","reason":"expired"}'),
+              json(424, '{"_tag":"WorkoutSyncAuthError","reason":"expired"}'),
             ),
             countingExpiries(expiries),
           ),
@@ -926,7 +926,7 @@ describe("training atoms", () => {
           garminCategory: "SQUAT",
           garminExerciseName: null,
         }),
-        ["exercises"],
+        ["exercises", "planned"],
       );
       assert.deepStrictEqual(yield* readAgainAfter(setExerciseFavourite(squatId), true), [
         "exercises",
