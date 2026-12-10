@@ -13,6 +13,7 @@ const paths = {
   minus: "M5 12h14",
   back: "M15 5l-7 7 7 7",
   forward: "M9 5l7 7-7 7",
+  more: "M6 12a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0ZM12.5 12a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0ZM19 12a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0Z",
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
   wristwatch:

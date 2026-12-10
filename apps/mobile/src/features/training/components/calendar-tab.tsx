@@ -39,7 +39,7 @@ type CalendarTabProps = {
   readonly templates: ReadonlyArray<Template>;
   readonly onStart: (draft: SessionDraft) => void;
   readonly onPlan: (day: Day) => void;
-  readonly onOpenSession?: OpenSession | undefined;
+  readonly onOpenSession: OpenSession;
 };
 
 export const CalendarTab = ({

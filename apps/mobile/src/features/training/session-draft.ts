@@ -62,7 +62,9 @@ export type SessionDraft = typeof SessionDraft.Type;
 
 export type SetSuggestion = { readonly load: number; readonly reps: number };
 
-export type SetChange = Partial<Pick<SetDraft, "load" | "reps" | "rir" | "warmUp">>;
+export type SetFields = Pick<SetDraft, "load" | "reps" | "rir" | "warmUp">;
+
+export type SetChange = Partial<SetFields>;
 
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -71,6 +73,9 @@ const isLoad = Schema.is(Load);
 const isReps = Schema.is(Reps);
 
 const isSessionNote = Schema.is(SessionNote);
+
+export const sessionNoteOf = (text: string): Option.Option<SessionNote> =>
+  Option.liftPredicate(text.trim(), isSessionNote);
 
 const emptySet = (key: number, rir: Option.Option<number>): SetDraft => ({
   key,
@@ -321,7 +326,11 @@ const roundedLoad = (text: string) =>
 
 const parsedReps = (text: string) => Option.filter(parseDecimal(text), isReps);
 
-const newSetOf = (set: SetDraft): Option.Option<NewSet> =>
+export const isLoadText = (text: string): boolean => Option.isSome(roundedLoad(text));
+
+export const isRepsText = (text: string): boolean => Option.isSome(parsedReps(text));
+
+export const newSetOf = (set: SetFields): Option.Option<NewSet> =>
   Option.map(
     Option.all({ load: roundedLoad(set.load), reps: parsedReps(set.reps) }),
     ({ load, reps }) => ({
@@ -413,6 +422,14 @@ export const unconfirmedFilledSetCount = (draft: SessionDraft): number =>
     0,
   );
 
+export const confirmFilledSets = (draft: SessionDraft): SessionDraft => ({
+  ...draft,
+  exercises: draft.exercises.map((exercise) => ({
+    ...exercise,
+    sets: exercise.sets.map((set) => ({ ...set, done: set.done || Option.isSome(newSetOf(set)) })),
+  })),
+});
+
 export const newStrengthSessionFrom = (
   draft: SessionDraft,
   day: Day,
@@ -445,7 +462,7 @@ export const newStrengthSessionFrom = (
       onNone: () => ({}),
       onSome: (perceivedExertion) => ({ perceivedExertion }),
     }),
-    ...Option.match(Option.liftPredicate(draft.note.trim(), isSessionNote), {
+    ...Option.match(sessionNoteOf(draft.note), {
       onNone: () => ({}),
       onSome: (note) => ({ note }),
     }),

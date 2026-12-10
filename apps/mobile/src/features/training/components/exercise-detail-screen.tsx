@@ -6,12 +6,14 @@ import {
   watchAliases,
   weekTrainingLoad,
 } from "@body-os/client-runtime/training";
+import { EXERCISE_NAME_MAX_LENGTH, ExerciseName } from "@body-os/domain/training/exercise";
 import type { Exercise, ExerciseId } from "@body-os/domain/training/exercise";
 import type { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import type { TrainingLoad } from "@body-os/domain/training/training-load";
 import type { ExerciseWatchAlias } from "@body-os/domain/training/watch-alias";
 import { cn } from "@body-os/ui/lib/utils";
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -42,6 +44,7 @@ import { dayLabel, exerciseCaption, setText, weekdayLabel } from "../labels.ts";
 import { isOnWatch } from "../workout-plan.ts";
 import { Badge, IconButton, StatusLine } from "./controls.tsx";
 import type { Status } from "./controls.tsx";
+import { CreateExerciseSheet } from "./create-exercise-sheet.tsx";
 import { DetailLayout } from "./detail-layout.tsx";
 import { FavouriteStar } from "./favourite-star.tsx";
 import { GarminExerciseSheet } from "./garmin-exercise-sheet.tsx";
@@ -292,13 +295,56 @@ const ExerciseProgress = ({
   );
 };
 
+const CopyCard = ({ exercise }: { readonly exercise: Exercise }) => {
+  const navigation = useNavigation();
+  const [copying, setCopying] = useState(false);
+
+  const name = ExerciseName.make(
+    m
+      .training_exercise_copy_name({ name: exercise.name })
+      .slice(0, EXERCISE_NAME_MAX_LENGTH)
+      .trim(),
+  );
+
+  return (
+    <Card testID={`${TEST_ID}-mapping`}>
+      <Typography variant="title">{m.training_mapping_title()}</Typography>
+      <View className="gap-1.5">
+        <Badge tone="quiet" label={m.training_exercise_not_on_watch()} />
+        <Typography variant="body" testID={`${TEST_ID}-copy-hint`}>
+          {m.training_exercise_copy_hint()}
+        </Typography>
+      </View>
+      <QuietButton
+        label={m.training_exercise_copy()}
+        onPress={() => setCopying(true)}
+        testID={`${TEST_ID}-copy`}
+      />
+      <CreateExerciseSheet
+        open={copying}
+        prefill={{
+          name,
+          primaryMuscleGroup: exercise.primaryMuscleGroup,
+          secondaryMuscleGroups: exercise.secondaryMuscleGroups,
+          equipment: exercise.equipment,
+        }}
+        onCreated={({ id }) => {
+          setCopying(false);
+          navigation.navigate("ExerciseDetail", { exerciseId: id });
+        }}
+        onClose={() => setCopying(false)}
+      />
+    </Card>
+  );
+};
+
 const MappingCard = ({ exercise }: { readonly exercise: Exercise }) => {
   const haptics = useHaptics();
   const [saving, save] = useAtom(updateExerciseMapping, { mode: "promiseExit" });
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status | undefined>(undefined);
   const onWatch = isOnWatch(exercise);
-  const changeable = !exercise.builtIn || exercise.garminCategory === null;
+  const changeable = !exercise.builtIn;
 
   const assign = async ({ garminCategory, garminExerciseName }: Exercise) => {
     setPicking(false);
@@ -443,7 +489,11 @@ const ExerciseDetail = ({ exercise }: { readonly exercise: Exercise }) => {
       <Loaded result={load} onRetry={retryLoad} placeholder={<ExerciseDetailSkeleton />}>
         {(loaded) => <ExerciseProgress exercise={exercise} load={loaded} />}
       </Loaded>
-      <MappingCard exercise={exercise} />
+      {exercise.builtIn && exercise.garminCategory === null ? (
+        <CopyCard exercise={exercise} />
+      ) : (
+        <MappingCard exercise={exercise} />
+      )}
       <Loaded
         result={aliases}
         onRetry={retryAliases}
@@ -498,7 +548,8 @@ export const ExerciseDetailScreen = ({ route }: ExerciseDetailScreenProps) => {
       )}
       <Loaded result={catalog} onRetry={retry} placeholder={<ExerciseDetailSkeleton />}>
         {() => {
-          if (exercise !== undefined) return <ExerciseDetail exercise={exercise} />;
+          if (exercise !== undefined)
+            return <ExerciseDetail key={exercise.id} exercise={exercise} />;
 
           if (catalog.waiting) return <ExerciseDetailSkeleton />;
 

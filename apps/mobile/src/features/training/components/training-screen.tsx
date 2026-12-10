@@ -16,19 +16,17 @@ import { GlassSegmentedControl } from "../../../shared/ui/glass-segmented-contro
 import { Glass } from "../../../shared/ui/glass.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { useScrollTabToTop } from "../../../shared/ui/tab-scroll.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { activeSession } from "../api/active-session.atoms.ts";
-import type { SessionUpload } from "../api/session-uploads.ts";
+import { activeSession, finishedSession } from "../api/active-session.atoms.ts";
 import { sessionFromTemplate } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
-import { ActiveSession } from "./active-session.tsx";
 import { CalendarTab } from "./calendar-tab.tsx";
 import { ExercisesTab } from "./exercises-tab.tsx";
 import { GarminSyncSheet } from "./garmin-sync-sheet.tsx";
 import { Loaded } from "./loaded.tsx";
-import { DraftsNotice, UploadNotices } from "./notices.tsx";
+import { ActiveWorkoutBanner, DraftsNotice, UploadNotices } from "./notices.tsx";
 import { PlanWorkoutSheet } from "./plan-workout-sheet.tsx";
-import type { OpenSession } from "./recent-sessions-card.tsx";
 import { RecoveryBanner } from "./recovery-banner.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
 import { TemplatesSkeleton, TrainingSkeleton } from "./training-skeleton.tsx";
@@ -47,10 +45,9 @@ type TrainingHomeProps = {
   readonly today: Day;
   readonly catalog: ReadonlyArray<Exercise>;
   readonly onStart: (draft: SessionDraft) => void;
-  readonly onOpenSession: OpenSession | undefined;
 };
 
-const TrainingHome = ({ today, catalog, onStart, onOpenSession }: TrainingHomeProps) => {
+const TrainingHome = ({ today, catalog, onStart }: TrainingHomeProps) => {
   const haptics = useHaptics();
   const navigation = useNavigation();
   const [tab, setTab] = useState<TrainingTab>("calendar");
@@ -93,7 +90,7 @@ const TrainingHome = ({ today, catalog, onStart, onOpenSession }: TrainingHomePr
           templates={known}
           onStart={onStart}
           onPlan={(day) => plan(day, Option.none())}
-          onOpenSession={onOpenSession}
+          onOpenSession={(sessionId) => navigation.navigate("StrengthSessionDetail", { sessionId })}
         />
       ) : undefined}
       {tab === "templates" ? (
@@ -151,17 +148,31 @@ const WatchButton = ({ onPress }: { readonly onPress: () => void }) => (
   </Pressable>
 );
 
-type TrainingScreenProps = { readonly onOpenSession?: OpenSession };
-
-export const TrainingScreen = ({ onOpenSession }: TrainingScreenProps) => {
+export const TrainingScreen = () => {
   const navigation = useNavigation();
-  const [draft, setDraft] = useAtom(activeSession);
-  const [saved, setSaved] = useState<SessionUpload | undefined>(undefined);
+  const haptics = useHaptics();
+  const scrollToTop = useScrollTabToTop();
+  const [active, setActive] = useAtom(activeSession);
+  const [finished, setFinished] = useAtom(finishedSession);
   const [syncing, setSyncing] = useState(false);
   const today = dayOf(localNow());
   const catalog = useAtomValue(exercises);
   const retryCatalog = useAtomRefresh(exercises);
-  const resting = Option.isNone(draft);
+
+  const start = (draft: SessionDraft) => {
+    scrollToTop();
+
+    if (Option.isSome(active)) {
+      haptics.failure();
+      navigation.navigate("ActiveWorkout", { startRefused: true });
+
+      return;
+    }
+
+    setFinished(Option.none());
+    setActive(Option.some(draft));
+    navigation.navigate("ActiveWorkout");
+  };
 
   return (
     <View className="gap-4" testID="training-screen">
@@ -173,42 +184,22 @@ export const TrainingScreen = ({ onOpenSession }: TrainingScreenProps) => {
           <WatchButton onPress={() => setSyncing(true)} />
         </View>
       </View>
-      <RecoveryBanner today={today} adjustable={resting} />
-      {resting ? (
-        <>
-          <DraftsNotice
-            onOpenDraft={(draftId) => navigation.navigate("WorkoutDraftReview", { draftId })}
+      {Option.match(active, {
+        onNone: () => undefined,
+        onSome: (draft) => (
+          <ActiveWorkoutBanner
+            draft={draft}
+            onResume={() => navigation.navigate("ActiveWorkout")}
           />
-          <UploadNotices saved={saved} />
-        </>
-      ) : undefined}
+        ),
+      })}
+      <UploadNotices saved={Option.getOrUndefined(finished)} />
+      <RecoveryBanner today={today} adjustable={Option.isNone(active)} />
+      <DraftsNotice
+        onOpenDraft={(draftId) => navigation.navigate("WorkoutDraftReview", { draftId })}
+      />
       <Loaded result={catalog} onRetry={retryCatalog} placeholder={<TrainingSkeleton />}>
-        {(list) =>
-          Option.match(draft, {
-            onNone: () => (
-              <TrainingHome
-                today={today}
-                catalog={list}
-                onStart={(started) => {
-                  setSaved(undefined);
-                  setDraft(Option.some(started));
-                }}
-                onOpenSession={onOpenSession}
-              />
-            ),
-            onSome: (session) => (
-              <ActiveSession
-                draft={session}
-                onChange={(next) => setDraft(Option.some(next))}
-                onDiscard={() => setDraft(Option.none())}
-                onSaved={(upload) => {
-                  setSaved(upload);
-                  setDraft(Option.none());
-                }}
-              />
-            ),
-          })
-        }
+        {(list) => <TrainingHome today={today} catalog={list} onStart={start} />}
       </Loaded>
       <GarminSyncSheet open={syncing} today={today} onClose={() => setSyncing(false)} />
     </View>

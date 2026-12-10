@@ -19,7 +19,13 @@ import { GarminExerciseSheet } from "./garmin-exercise-sheet.tsx";
 import { failureReason } from "./training-failure.ts";
 import { SheetModal, TrainingSheet } from "./training-sheet.tsx";
 
+type ExercisePrefill = Pick<
+  Exercise,
+  "name" | "primaryMuscleGroup" | "secondaryMuscleGroups" | "equipment"
+>;
+
 type CreateExerciseProps = {
+  readonly prefill?: ExercisePrefill;
   readonly onCreated: (exercise: Exercise) => void;
   readonly onClose: () => void;
 };
@@ -36,13 +42,20 @@ const garminFieldsOf = (equivalent: Exercise | undefined) =>
         garminExerciseName: equivalent.garminExerciseName,
       };
 
-const CreateExerciseForm = ({ onCreated, onClose }: CreateExerciseProps) => {
+const CreateExerciseForm = ({ prefill, onCreated, onClose }: CreateExerciseProps) => {
   const haptics = useHaptics();
   const [saving, save] = useAtom(createExercise, { mode: "promiseExit" });
-  const [name, setName] = useState("");
-  const [primary, setPrimary] = useState<MuscleGroup | undefined>(undefined);
-  const [secondary, setSecondary] = useState<ReadonlyArray<MuscleGroup>>([]);
-  const [equipment, setEquipment] = useState<Equipment | undefined>(undefined);
+  const [name, setName] = useState<string>(prefill?.name ?? "");
+  const [primary, setPrimary] = useState<MuscleGroup | undefined>(prefill?.primaryMuscleGroup);
+
+  const [secondary, setSecondary] = useState<ReadonlyArray<MuscleGroup>>(
+    prefill?.secondaryMuscleGroups ?? [],
+  );
+
+  const [equipment, setEquipment] = useState<Equipment | undefined>(
+    prefill?.equipment ?? undefined,
+  );
+
   const [equivalent, setEquivalent] = useState<Exercise | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status | undefined>(undefined);

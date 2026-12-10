@@ -1,6 +1,5 @@
 import type { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import type { Template } from "@body-os/domain/training/template";
-import { cn } from "@body-os/ui/lib/utils";
 import { Pressable, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
@@ -55,12 +54,10 @@ const SessionSummary = ({
   </>
 );
 
-const rowClassName = "min-h-14 flex-row items-center gap-3 border-t border-surface-divider py-2";
-
 type RecentSessionsCardProps = {
   readonly sessions: ReadonlyArray<StrengthSession>;
   readonly templates: ReadonlyArray<Template>;
-  readonly onOpenSession?: OpenSession | undefined;
+  readonly onOpenSession: OpenSession;
 };
 
 export const RecentSessionsCard = ({
@@ -73,23 +70,17 @@ export const RecentSessionsCard = ({
     {sessions.length === 0 ? (
       <Typography variant="caption">{m.training_recent_empty()}</Typography>
     ) : undefined}
-    {sessions.slice(0, RECENT_SESSIONS).map((session) =>
-      onOpenSession === undefined ? (
-        <View key={session.id} className={rowClassName} testID={`training-recent-${session.id}`}>
-          <SessionSummary session={session} templates={templates} />
-        </View>
-      ) : (
-        <Pressable
-          key={session.id}
-          className={cn(rowClassName, "active:opacity-70")}
-          onPress={() => onOpenSession(session.id)}
-          accessibilityRole="button"
-          testID={`training-recent-${session.id}`}
-        >
-          <SessionSummary session={session} templates={templates} />
-          <Icon name="forward" color={palette.inkTertiary} size={14} />
-        </Pressable>
-      ),
-    )}
+    {sessions.slice(0, RECENT_SESSIONS).map((session) => (
+      <Pressable
+        key={session.id}
+        className="min-h-14 flex-row items-center gap-3 border-t border-surface-divider py-2 active:opacity-70"
+        onPress={() => onOpenSession(session.id)}
+        accessibilityRole="button"
+        testID={`training-recent-${session.id}`}
+      >
+        <SessionSummary session={session} templates={templates} />
+        <Icon name="forward" color={palette.inkTertiary} size={14} />
+      </Pressable>
+    ))}
   </Card>
 );

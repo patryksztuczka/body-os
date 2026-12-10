@@ -136,8 +136,42 @@ describe("ExerciseDetailScreen", () => {
     expect(screen.queryByTestId("training-exercise-detail-mapping-change")).toBeNull();
   });
 
-  it("explains that another built-in Exercise already has the equivalent", async () => {
-    await open(squat, {
+  it("copies a built-in Exercise Garmin does not have into a custom one with an equivalent", async () => {
+    const memory = trainingInMemory({ exercises });
+
+    await open(squat, memory);
+    expect(screen.queryByTestId("training-exercise-detail-mapping-change")).toBeNull();
+    expect(screen.getByTestId("training-exercise-detail-copy-hint")).toBeTruthy();
+
+    await tap("training-exercise-detail-copy");
+    expect(screen.getByTestId("training-exercise-new-name")).toHaveProperty(
+      "value",
+      "Przysiad ze sztangą (własne)",
+    );
+    await tap("training-exercise-new-garmin");
+    await tap(`training-garmin-picker-${garminBench.id}`);
+    await tap("training-exercise-new-save");
+
+    expect(memory.createdExercises).toStrictEqual([
+      {
+        name: "Przysiad ze sztangą (własne)",
+        primaryMuscleGroup: "quadriceps",
+        secondaryMuscleGroups: [],
+        equipment: "barbell",
+        garminCategory: "BENCH_PRESS",
+        garminExerciseName: "DUMBBELL_BENCH_PRESS",
+      },
+    ]);
+    await waitFor(() =>
+      expect(textOf("training-exercise-detail-name")).toBe("Przysiad ze sztangą (własne)"),
+    );
+    expect(textOf("training-exercise-detail-mapping-value")).toBe(
+      "BENCH_PRESS / DUMBBELL_BENCH_PRESS",
+    );
+  });
+
+  it("says why the api refused an equivalent", async () => {
+    await open(customPress, {
       training: {
         ...trainingInMemory({ exercises }).training,
         updateExerciseMapping: () =>

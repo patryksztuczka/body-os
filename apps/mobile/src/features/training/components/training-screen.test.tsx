@@ -215,20 +215,16 @@ describe("TrainingScreen", () => {
     await tap("training-set-1-1-tile");
     expect(screen.getByTestId("training-set-1-1-tile").getAttribute("aria-checked")).toBe("true");
 
-    await tap("training-set-1-2-rir");
+    await tap("training-set-1-2-more");
     await tap("training-set-1-2-rir-1");
     await tap("training-set-1-2-tile");
     expect(screen.getByTestId("training-set-1-2-load")).toHaveProperty("value", "82,5");
 
     await tap("training-exercise-1-add-set");
-    await tap("training-set-1-3-rir");
+    await tap("training-set-1-3-more");
     await tap("training-set-1-3-warm-up");
     type("training-set-1-3-load", "40");
     await tap("training-set-1-3-tile");
-
-    expect(screen.getByTestId("training-session-progress").textContent).toBe(
-      "Trwa trening · potwierdzone serie: 3",
-    );
 
     await tap("training-session-finish");
 
@@ -248,6 +244,8 @@ describe("TrainingScreen", () => {
     });
     expect(felt.at(-1)).toBe("success");
     expect(await screen.findByTestId("training-saved")).toBeTruthy();
+    expect(screen.queryByTestId("training-resume")).toBeNull();
+    await tap("training-tabs-calendar");
     expect((await screen.findByTestId("training-volume-chest-sets")).textContent).toBe("2");
     expect(screen.getByText("Ćwiczenia: 1 · Serie robocze: 2")).toBeTruthy();
   });
@@ -352,8 +350,12 @@ describe("TrainingScreen", () => {
     expect(memory.logged).toStrictEqual([]);
 
     await tap("training-session-discard");
+    await tap("training-session-discard-cancel");
     await tap("training-session-discard");
-    expect(await screen.findByTestId("training-calendar")).toBeTruthy();
+    await tap("training-session-discard-confirm");
+    await waitFor(() => expect(screen.queryByTestId("training-session")).toBeNull());
+    expect(screen.getByTestId("training-calendar")).toBeTruthy();
+    expect(screen.queryByTestId("training-resume")).toBeNull();
   });
 
   it("takes a quarter of the sets off today's Planned Workout with one tap", async () => {
@@ -405,7 +407,7 @@ describe("TrainingScreen", () => {
     expect(screen.queryByTestId("training-recovery-adjust")).toBeNull();
   });
 
-  it("opens a Workout Draft from its banner and lists what to check", async () => {
+  it("opens a Workout Draft from its banner", async () => {
     const draft = strengthSessionOf("00000000-0000-4000-a000-000000000031", {
       day: Day.make("2026-12-05"),
       exercises: [],
@@ -434,11 +436,8 @@ describe("TrainingScreen", () => {
     );
     await tap(`training-draft-${draft.id}`);
 
-    expect((await screen.findByTestId("training-draft-review-issue-1")).textContent).toBe(
-      "Wyciskanie sztangi na ławce płaskiej, seria 1: brak ciężaru",
-    );
-    expect(textOf("training-draft-review-issue-2")).toBe(
-      "Przysiad ze sztangą: było w planie, nie ma na zegarku",
+    expect((await screen.findByTestId("training-draft-review-issues")).textContent).toBe(
+      "2 rzeczy do sprawdzenia",
     );
   });
 
@@ -477,6 +476,11 @@ describe("TrainingScreen", () => {
     expect((await screen.findByTestId("training-pending")).textContent).toBe(
       "2 treningi czekają na wysłanie",
     );
-    expect(textOf("training-pending-reason")).toBe("Ostatnia próba: nie ma już takiego ćwiczenia.");
+    expect(textOf("training-pending-reason")).toBe(
+      "Zapis jest na telefonie. Wyślę go, gdy wróci zasięg.",
+    );
+    expect(textOf("training-pending-rejected-1")).toBe(
+      "Serwer nie przyjął treningu z 4 gru: nie ma już takiego ćwiczenia.",
+    );
   });
 });

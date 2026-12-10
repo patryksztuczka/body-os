@@ -3,7 +3,7 @@ import type { Equipment, Exercise, MuscleGroup } from "@body-os/domain/training/
 import type { LoggedSet } from "@body-os/domain/training/set";
 import type { StrengthSession } from "@body-os/domain/training/strength-session";
 import type { Template, TemplateExercise } from "@body-os/domain/training/template";
-import { DateTime, Option } from "effect";
+import { DateTime, Duration, Option } from "effect";
 
 import { m } from "../../paraglide/messages.js";
 import { decimalText, formatDecimal } from "../../shared/decimal.ts";
@@ -82,7 +82,7 @@ export const sessionTitle = (
 ): string =>
   titleSnapshot ??
   templates.find((template) => template.id === templateId)?.name ??
-  m.training_session_ad_hoc();
+  m.training_session_untitled();
 
 export const workingSetsText = (workingSets: number): string =>
   formatDecimal(workingSets, Number.isInteger(workingSets) ? 0 : 1);
@@ -103,3 +103,60 @@ export const weekdayLabel = (day: Day): string =>
     day: "numeric",
     month: "short",
   });
+
+export const setCountText = (count: number): string =>
+  plural(count, {
+    one: m.training_sets_one,
+    few: m.training_sets_few,
+    many: m.training_sets_many,
+  });
+
+const SECONDS_PER_MINUTE = 60;
+
+const MINUTES_PER_HOUR = 60;
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+export const clockText = (totalSeconds: number): string => {
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+
+  return [
+    ...(hours === 0 ? [] : [hours]),
+    minutes % MINUTES_PER_HOUR,
+    totalSeconds % SECONDS_PER_MINUTE,
+  ]
+    .map(twoDigits)
+    .join(":");
+};
+
+export const durationText = (duration: Duration.Duration): string => {
+  const total = Math.round(Duration.toMinutes(duration));
+  const hours = Math.floor(total / MINUTES_PER_HOUR);
+  const minutes = total % MINUTES_PER_HOUR;
+
+  return hours === 0
+    ? m.training_minutes({ minutes })
+    : m.training_hours_minutes({ hours, minutes });
+};
+
+export const setsSummary = (
+  sets: ReadonlyArray<{
+    readonly load: string;
+    readonly reps: string;
+    readonly warmUp: boolean;
+  }>,
+): string => {
+  const working = sets.filter(({ warmUp }) => !warmUp);
+  const shown = working.length === 0 ? sets : working;
+  const loads = new Set(shown.map(({ load }) => load.trim()));
+  const orDash = (text: string) => text.trim() || "–";
+  const reps = shown.map((set) => orDash(set.reps));
+
+  const performed =
+    loads.size === 1
+      ? `${m.training_kg({ load: orDash(shown[0]?.load ?? "") })} × ${reps.join(", ")}`
+      : shown.map((set) => `${orDash(set.load)} × ${orDash(set.reps)}`).join(", ");
+
+  return `${setCountText(shown.length)} · ${performed}`;
+};

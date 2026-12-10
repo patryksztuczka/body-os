@@ -69,7 +69,7 @@ Then open the feature file for what you changed and follow its steps:
 - [features/check-in.md](features/check-in.md): the daily check-in sheet on Dziś
 - [features/today-and-analysis.md](features/today-and-analysis.md): the Daily Cockpit on Dziś, "Pokaż liczby", Experiment Adherence, and Analiza's Wzorce and Eksperyment
 - [features/nutrition.md](features/nutrition.md): the Jedzenie tab, browsing Food Days, a Meal, editing and deleting a Food Entry with undo, closing and reopening a Day
-- [features/training.md](features/training.md): the Trening tab, the recovery signal, the calendar, Templates, the Exercise Catalog, logging Sets, the Weekly Volume and the watch sheet
+- [features/training.md](features/training.md): the Trening tab, the recovery signal, the calendar, Templates, the Exercise Catalog, the running workout, the draft review, a session's detail, the Weekly Volume and the watch sheet
 
 Select controls by `id="<testID>"`. Every control in `apps/mobile/src` has one (the `@body-os/frontend/accessible-controls` lint rule, [mobile.md](../../../docs/operations/mobile.md#accessibility-and-test-ids)); read them from the screen's source or from `snapshot -i`. A ref like `@e3` comes from your own latest snapshot and goes stale after every change on the screen. Every relaunch needs the same `--metro-port` and `--launch-url`. After a JavaScript change, `pnpm -s device metro reload --session "$SESSION"` loads it without a rebuild.
 

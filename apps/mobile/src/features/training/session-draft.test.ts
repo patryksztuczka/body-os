@@ -12,6 +12,7 @@ import {
   adjustRestTimer,
   changeSet,
   clearRestTimer,
+  confirmFilledSets,
   confirmSet,
   doneSetCount,
   moveExercise,
@@ -355,6 +356,24 @@ describe("the rest of the draft", () => {
     expect(
       unconfirmedFilledSetCount(confirmed(confirmSet(filled, 0, benchSet!, Option.none()))),
     ).toBe(0);
+  });
+
+  it("confirms every Set filled in and leaves the others open", () => {
+    const [benchSet] = keysOf(three, 0);
+    const [squatSet] = keysOf(three, 1);
+
+    const filled = changeSet(
+      changeSet(three, 0, benchSet!, { load: "80", reps: "8" }),
+      1,
+      squatSet!,
+      { load: "100" },
+    );
+
+    const draft = confirmFilledSets(filled);
+
+    expect(draft.exercises[0]?.sets[0]?.done).toBe(true);
+    expect(draft.exercises[1]?.sets[0]?.done).toBe(false);
+    expect(doneSetCount(draft)).toBe(1);
   });
 
   it("comes back the same from JSON", () => {

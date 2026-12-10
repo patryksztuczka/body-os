@@ -5,11 +5,21 @@ body-os zapisuje Twoje treningi na siłowni: ćwiczenia, serie (`kg × powt @ RI
 ## Zapisz trening w aplikacji
 
 1. W zakładce **Trening** stuknij **Start na telefonie** przy zaplanowanym treningu, **Start** przy szablonie albo **Trening bez planu** i dodaj ćwiczenia przez **Dodaj ćwiczenie**.
-2. Przy każdej serii wpisz ciężar i powtórzenia, a pod **RIR** wybierz, ile powtórzeń zostało Ci w zapasie. Tam też oznaczysz serię jako **Rozgrzewka** albo ją usuniesz.
-3. Stuknij kafelek z numerem serii, żeby ją potwierdzić. Puste pole bierze wartość z poprzedniego wyniku tej serii, widoczną jako podpowiedź. Potwierdzoną serię możesz poprawić: zostaje potwierdzona, dopóki ciężar i powtórzenia są poprawne.
-4. Stuknij **Zakończ i zapisz**. Zapisują się tylko potwierdzone serie, a serie robocze w tygodniu od razu się przeliczają.
+2. Przy każdej serii wpisz ciężar i powtórzenia. Pod **···** wybierzesz RIR, czyli ile powtórzeń zostało Ci w zapasie, oznaczysz serię jako **Rozgrzewka** albo ją usuniesz. RIR jest opcjonalny.
+3. Stuknij kafelek z numerem serii, żeby ją potwierdzić. Puste pole bierze podpowiedź: poprzedni wynik tej serii albo ciężar z planu. Potwierdzoną serię możesz poprawić: zostaje potwierdzona, dopóki ciężar i powtórzenia są poprawne.
+4. Po potwierdzeniu serii rusza przerwa z planu, a gdy plan jej nie ma, 90 sekund. Skrócisz ją lub wydłużysz o 15 sekund albo pominiesz przez **Pomiń**. Na otwartym ekranie treningu telefon zawibruje, gdy przerwa się skończy.
+5. Na koniec możesz ocenić wysiłek w skali RPE od 1 do 10 i dodać notatkę.
+6. Stuknij **Zakończ i zapisz**. Jeśli jakieś wypełnione serie nie są potwierdzone, wybierz **Potwierdź wszystkie i zapisz** albo **Zapisz tylko potwierdzone**.
 
-Trwający trening zapisuje się na telefonie po każdej zmianie, więc wróci, nawet gdy aplikacja się zamknie. Bez zasięgu zakończony trening czeka na telefonie i wysyła się sam, gdy wróci sieć i aplikacja jest otwarta. Nad kalendarzem widzisz, ile treningów czeka i dlaczego.
+W trakcie treningu możesz wrócić do reszty aplikacji. W zakładce **Trening** zobaczysz, że trening trwa, i jednym stuknięciem do niego wrócisz. Naraz trwa jeden trening: nowy zaczniesz, gdy zapiszesz albo odrzucisz poprzedni.
+
+Trwający trening zapisuje się na telefonie po każdej zmianie, więc wróci, nawet gdy aplikacja się zamknie. Bez zasięgu zakończony trening czeka na telefonie i wysyła się sam, gdy wróci sieć i aplikacja jest otwarta. W zakładce **Trening** widzisz, ile treningów czeka, a jeśli serwer któregoś nie przyjął, także dlaczego.
+
+## Zobacz, popraw albo usuń trening
+
+Stuknij trening w **Ostatnie treningi**. Zobaczysz jego serie, czas trwania, RPE, notatkę i najlepsze szacowane 1RM każdego ćwiczenia. Stuknięcie nazwy ćwiczenia otwiera jego historię.
+
+**Edytuj** pozwala zmienić serie, ćwiczenia, RPE i notatkę. **Usuń trening** usuwa go na stałe.
 
 Na górze zakładki widzisz sygnał regeneracji z dzisiejszych danych z zegarka. Gdy regeneracja jest obniżona, podpowiada, żeby utrzymać ciężar i zrobić o 25–30% mniej serii roboczych. Jeśli masz na dziś trening w planie, przycisk **Dostosuj dzisiejszy trening (-25% serii)** zrobi to za Ciebie.
 
@@ -36,7 +46,14 @@ Przycisk **Zegarek** otwiera synchronizację. Ustawisz tam, czy plan wysyła si�
 
 **Wyślij na zegarek** przy treningu wysyła od tego dnia wszystko, co jeszcze czeka na wysłanie w ustawionym okresie.
 
-Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tygodniu, dopóki go nie potwierdzisz. W aplikacji sprawdzisz, czego w nim brakuje, a potwierdzisz go na razie przez asystenta AI.
+Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tygodniu, dopóki go nie zatwierdzisz.
+
+1. Stuknij szkic w zakładce **Trening**.
+2. Przejdź przez **Wymaga uwagi**. Wybierz ćwiczenie tam, gdzie zegarek go nie rozpoznał, i uzupełnij brakujące ciężary i powtórzenia. Ćwiczenie z planu, którego zegarek nie zapisał, dodaj do treningu albo pomiń.
+3. Zostaw włączone **Zapamiętaj to dopasowanie**, a następnym razem body-os sam rozpozna to ćwiczenie.
+4. Stuknij **Zatwierdź trening**. Zobaczysz szacowane 1RM każdego ćwiczenia, zmianę od ostatniego razu i ciężar na następny trening.
+
+**Odrzuć szkic** usuwa go na stałe: ten trening z zegarka już nie wróci.
 
 ## Szablony
 
@@ -48,7 +65,7 @@ W części **Szablony** założysz szablon przyciskiem **Nowy szablon**, a ołó
 
 W części **Ćwiczenia** szukasz po polskiej albo angielskiej nazwie, partii i sprzęcie. Gwiazdka dodaje ćwiczenie do ulubionych. Po stuknięciu ćwiczenia zobaczysz szacowane 1RM z 12 tygodni, najlepszą serię, ostatnie serie i nazwy, pod którymi zna je zegarek.
 
-Własne ćwiczenie dodasz przyciskiem **Nowe**, z partią główną i partiami pomocniczymi. Żeby dało się je wysłać na zegarek, wybierz mu odpowiednik Garmina. Dwa ćwiczenia nie mogą mieć tej samej nazwy, bez względu na wielkość liter.
+Własne ćwiczenie dodasz przyciskiem **Nowe**, z partią główną i partiami pomocniczymi. Żeby dało się je wysłać na zegarek, wybierz mu odpowiednik Garmina. Ćwiczenia z katalogu, którego Garmin nie ma, nie da się zmienić: otwórz je i stuknij **Utwórz własną kopię z dopasowaniem**. Dwa ćwiczenia nie mogą mieć tej samej nazwy, bez względu na wielkość liter.
 
 ## Jak liczymy
 

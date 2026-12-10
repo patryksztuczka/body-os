@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import type { ScrollViewInstance } from "react-native";
 import { Pressable, ScrollView, StatusBar, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,6 +20,7 @@ import type { HazeVariant } from "../shared/ui/haze-background.tsx";
 import { HazeShiftProvider } from "../shared/ui/haze-shift.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { palette } from "../shared/ui/palette.ts";
+import { ScrollToTopProvider } from "../shared/ui/tab-scroll.tsx";
 
 type SignedInTab = IslandTab<string> & {
   readonly haze: HazeVariant;
@@ -171,6 +173,8 @@ const TabScroll = ({
 }) => {
   const insets = useSafeAreaInsets();
   const shift = useContext(HazeShiftsContext);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const scrollToTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: true }), []);
 
   const shiftThisTab = useCallback(
     (toward: HazeVariant | undefined) => shift(routeName, toward),
@@ -179,6 +183,7 @@ const TabScroll = ({
 
   return (
     <ScrollView
+      ref={scroll}
       className="flex-1"
       contentContainerStyle={{
         paddingTop: insets.top + 20,
@@ -190,7 +195,9 @@ const TabScroll = ({
       keyboardDismissMode="on-drag"
     >
       <View>
-        <HazeShiftProvider value={shiftThisTab}>{children}</HazeShiftProvider>
+        <ScrollToTopProvider value={scrollToTop}>
+          <HazeShiftProvider value={shiftThisTab}>{children}</HazeShiftProvider>
+        </ScrollToTopProvider>
         {hasAccountOrb(routeName) ? <AccountOrb onPress={onAccount} /> : undefined}
       </View>
     </ScrollView>

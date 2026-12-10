@@ -3,11 +3,16 @@ import { Effect, Option, Stream } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
 import type { SessionDraft } from "../session-draft.ts";
+import type { SessionUpload } from "./session-uploads.ts";
 import { TrainingLocalStore } from "./training-sqlite.ts";
 import type { TrainingLocalStoreApi } from "./training-sqlite.ts";
 import type { TrainingStorageError } from "./training-storage.errors.ts";
 
 export const activeSession = Atom.make<Option.Option<SessionDraft>>(Option.none()).pipe(
+  Atom.keepAlive,
+);
+
+export const finishedSession = Atom.make<Option.Option<SessionUpload>>(Option.none()).pipe(
   Atom.keepAlive,
 );
 

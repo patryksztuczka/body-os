@@ -1,3 +1,4 @@
+import { UNKNOWN_GARMIN_CATEGORY } from "@body-os/domain/training/exercise";
 import type { Exercise, ExerciseId } from "@body-os/domain/training/exercise";
 import { estimateGarminStepCount } from "@body-os/domain/training/planned-workout";
 import { MAX_LOAD_KG, MAX_REPS } from "@body-os/domain/training/set";
@@ -13,8 +14,6 @@ import type { ExerciseWatchAlias } from "@body-os/domain/training/watch-alias";
 
 import type { WatchStrengthSet } from "./workout-sync.provider.ts";
 
-const UNKNOWN_CATEGORY = "UNKNOWN";
-
 type WatchExercise = Pick<WatchStrengthSet, "garminCategory" | "garminExerciseName">;
 
 export type MatchWatchExercise = (reported: WatchExercise) => Exercise | undefined;
@@ -23,7 +22,7 @@ const keyOf = ({ garminCategory, garminExerciseName }: WatchExercise) =>
   `${garminCategory ?? ""}/${garminExerciseName ?? ""}`;
 
 const isRecognised = ({ garminCategory }: WatchExercise) =>
-  garminCategory !== null && garminCategory !== UNKNOWN_CATEGORY;
+  garminCategory !== null && garminCategory !== UNKNOWN_GARMIN_CATEGORY;
 
 export const watchExerciseMatcher = (
   catalog: ReadonlyMap<ExerciseId, Exercise>,

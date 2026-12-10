@@ -13,8 +13,60 @@ import { Typography } from "../../../shared/ui/typography.tsx";
 import { SessionUpload } from "../api/session-uploads.ts";
 import type { PendingSessionWrite } from "../api/training-sqlite.ts";
 import { pendingSessionWrites } from "../api/training-storage.atoms.ts";
-import { plural, weekdayLabel } from "../labels.ts";
-import { uploadFailureReason } from "./training-failure.ts";
+import { dayLabel, plural, weekdayLabel } from "../labels.ts";
+import { doneSetCount } from "../session-draft.ts";
+import type { SessionDraft } from "../session-draft.ts";
+import { isRejection, uploadFailureReason } from "./training-failure.ts";
+
+export const ActiveWorkoutBanner = ({
+  draft,
+  onResume,
+}: {
+  readonly draft: SessionDraft;
+  readonly onResume: () => void;
+}) => {
+  const running = plural(doneSetCount(draft), {
+    one: m.training_active_running_one,
+    few: m.training_active_running_few,
+    many: m.training_active_running_many,
+  });
+
+  return (
+    <Pressable
+      className="active:opacity-70"
+      onPress={onResume}
+      accessibilityRole="button"
+      accessibilityLabel={`${running}, ${m.training_active_resume()}`}
+      testID="training-resume"
+    >
+      <Glass radius={20} tone="ink" className="min-h-14 flex-row items-center gap-3 px-4 py-2.5">
+        <Icon name="training" color={palette.inkOnHaze} size={22} />
+        <View className="flex-1 gap-0.5">
+          <Typography
+            variant="label"
+            numeric
+            className="text-ink-on-haze"
+            testID="training-resume-title"
+          >
+            {running}
+          </Typography>
+          <Typography
+            variant="caption"
+            className="text-ink-on-haze opacity-90"
+            numberOfLines={1}
+            testID="training-resume-workout"
+          >
+            {Option.getOrElse(draft.title, m.training_session_ad_hoc)}
+          </Typography>
+        </View>
+        <Typography variant="label" className="text-ink-on-haze">
+          {m.training_active_resume()}
+        </Typography>
+        <Icon name="forward" color={palette.inkOnHaze} size={14} />
+      </Glass>
+    </Pressable>
+  );
+};
 
 const draftText = ({ draftReview }: StrengthSession) => {
   const issues = draftReview?.issues.length ?? 0;
@@ -77,13 +129,24 @@ const isWriteOf = (upload: SessionUpload) =>
         Equal.equals(write.session.startedAt, session.startedAt),
   });
 
+const lastErrorsOf = (writes: ReadonlyArray<PendingSessionWrite>) =>
+  writes.flatMap(({ seq, session, lastError }) =>
+    Option.toArray(Option.map(lastError, (error) => ({ seq, day: session.day, error }))),
+  );
+
 const PendingNotice = ({ writes }: { readonly writes: ReadonlyArray<PendingSessionWrite> }) => {
-  const lastError = Option.firstSomeOf(writes.map((write) => write.lastError));
+  const failures = lastErrorsOf(writes);
+  const rejected = failures.filter(({ error }) => isRejection(error));
+  const unsent = failures.find(({ error }) => !isRejection(error));
 
   return (
-    <Glass radius={20} className="px-4 py-3">
+    <Glass radius={20} className="gap-2 px-4 py-3">
       <View className="flex-row items-start gap-3">
-        <Icon name="wifiOff" color={palette.inkOnHaze} size={20} />
+        <Icon
+          name={rejected.length === writes.length ? "alert" : "wifiOff"}
+          color={palette.inkOnHaze}
+          size={20}
+        />
         <View className="flex-1 gap-0.5">
           <Typography variant="label" className="text-ink-on-haze" testID="training-pending">
             {plural(writes.length, {
@@ -92,16 +155,31 @@ const PendingNotice = ({ writes }: { readonly writes: ReadonlyArray<PendingSessi
               many: m.training_pending_many,
             })}
           </Typography>
-          <Typography
-            variant="caption"
-            className="text-ink-on-haze opacity-90"
-            testID="training-pending-reason"
-          >
-            {Option.match(lastError, {
-              onNone: m.training_pending_waiting,
-              onSome: (error) => m.training_pending_error({ reason: uploadFailureReason(error) }),
-            })}
-          </Typography>
+          {rejected.length === writes.length ? undefined : (
+            <Typography
+              variant="caption"
+              className="text-ink-on-haze opacity-90"
+              testID="training-pending-reason"
+            >
+              {unsent === undefined
+                ? m.training_pending_waiting()
+                : m.training_pending_error({ reason: uploadFailureReason(unsent.error) })}
+            </Typography>
+          )}
+          {rejected.map(({ seq, day, error }) => (
+            <Typography
+              key={seq}
+              variant="caption"
+              numeric
+              className="text-ink-on-haze"
+              testID={`training-pending-rejected-${seq}`}
+            >
+              {m.training_pending_rejected({
+                day: dayLabel(day),
+                reason: uploadFailureReason(error),
+              })}
+            </Typography>
+          ))}
         </View>
       </View>
     </Glass>

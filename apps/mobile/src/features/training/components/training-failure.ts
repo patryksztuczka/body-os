@@ -54,6 +54,9 @@ export const failureReason = (cause: Cause.Cause<TrainingFailure>): string =>
 
 const isKnownTag = (text: string): text is TrainingFailure["_tag"] => Object.hasOwn(reasons, text);
 
+export const isRejection = (lastError: string): boolean =>
+  isKnownTag(lastError) && lastError !== "UnauthorizedError";
+
 export const uploadFailureReason = (lastError: string): string =>
   isKnownTag(lastError) ? reasons[lastError]() : m.training_failure_unavailable();
 
