@@ -13,10 +13,9 @@ import { Array as Arr, Option } from "effect";
 
 import { decimalText } from "../../shared/decimal.ts";
 import { exerciseNameOf } from "./labels.ts";
-import { isLoadText, isRepsText, newSetOf } from "./session-draft.ts";
+import type { WatchName } from "./labels.ts";
+import { isBodyweight, isLoadText, isRepsText, newSetOf } from "./session-draft.ts";
 import type { SetChange, SetFields } from "./session-draft.ts";
-
-type WatchName = Pick<NewExerciseWatchAlias, "garminCategory" | "garminExerciseName">;
 
 type NamedExercise = { readonly id: ExerciseId; readonly name: string };
 
@@ -217,7 +216,7 @@ export const removeEditedSet =
     };
   };
 
-const blankLoadOf = ({ equipment }: Exercise) => (equipment === "bodyweight" ? "0" : "");
+const blankLoadOf = (exercise: Exercise) => (isBodyweight(exercise) ? "0" : "");
 
 export const addEditedExercise =
   (exercise: Exercise): EditChange =>
@@ -228,12 +227,12 @@ export const addEditedExercise =
       sets: [{ load: blankLoadOf(exercise), reps: "", rir: Option.none(), warmUp: false }],
     });
 
-export const watchNameText = ({ garminCategory, garminExerciseName }: WatchName): string =>
-  garminExerciseName === null ? garminCategory : `${garminCategory} / ${garminExerciseName}`;
+const watchNameKey = ({ garminCategory, garminExerciseName }: WatchName) =>
+  `${garminCategory}/${garminExerciseName ?? ""}`;
 
 const hasSameWatchName = (left: EditedExercise, right: EditedExercise) =>
-  Option.exists(Option.map(left.watchName, watchNameText), (name) =>
-    Option.contains(Option.map(right.watchName, watchNameText), name),
+  Option.exists(Option.map(left.watchName, watchNameKey), (name) =>
+    Option.contains(Option.map(right.watchName, watchNameKey), name),
   );
 
 export const matchEditedExercise =
@@ -293,7 +292,7 @@ export const rememberedAliasesOf = ({
 
   for (const { exercise, watchName, rematched, remember } of exercises) {
     if (rematched && remember && Option.isSome(exercise) && Option.isSome(watchName)) {
-      aliases.set(watchNameText(watchName.value), {
+      aliases.set(watchNameKey(watchName.value), {
         ...watchName.value,
         exerciseId: exercise.value.id,
       });

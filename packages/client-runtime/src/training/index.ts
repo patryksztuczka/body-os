@@ -16,7 +16,7 @@ export type {
   WorkoutSyncError,
 } from "./training-client.ts";
 
-export { TrainingUnavailableError } from "./training-client.errors.ts";
+export { TrainingProtocolError, TrainingUnavailableError } from "./training-client.errors.ts";
 
 export {
   applyRecoveryAdjustment,
@@ -34,6 +34,7 @@ export {
   removeTemplate,
   removeWatchAlias,
   reschedulePlannedWorkout,
+  savedPlanReactivity,
   setExerciseFavourite,
   setWatchAlias,
   strengthSession,

@@ -1,3 +1,4 @@
+import type { Exercise } from "@body-os/domain/training/exercise";
 import { cn } from "@body-os/ui/lib/utils";
 import { Option } from "effect";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { setsSummary } from "../labels.ts";
+import { setsSummary, watchNameText } from "../labels.ts";
 import {
   addEditedSet,
   changeEditedSet,
@@ -19,7 +20,6 @@ import {
   rememberWatchName,
   removeEditedExercise,
   removeEditedSet,
-  watchNameText,
 } from "../session-edit.ts";
 import type { EditChange, EditedExercise } from "../session-edit.ts";
 import { ConfirmQuestion } from "./confirm-action.tsx";
@@ -27,12 +27,13 @@ import { SetColumns, SetTileRow } from "./set-tile-row.tsx";
 
 type WatchMatchProps = {
   readonly exercise: EditedExercise;
+  readonly catalog: ReadonlyArray<Exercise>;
   readonly onPick: () => void;
   readonly onChange: (change: EditChange) => void;
   readonly testID: string;
 };
 
-export const WatchMatch = ({ exercise, onPick, onChange, testID }: WatchMatchProps) => {
+export const WatchMatch = ({ exercise, catalog, onPick, onChange, testID }: WatchMatchProps) => {
   const { key, watchName, rematched, remember } = exercise;
   const unmatched = Option.isNone(exercise.exercise);
 
@@ -41,7 +42,7 @@ export const WatchMatch = ({ exercise, onPick, onChange, testID }: WatchMatchPro
       <Typography variant="caption" testID={`${testID}-watch-name`}>
         {Option.match(watchName, {
           onNone: m.training_draft_watch_nameless,
-          onSome: (name) => m.training_draft_watch_name({ name: watchNameText(name) }),
+          onSome: (name) => m.training_draft_watch_name({ name: watchNameText(name, catalog) }),
         })}
       </Typography>
       {unmatched ? (

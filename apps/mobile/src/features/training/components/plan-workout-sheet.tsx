@@ -14,7 +14,7 @@ import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { parseDay, shiftDay } from "../calendar.ts";
+import { shiftDay } from "../calendar.ts";
 import { plansOf, targetsOf } from "../workout-plan.ts";
 import type { ExercisePlan } from "../workout-plan.ts";
 import { Chip, Field, StatusLine } from "./controls.tsx";
@@ -84,8 +84,18 @@ const PlanWorkoutForm = ({
   );
 
   const [pattern, setPattern] = useState<Option.Option<RecurrencePattern>>(Option.none());
-  const [until, setUntil] = useState<string>(shiftDay(initialDay, REPEAT_WEEKS[1] * DAYS_PER_WEEK));
+
+  const [repeatWeeks, setRepeatWeeks] = useState<Option.Option<number>>(
+    Option.some(REPEAT_WEEKS[1]),
+  );
+
+  const [pickedUntil, setPickedUntil] = useState(initialDay);
   const [status, setStatus] = useState<Status | undefined>(undefined);
+
+  const until = Option.match(repeatWeeks, {
+    onNone: () => (pickedUntil < day ? day : pickedUntil),
+    onSome: (weeks) => shiftDay(day, (weeks - 1) * DAYS_PER_WEEK),
+  });
 
   const pickTemplate = (picked: Template) => {
     setTemplate(Option.some(picked));
@@ -94,8 +104,12 @@ const PlanWorkoutForm = ({
   };
 
   const pickScratch = () => {
+    if (source === "scratch") return;
+
     setSource("scratch");
     setTemplate(Option.none());
+    setTitle("");
+    setPlans([]);
   };
 
   const refuse = (text: string) => {
@@ -126,19 +140,16 @@ const PlanWorkoutForm = ({
       exercises: exercises.value,
     };
 
-    const repeat = Option.map(pattern, (picked) => ({ pattern: picked, until: until.trim() }));
-
-    const planned = Option.match(repeat, {
-      onNone: () => Option.some<NewPlannedWorkout>(workout),
-      onSome: ({ pattern: picked, until: last }) =>
-        Option.filter(
-          Option.map(parseDay(last), (lastDay) => ({
-            ...workout,
-            repeat: { pattern: picked, until: lastDay },
-          })),
-          isPlannable,
-        ),
-    });
+    const planned = Option.liftPredicate(
+      {
+        ...workout,
+        ...Option.match(pattern, {
+          onNone: () => ({}),
+          onSome: (picked) => ({ repeat: { pattern: picked, until } }),
+        }),
+      },
+      isPlannable,
+    );
 
     if (Option.isNone(planned)) {
       refuse(m.training_repeat_until_invalid());
@@ -180,7 +191,13 @@ const PlanWorkoutForm = ({
     >
       <Card>
         <Typography variant="label">{m.training_plan_day()}</Typography>
-        <DayField day={day} today={today} onChange={setDay} testID={`${TEST_ID}-day`} />
+        <DayField
+          day={day}
+          earliest={today}
+          today={today}
+          onChange={setDay}
+          testID={`${TEST_ID}-day`}
+        />
       </Card>
       <Card>
         <View className="flex-row gap-2" accessibilityRole="radiogroup">
@@ -239,26 +256,23 @@ const PlanWorkoutForm = ({
           <View className="gap-2" testID={`${TEST_ID}-until-options`}>
             <Typography variant="body">{m.training_repeat_until()}</Typography>
             <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-              {REPEAT_WEEKS.map((weeks) => {
-                const last = shiftDay(day, weeks * DAYS_PER_WEEK);
-
-                return (
-                  <Chip
-                    key={weeks}
-                    label={m.training_repeat_weeks({ weeks })}
-                    picked={until === last}
-                    onPress={() => setUntil(last)}
-                    testID={`${TEST_ID}-until-${weeks}`}
-                  />
-                );
-              })}
+              {REPEAT_WEEKS.map((weeks) => (
+                <Chip
+                  key={weeks}
+                  label={m.training_repeat_weeks({ weeks })}
+                  picked={Option.contains(repeatWeeks, weeks)}
+                  onPress={() => setRepeatWeeks(Option.some(weeks))}
+                  testID={`${TEST_ID}-until-${weeks}`}
+                />
+              ))}
             </View>
-            <Field
-              label={m.training_repeat_until()}
-              value={until}
-              onChange={setUntil}
-              placeholder={m.training_repeat_until_placeholder()}
-              keyboard="numbers-and-punctuation"
+            <DayField
+              day={until}
+              earliest={day}
+              onChange={(last) => {
+                setRepeatWeeks(Option.none());
+                setPickedUntil(last);
+              }}
               testID={`${TEST_ID}-until`}
             />
           </View>

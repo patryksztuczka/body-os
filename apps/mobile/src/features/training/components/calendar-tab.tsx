@@ -11,12 +11,13 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
-import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
+import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { dayMarksOf, longDayLabel, monthRangeOf, weekStartOf } from "../calendar.ts";
-import { adHocSession, sessionFromPlannedWorkout } from "../session-draft.ts";
+import { sessionFromPlannedWorkout } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
+import { AdHocStart } from "./ad-hoc-start.tsx";
 import { CalendarCard } from "./calendar-card.tsx";
 import { DayActionsSheet } from "./day-actions-sheet.tsx";
 import { Loaded } from "./loaded.tsx";
@@ -62,6 +63,7 @@ export const CalendarTab = ({
   const retryLoad = useAtomRefresh(weekLoadAtom);
   const drafts = AsyncResult.getOrElse(useAtomValue(workoutDrafts), () => noSessions);
   const known = useLastLoaded(planned).value ?? noWorkouts;
+  const hasPlan = known.some(({ day }) => day === selectedDay);
   const [acting, setActing] = useState<PlannedWorkoutId | undefined>(undefined);
 
   return (
@@ -96,40 +98,31 @@ export const CalendarTab = ({
                   onOptions={() => setActing(workout.id)}
                 />
               ))}
-              <Card testID={ofDay.length === 0 ? "training-day-empty" : "training-day-more"}>
-                {ofDay.length === 0 ? (
-                  <View className="gap-0.5">
-                    <Typography variant="title">{m.training_day_empty_title()}</Typography>
-                    <Typography variant="caption" numeric>
-                      {longDayLabel(selectedDay)}
-                    </Typography>
-                  </View>
-                ) : undefined}
-                <View className="gap-2">
-                  {ofDay.length === 0 ? (
-                    <PrimaryButton
-                      label={m.training_day_plan()}
-                      onPress={() => onPlan(selectedDay)}
-                      testID="training-day-plan"
-                    />
-                  ) : (
-                    <QuietButton
-                      label={m.training_day_plan_another()}
-                      onPress={() => onPlan(selectedDay)}
-                      testID="training-day-plan"
-                    />
-                  )}
-                  <QuietButton
-                    label={m.training_ad_hoc_start()}
-                    onPress={() => onStart(adHocSession(DateTime.nowUnsafe()))}
-                    testID="training-ad-hoc-start"
-                  />
-                </View>
-              </Card>
+              {ofDay.length === 0 ? (
+                <Card className="gap-0.5" testID="training-day-empty">
+                  <Typography variant="title">{m.training_day_empty_title()}</Typography>
+                  <Typography variant="caption" numeric>
+                    {longDayLabel(selectedDay)}
+                  </Typography>
+                </Card>
+              ) : undefined}
             </>
           );
         }}
       </Loaded>
+      <View className="flex-row gap-2" testID="training-day-actions">
+        <View className="flex-1">
+          <QuietButton
+            label={hasPlan ? m.training_day_plan_another() : m.training_day_plan()}
+            surface="card"
+            onPress={() => onPlan(selectedDay)}
+            testID="training-day-plan"
+          />
+        </View>
+        <View className="flex-1">
+          <AdHocStart onStart={onStart} />
+        </View>
+      </View>
       <Loaded result={weekLoad} onRetry={retryLoad} placeholder={<WeeklyVolumeSkeleton />}>
         {(load) => (
           <>

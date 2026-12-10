@@ -1,22 +1,30 @@
 import { workoutDrafts } from "@body-os/client-runtime/training";
 import type { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
-import { useAtomValue } from "@effect/atom-react";
-import { Equal, Option } from "effect";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { Equal, Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { useHaptics } from "../../../shared/haptics.tsx";
 import { Glass } from "../../../shared/ui/glass.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { SessionUpload } from "../api/session-uploads.ts";
 import type { PendingSessionWrite } from "../api/training-sqlite.ts";
-import { pendingSessionWrites } from "../api/training-storage.atoms.ts";
+import {
+  pendingSessionWrites,
+  refreshSavedPlan,
+  removePendingSession,
+  showsSavedPlan,
+} from "../api/training-storage.atoms.ts";
 import { dayLabel, plural, weekdayLabel } from "../labels.ts";
 import { doneSetCount } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
-import { isRejection, uploadFailureReason } from "./training-failure.ts";
+import { askToConfirm } from "./ask-to-confirm.ts";
+import { failureReason, isRejection, uploadFailureReason } from "./training-failure.ts";
 
 export const ActiveWorkoutBanner = ({
   draft,
@@ -129,60 +137,149 @@ const isWriteOf = (upload: SessionUpload) =>
         Equal.equals(write.session.startedAt, session.startedAt),
   });
 
-const lastErrorsOf = (writes: ReadonlyArray<PendingSessionWrite>) =>
-  writes.flatMap(({ seq, session, lastError }) =>
-    Option.toArray(Option.map(lastError, (error) => ({ seq, day: session.day, error }))),
-  );
+const isRejected = ({ lastError }: PendingSessionWrite) => Option.exists(lastError, isRejection);
 
-const PendingNotice = ({ writes }: { readonly writes: ReadonlyArray<PendingSessionWrite> }) => {
-  const failures = lastErrorsOf(writes);
-  const rejected = failures.filter(({ error }) => isRejection(error));
-  const unsent = failures.find(({ error }) => !isRejection(error));
+const WaitingNotice = ({ writes }: { readonly writes: ReadonlyArray<PendingSessionWrite> }) => {
+  const lastError = Option.firstSomeOf(writes.map((write) => write.lastError));
 
   return (
-    <Glass radius={20} className="gap-2 px-4 py-3">
-      <View className="flex-row items-start gap-3">
-        <Icon
-          name={rejected.length === writes.length ? "alert" : "wifiOff"}
-          color={palette.inkOnHaze}
-          size={20}
-        />
-        <View className="flex-1 gap-0.5">
-          <Typography variant="label" className="text-ink-on-haze" testID="training-pending">
-            {plural(writes.length, {
-              one: m.training_pending_one,
-              few: m.training_pending_few,
-              many: m.training_pending_many,
-            })}
-          </Typography>
-          {rejected.length === writes.length ? undefined : (
-            <Typography
-              variant="caption"
-              className="text-ink-on-haze opacity-90"
-              testID="training-pending-reason"
-            >
-              {unsent === undefined
-                ? m.training_pending_waiting()
-                : m.training_pending_error({ reason: uploadFailureReason(unsent.error) })}
-            </Typography>
-          )}
-          {rejected.map(({ seq, day, error }) => (
-            <Typography
-              key={seq}
-              variant="caption"
-              numeric
-              className="text-ink-on-haze"
-              testID={`training-pending-rejected-${seq}`}
-            >
-              {m.training_pending_rejected({
-                day: dayLabel(day),
-                reason: uploadFailureReason(error),
-              })}
-            </Typography>
-          ))}
-        </View>
+    <Glass radius={20} className="flex-row items-start gap-3 px-4 py-3">
+      <Icon name="wifiOff" color={palette.inkOnHaze} size={20} />
+      <View className="flex-1 gap-0.5">
+        <Typography variant="label" className="text-ink-on-haze" testID="training-pending">
+          {plural(writes.length, {
+            one: m.training_pending_one,
+            few: m.training_pending_few,
+            many: m.training_pending_many,
+          })}
+        </Typography>
+        <Typography
+          variant="caption"
+          className="text-ink-on-haze opacity-90"
+          testID="training-pending-reason"
+        >
+          {Option.match(lastError, {
+            onNone: m.training_pending_waiting,
+            onSome: (error) => m.training_pending_error({ reason: uploadFailureReason(error) }),
+          })}
+        </Typography>
       </View>
     </Glass>
+  );
+};
+
+const HazeLink = ({
+  label,
+  onPress,
+  disabled,
+  testID,
+}: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly disabled: boolean;
+  readonly testID: string;
+}) => (
+  <Pressable
+    className="min-h-11 justify-center self-start active:opacity-70 disabled:opacity-50"
+    onPress={onPress}
+    disabled={disabled}
+    hitSlop={4}
+    accessibilityRole="button"
+    accessibilityState={{ disabled }}
+    testID={testID}
+  >
+    <Typography variant="label" className="text-ink-on-haze underline">
+      {label}
+    </Typography>
+  </Pressable>
+);
+
+const RejectedNotice = ({
+  write: { seq, session, lastError },
+}: {
+  readonly write: PendingSessionWrite;
+}) => {
+  const haptics = useHaptics();
+  const [removing, remove] = useAtom(removePendingSession, { mode: "promiseExit" });
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const testID = `training-pending-rejected-${seq}`;
+  const day = dayLabel(session.day);
+
+  const removeFromPhone = async () => {
+    setFailure(undefined);
+
+    const exit = await remove(seq);
+
+    if (Exit.isSuccess(exit)) {
+      haptics.success();
+
+      return;
+    }
+
+    haptics.failure();
+    setFailure(m.training_save_failed({ reason: failureReason(exit.cause) }));
+  };
+
+  return (
+    <Glass radius={20} className="flex-row items-start gap-3 px-4 pt-3 pb-1">
+      <Icon name="alert" color={palette.inkOnHaze} size={20} />
+      <View className="flex-1 gap-0.5">
+        <Typography variant="label" className="text-ink-on-haze" testID={testID}>
+          {m.training_pending_rejected_title()}
+        </Typography>
+        <Typography
+          variant="caption"
+          numeric
+          className="text-ink-on-haze opacity-90"
+          testID={`${testID}-reason`}
+        >
+          {failure ??
+            m.training_pending_rejected({
+              day,
+              reason: uploadFailureReason(Option.getOrElse(lastError, () => "")),
+            })}
+        </Typography>
+        <HazeLink
+          label={m.training_pending_remove()}
+          onPress={() =>
+            askToConfirm({
+              title: m.training_pending_remove_title(),
+              body: m.training_pending_remove_body({ day }),
+              confirmLabel: m.training_pending_remove(),
+              cancelLabel: m.training_cancel(),
+              onConfirm: () => void removeFromPhone(),
+            })
+          }
+          disabled={removing.waiting}
+          testID={`${testID}-remove`}
+        />
+      </View>
+    </Glass>
+  );
+};
+
+export const SavedPlanNote = () => {
+  const shown = AsyncResult.getOrElse(useAtomValue(showsSavedPlan), () => false);
+  const refresh = useAtomSet(refreshSavedPlan);
+
+  if (!shown) return undefined;
+
+  return (
+    <View className="flex-row items-center gap-3">
+      <Typography
+        variant="caption"
+        className="flex-1 text-ink-on-haze opacity-90"
+        testID="training-saved-plan"
+      >
+        {m.training_saved_plan()}
+      </Typography>
+      <HazeLink
+        label={m.training_saved_plan_refresh()}
+        onPress={() => refresh()}
+        disabled={false}
+        testID="training-saved-plan-refresh"
+      />
+    </View>
   );
 };
 
@@ -193,6 +290,8 @@ export const UploadNotices = ({ saved }: { readonly saved: SessionUpload | undef
   const savedWrite = writes.find(isSaved);
   const savedFailed = savedWrite !== undefined && Option.isSome(savedWrite.lastError);
   const others = writes.filter((write) => savedFailed || !isSaved(write));
+
+  const waiting = others.filter((write) => !isRejected(write));
 
   const isUploaded =
     saved !== undefined &&
@@ -210,7 +309,10 @@ export const UploadNotices = ({ saved }: { readonly saved: SessionUpload | undef
           </Typography>
         </Glass>
       )}
-      {others.length === 0 ? undefined : <PendingNotice writes={others} />}
+      {waiting.length === 0 ? undefined : <WaitingNotice writes={waiting} />}
+      {others.filter(isRejected).map((write) => (
+        <RejectedNotice key={write.seq} write={write} />
+      ))}
     </>
   );
 };

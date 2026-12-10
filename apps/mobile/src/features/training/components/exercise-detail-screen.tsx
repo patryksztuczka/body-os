@@ -40,7 +40,7 @@ import {
   setsOfExercise,
 } from "../exercise-history.ts";
 import type { ExerciseHistory, ExerciseSession } from "../exercise-history.ts";
-import { dayLabel, exerciseCaption, setText, weekdayLabel } from "../labels.ts";
+import { dayLabel, exerciseCaption, setText, watchNameText, weekdayLabel } from "../labels.ts";
 import { isOnWatch } from "../workout-plan.ts";
 import { Badge, IconButton, StatusLine } from "./controls.tsx";
 import type { Status } from "./controls.tsx";
@@ -338,11 +338,17 @@ const CopyCard = ({ exercise }: { readonly exercise: Exercise }) => {
   );
 };
 
-const MappingCard = ({ exercise }: { readonly exercise: Exercise }) => {
+type WithCatalog = {
+  readonly exercise: Exercise;
+  readonly catalog: ReadonlyArray<Exercise>;
+};
+
+const MappingCard = ({ exercise, catalog }: WithCatalog) => {
   const haptics = useHaptics();
   const [saving, save] = useAtom(updateExerciseMapping, { mode: "promiseExit" });
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status | undefined>(undefined);
+  const { garminCategory: category, garminExerciseName: code } = exercise;
   const onWatch = isOnWatch(exercise);
   const changeable = !exercise.builtIn;
 
@@ -375,9 +381,9 @@ const MappingCard = ({ exercise }: { readonly exercise: Exercise }) => {
           label={onWatch ? m.training_exercise_on_watch() : m.training_exercise_not_on_watch()}
         />
         <Typography variant="body" testID={`${TEST_ID}-mapping-value`}>
-          {onWatch
-            ? `${exercise.garminCategory} / ${exercise.garminExerciseName}`
-            : m.training_mapping_none()}
+          {category === null || code === null
+            ? m.training_mapping_none()
+            : watchNameText({ garminCategory: category, garminExerciseName: code }, catalog)}
         </Typography>
         {changeable ? undefined : (
           <Typography variant="caption">{m.training_mapping_fixed()}</Typography>
@@ -405,10 +411,13 @@ const MappingCard = ({ exercise }: { readonly exercise: Exercise }) => {
   );
 };
 
-const aliasText = ({ garminCategory, garminExerciseName }: ExerciseWatchAlias) =>
-  garminExerciseName === null ? garminCategory : `${garminCategory} / ${garminExerciseName}`;
-
-const AliasesCard = ({ aliases }: { readonly aliases: ReadonlyArray<ExerciseWatchAlias> }) => {
+const AliasesCard = ({
+  aliases,
+  catalog,
+}: {
+  readonly aliases: ReadonlyArray<ExerciseWatchAlias>;
+  readonly catalog: ReadonlyArray<Exercise>;
+}) => {
   const haptics = useHaptics();
   const [removing, remove] = useAtom(removeWatchAlias, { mode: "promiseExit" });
   const [status, setStatus] = useState<Status | undefined>(undefined);
@@ -446,13 +455,13 @@ const AliasesCard = ({ aliases }: { readonly aliases: ReadonlyArray<ExerciseWatc
           testID={`${TEST_ID}-alias-${alias.id}`}
         >
           <Typography variant="body" className="flex-1">
-            {aliasText(alias)}
+            {watchNameText(alias, catalog)}
           </Typography>
           <IconButton
             icon="trash"
             onPress={() => void forget(alias)}
             disabled={removing.waiting}
-            accessibilityLabel={m.training_alias_remove({ name: aliasText(alias) })}
+            accessibilityLabel={m.training_alias_remove({ name: watchNameText(alias, catalog) })}
             testID={`${TEST_ID}-alias-remove-${alias.id}`}
           />
         </View>
@@ -464,7 +473,7 @@ const AliasesCard = ({ aliases }: { readonly aliases: ReadonlyArray<ExerciseWatc
   );
 };
 
-const ExerciseDetail = ({ exercise }: { readonly exercise: Exercise }) => {
+const ExerciseDetail = ({ exercise, catalog }: WithCatalog) => {
   const loadAtom = weekTrainingLoad(weekStartOf(dayOf(localNow())));
   const load = useAtomValue(loadAtom);
   const retryLoad = useAtomRefresh(loadAtom);
@@ -492,7 +501,7 @@ const ExerciseDetail = ({ exercise }: { readonly exercise: Exercise }) => {
       {exercise.builtIn && exercise.garminCategory === null ? (
         <CopyCard exercise={exercise} />
       ) : (
-        <MappingCard exercise={exercise} />
+        <MappingCard exercise={exercise} catalog={catalog} />
       )}
       <Loaded
         result={aliases}
@@ -505,7 +514,10 @@ const ExerciseDetail = ({ exercise }: { readonly exercise: Exercise }) => {
         }
       >
         {(all) => (
-          <AliasesCard aliases={all.filter(({ exerciseId }) => exerciseId === exercise.id)} />
+          <AliasesCard
+            aliases={all.filter(({ exerciseId }) => exerciseId === exercise.id)}
+            catalog={catalog}
+          />
         )}
       </Loaded>
     </>
@@ -547,9 +559,9 @@ export const ExerciseDetailScreen = ({ route }: ExerciseDetailScreenProps) => {
         </Typography>
       )}
       <Loaded result={catalog} onRetry={retry} placeholder={<ExerciseDetailSkeleton />}>
-        {() => {
+        {(known) => {
           if (exercise !== undefined)
-            return <ExerciseDetail key={exercise.id} exercise={exercise} />;
+            return <ExerciseDetail key={exercise.id} exercise={exercise} catalog={known} />;
 
           if (catalog.waiting) return <ExerciseDetailSkeleton />;
 

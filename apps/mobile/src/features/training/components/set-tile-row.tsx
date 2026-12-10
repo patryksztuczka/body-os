@@ -11,7 +11,7 @@ import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Tile } from "../../../shared/ui/tile.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { isLoadText, isRepsText } from "../session-draft.ts";
+import { isLoadText, isRepsText, noSuggestion } from "../session-draft.ts";
 import type { SetChange, SetFields, SetSuggestion } from "../session-draft.ts";
 import { Chip } from "./controls.tsx";
 import { RatingGrid } from "./rating-grid.tsx";
@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
 });
 
 const inputClassName =
-  "h-11 rounded-[14px] px-2 text-center font-sans-medium text-[17px] text-ink-primary";
+  "h-11 rounded-[14px] px-1 text-center font-sans-medium text-[17px] text-ink-primary";
 
 const numberAmongKind = (sets: ReadonlyArray<SetFields>, index: number) =>
   sets.slice(0, index + 1).filter(({ warmUp }) => warmUp === sets[index]?.warmUp).length;
@@ -70,12 +70,14 @@ const ConfirmTile = ({
   number,
   confirmation: { done, onPress },
   accessibilityLabel,
+  disabled,
   testID,
 }: {
   readonly set: SetFields;
   readonly number: number;
   readonly confirmation: Confirmation;
   readonly accessibilityLabel: string;
+  readonly disabled: boolean;
   readonly testID: string;
 }) => {
   const scale = useConfirmPulse(done);
@@ -83,8 +85,10 @@ const ConfirmTile = ({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       hitSlop={4}
       accessibilityRole="checkbox"
+      accessibilityState={{ disabled }}
       aria-checked={done}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
@@ -120,7 +124,7 @@ export const SetColumns = () => (
     <Typography variant="caption" className="flex-1 text-center">
       {m.training_column_reps()}
     </Typography>
-    <View className="w-12" />
+    <View className="w-11" />
   </View>
 );
 
@@ -129,10 +133,12 @@ type SetTileRowProps = {
   readonly index: number;
   readonly set: SetFields;
   readonly exerciseName: string;
-  readonly suggestion?: Option.Option<SetSuggestion>;
+  readonly suggestion?: SetSuggestion;
+  readonly targetRir?: Option.Option<number>;
   readonly confirmation?: Confirmation;
   readonly onChange: (change: SetChange) => void;
   readonly onRemove: () => void;
+  readonly disabled?: boolean;
   readonly testID: string;
 };
 
@@ -141,10 +147,12 @@ export const SetTileRow = ({
   index,
   set,
   exerciseName,
-  suggestion = Option.none(),
+  suggestion = noSuggestion,
+  targetRir = Option.none(),
   confirmation,
   onChange,
   onRemove,
+  disabled = false,
   testID,
 }: SetTileRowProps) => {
   const haptics = useHaptics();
@@ -174,6 +182,7 @@ export const SetTileRow = ({
             number={number}
             confirmation={confirmation}
             accessibilityLabel={m.training_set_confirm_label(labels)}
+            disabled={disabled}
             testID={`${testID}-tile`}
           />
         )}
@@ -182,9 +191,10 @@ export const SetTileRow = ({
           style={styles.numeric}
           value={set.load}
           onChangeText={(load) => onChange({ load })}
-          placeholder={Option.match(suggestion, {
+          editable={!disabled}
+          placeholder={Option.match(suggestion.load, {
             onNone: () => "kg",
-            onSome: ({ load }) => decimalText(load),
+            onSome: decimalText,
           })}
           placeholderTextColor={palette.inkSecondary}
           keyboardType="decimal-pad"
@@ -201,9 +211,10 @@ export const SetTileRow = ({
           style={styles.numeric}
           value={set.reps}
           onChangeText={(reps) => onChange({ reps })}
-          placeholder={Option.match(suggestion, {
+          editable={!disabled}
+          placeholder={Option.match(suggestion.reps, {
             onNone: () => m.training_column_reps(),
-            onSome: ({ reps }) => String(reps),
+            onSome: String,
           })}
           placeholderTextColor={palette.inkSecondary}
           keyboardType="number-pad"
@@ -214,7 +225,7 @@ export const SetTileRow = ({
         />
         <Pressable
           className={cn(
-            "h-11 w-12 items-center justify-center rounded-[14px] active:opacity-70",
+            "h-11 w-11 items-center justify-center rounded-[14px] active:opacity-70",
             open ? "bg-tint-soft" : undefined,
           )}
           onPress={() => {
@@ -252,17 +263,32 @@ export const SetTileRow = ({
               label={m.training_set_warm_up()}
               picked={set.warmUp}
               onPress={() => onChange({ warmUp: !set.warmUp })}
+              disabled={disabled}
               role="checkbox"
               testID={`${testID}-warm-up`}
             />
             <QuietButton
               label={m.training_set_remove()}
               onPress={onRemove}
+              disabled={disabled}
               testID={`${testID}-remove`}
             />
           </View>
           <View className="gap-1.5">
-            <Typography variant="caption">{m.training_set_rir_title()}</Typography>
+            <View className="flex-row justify-between gap-2">
+              <Typography variant="caption">{m.training_set_rir_title()}</Typography>
+              {Option.match(
+                Option.filter(targetRir, () => !set.warmUp),
+                {
+                  onNone: () => undefined,
+                  onSome: (rir) => (
+                    <Typography variant="caption" numeric testID={`${testID}-rir-target`}>
+                      {m.training_set_rir_target({ rir: decimalText(rir) })}
+                    </Typography>
+                  ),
+                },
+              )}
+            </View>
             <RatingGrid
               ratings={RIR_CHOICES}
               columns={RIR_COLUMNS}
@@ -270,6 +296,7 @@ export const SetTileRow = ({
               onPick={(rir) => onChange({ rir })}
               title={m.training_set_rir_title()}
               labelOf={(rir) => m.training_set_rir_pick_label({ rir })}
+              disabled={disabled}
               testID={`${testID}-rir`}
             />
           </View>

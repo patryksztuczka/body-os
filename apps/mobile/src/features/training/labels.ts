@@ -3,6 +3,7 @@ import type { Equipment, Exercise, MuscleGroup } from "@body-os/domain/training/
 import type { LoggedSet } from "@body-os/domain/training/set";
 import type { StrengthSession } from "@body-os/domain/training/strength-session";
 import type { Template, TemplateExercise } from "@body-os/domain/training/template";
+import type { NewExerciseWatchAlias } from "@body-os/domain/training/watch-alias";
 import { DateTime, Duration, Option } from "effect";
 
 import { m } from "../../paraglide/messages.js";
@@ -36,15 +37,47 @@ const equipmentLabels: Record<Equipment, () => string> = {
 
 export const equipmentLabel = (equipment: Equipment): string => equipmentLabels[equipment]();
 
-export const exerciseCaption = ({ englishName, primaryMuscleGroup, equipment }: Exercise): string =>
+const folded = (name: string) => name.trim().toLowerCase();
+
+export const exerciseCaption = ({
+  name,
+  englishName,
+  primaryMuscleGroup,
+  equipment,
+}: Exercise): string =>
   [
-    ...(englishName === null ? [] : [englishName]),
+    ...(englishName === null || folded(englishName) === folded(name) ? [] : [englishName]),
     muscleGroupLabel(primaryMuscleGroup),
     ...(equipment === null ? [] : [equipmentLabel(equipment)]),
   ].join(" · ");
 
 export const exerciseNameOf = (exercise: Option.Option<Exercise>): string =>
   Option.match(exercise, { onNone: m.training_exercise_unknown, onSome: ({ name }) => name });
+
+export type WatchName = Pick<NewExerciseWatchAlias, "garminCategory" | "garminExerciseName">;
+
+const readableCode = (code: string) =>
+  code
+    .split("_")
+    .filter((word) => word !== "")
+    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1).toLowerCase()}`)
+    .join(" ");
+
+export const watchNameText = (
+  { garminCategory, garminExerciseName }: WatchName,
+  catalog: ReadonlyArray<Exercise>,
+): string => {
+  if (garminExerciseName === null) return readableCode(garminCategory);
+
+  const known = catalog.find(
+    (exercise) =>
+      exercise.builtIn &&
+      exercise.garminCategory === garminCategory &&
+      exercise.garminExerciseName === garminExerciseName,
+  );
+
+  return known?.name ?? readableCode(garminExerciseName);
+};
 
 const FEW = new Set([2, 3, 4]);
 
@@ -71,10 +104,22 @@ export const repsText = ({
 }: Pick<TemplateExercise, "targetRepsMin" | "targetRepsMax">): string =>
   targetRepsMin === targetRepsMax ? String(targetRepsMin) : `${targetRepsMin}–${targetRepsMax}`;
 
-export const setText = ({ load, reps, rir }: LoggedSet): string =>
-  rir === null
-    ? `${decimalText(load)} × ${reps}`
-    : `${decimalText(load)} × ${reps} @ ${decimalText(rir)}`;
+export const performedText = ({ kind, load, reps }: LoggedSet): string => {
+  const set = `${decimalText(load)} × ${reps}`;
+
+  return kind === "warmUp" ? m.training_set_warm_up_text({ set }) : set;
+};
+
+export const setText = (set: LoggedSet): string =>
+  set.rir === null ? performedText(set) : `${performedText(set)} @ ${decimalText(set.rir)}`;
+
+export const plannedLoadText = (loadKg: number, bodyweight: boolean): string => {
+  const load = decimalText(loadKg);
+
+  if (!bodyweight) return m.training_kg({ load });
+
+  return loadKg === 0 ? m.training_equipment_bodyweight() : m.training_load_added({ load });
+};
 
 export const sessionTitle = (
   { titleSnapshot, templateId }: StrengthSession,

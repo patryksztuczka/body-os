@@ -65,7 +65,7 @@ export const WatchPreview = ({ plans, testID }: WatchPreviewProps) => {
             {m.training_watch_steps({ steps, max: MAX_WATCH_STEPS })}
           </Typography>
         </View>
-        <Typography variant="caption" numeric numberOfLines={1} testID={`${testID}-example`}>
+        <Typography variant="caption" numeric numberOfLines={2} testID={`${testID}-example`}>
           {example === undefined
             ? m.training_watch_preview_empty()
             : m.training_watch_preview_example({

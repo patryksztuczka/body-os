@@ -1,11 +1,12 @@
-import { Option } from "effect";
+import { Equal, Option } from "effect";
 import { useState } from "react";
 
 import { editedExercisesOf, exerciseIssueCount } from "../session-edit.ts";
 import type { EditChange, SessionEdit } from "../session-edit.ts";
 
 export const useSessionEdit = (initial: () => SessionEdit) => {
-  const [edit, setEdit] = useState(initial);
+  const [untouched] = useState(initial);
+  const [edit, setEdit] = useState(untouched);
 
   const [opened, setOpened] = useState<ReadonlySet<number>>(
     () => new Set(edit.exercises.flatMap(({ key, flagged }) => (flagged ? [key] : []))),
@@ -39,6 +40,7 @@ export const useSessionEdit = (initial: () => SessionEdit) => {
 
   return {
     edit,
+    isChanged: !Equal.equals(edit, untouched),
     opened,
     toggle,
     open,

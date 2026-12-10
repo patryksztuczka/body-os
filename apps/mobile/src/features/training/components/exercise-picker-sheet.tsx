@@ -10,12 +10,18 @@ import { ExerciseListSheet } from "./exercise-list-sheet.tsx";
 import { SheetModal } from "./training-sheet.tsx";
 
 type PickerProps = {
+  readonly title?: string;
   readonly multiple: boolean;
   readonly onPick: (exercises: ReadonlyArray<Exercise>) => void;
   readonly onClose: () => void;
 };
 
-const Picker = ({ multiple, onPick, onClose }: PickerProps) => {
+const Picker = ({
+  multiple,
+  title = multiple ? m.training_picker_title_many() : m.training_picker_title(),
+  onPick,
+  onClose,
+}: PickerProps) => {
   const haptics = useHaptics();
   const [picked, setPicked] = useState<ReadonlyArray<Exercise>>([]);
   const [creating, setCreating] = useState(false);
@@ -53,7 +59,7 @@ const Picker = ({ multiple, onPick, onClose }: PickerProps) => {
   return (
     <>
       <ExerciseListSheet
-        title={multiple ? m.training_picker_title_many() : m.training_picker_title()}
+        title={title}
         onClose={onClose}
         onPress={pick}
         {...many}

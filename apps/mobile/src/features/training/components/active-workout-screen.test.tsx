@@ -1,25 +1,35 @@
+import { Connectivity } from "@body-os/client-runtime/connectivity";
 import { TrainingUnavailableError } from "@body-os/client-runtime/training";
 import { Day } from "@body-os/domain/telemetry/day";
 import { StrengthSessionId } from "@body-os/domain/training/strength-session";
+import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
 import { TemplateExercise } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
+import { useAtomMount } from "@effect/atom-react";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { act, screen, waitFor } from "@testing-library/react";
-import { DateTime, Effect, Layer } from "effect";
+import { DateTime, Deferred, Effect, Layer, Stream } from "effect";
 import type { Duration } from "effect";
 import { TestClock } from "effect/testing";
 
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { recordingHaptics, renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
+import { activeSessionStorage } from "../api/active-session.atoms.ts";
+import { TrainingLocalStore } from "../api/training-sqlite.ts";
+import { layerWithTrainingStorage } from "../api/training-storage.ts";
+import { shiftDay } from "../calendar.ts";
+import { addExercise, adHocSession } from "../session-draft.ts";
 import {
   bench,
   plannedWorkoutOf,
+  pullUp,
   row,
   squat,
   trainingInMemory,
 } from "../testing/training-in-memory.ts";
 import { Training } from "../testing/training-stack.tsx";
+import { layerMemory } from "../testing/training-storage-in-memory.ts";
 
 const planned = plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
   day: dayOf(localNow()),
@@ -31,7 +41,7 @@ const planned = plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
         targetSets: 2,
         targetRepsMin: 8,
         targetRepsMax: 12,
-        targetRir: null,
+        targetRir: 2,
         restSeconds: 120,
         warmUpSets: 1,
       }),
@@ -77,7 +87,7 @@ describe("ActiveWorkoutScreen", () => {
 
     expect(textOf("training-session-title")).toBe("Góra A");
     expect(textOf("training-session-elapsed")).toMatch(/^00:0\d$/);
-    expect(textOf("training-exercise-1-target")).toBe("8–12 powt. · przerwa 120 s");
+    expect(textOf("training-exercise-1-target")).toBe("8–12 powt. · cel RIR 2 · przerwa 120 s");
     expect(textOf("training-exercise-2-target")).toBe("10 powt.");
     expect(textOf("training-set-1-1-tile")).toBe("R");
     expect(textOf("training-set-1-2-tile")).toBe("1");
@@ -131,6 +141,16 @@ describe("ActiveWorkoutScreen", () => {
     expect(screen.queryByTestId("training-rest")).toBeNull();
   });
 
+  it("stops the running rest after a Set of an Exercise without a timer", async () => {
+    await start(trainingInMemory({ plannedWorkouts: [planned] }));
+    await tap("training-set-1-2-tile");
+    expect(screen.getByTestId("training-rest")).toBeTruthy();
+
+    await tap("training-set-2-1-tile");
+    expect(screen.getByTestId("training-set-2-1-tile").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("training-rest")).toBeNull();
+  });
+
   it.effect("counts the rest down, then says it is over once and clears it", () =>
     Effect.gen(function* () {
       const services = yield* Effect.context<never>();
@@ -152,13 +172,13 @@ describe("ActiveWorkoutScreen", () => {
         haptics,
       );
       yield* Effect.promise(startPlanned);
-      yield* Effect.promise(() => tap("training-set-2-1-tile"));
+      yield* Effect.promise(() => tap("training-set-1-2-tile"));
       yield* passing("60 seconds");
-      assert.match(textOf("training-rest-left") ?? "", /^00:3\d$/);
+      assert.match(textOf("training-rest-left") ?? "", /^(00:5\d|01:0\d)$/);
       assert.match(textOf("training-session-elapsed") ?? "", /^(00:5\d|01:00)$/);
       assert.notInclude(felt, "success");
 
-      yield* passing("60 seconds");
+      yield* passing("70 seconds");
       assert.isNull(screen.queryByTestId("training-rest"));
       assert.lengthOf(
         felt.filter((feeling) => feeling === "success"),
@@ -166,6 +186,34 @@ describe("ActiveWorkoutScreen", () => {
       );
     }),
   );
+
+  it("shows the target RIR as a hint and logs no RIR for an untouched Set", async () => {
+    const memory = trainingInMemory({ plannedWorkouts: [planned] });
+
+    await start(memory);
+    await tap("training-set-1-1-more");
+    expect(screen.queryByTestId("training-set-1-1-rir-target")).toBeNull();
+    await tap("training-set-1-2-more");
+    expect(textOf("training-set-1-2-rir-target")).toBe("Cel: RIR 2");
+    expect(screen.queryByTestId("training-set-1-2-rir-value")).toBeNull();
+
+    await tap("training-set-1-2-tile");
+    await tap("training-session-finish");
+    expect(memory.logged[0]?.exercises[0]?.sets).toStrictEqual([
+      { kind: "working", load: 80, reps: 8 },
+    ]);
+  });
+
+  it("keeps the card of an Exercise when its first Set is removed", async () => {
+    await start(trainingInMemory({ plannedWorkouts: [planned] }));
+
+    const card = screen.getByTestId("training-exercise-1");
+
+    await tap("training-set-1-1-more");
+    await tap("training-set-1-1-remove");
+    expect(textOf("training-set-1-1-tile")).toBe("1");
+    expect(screen.getByTestId("training-exercise-1")).toBe(card);
+  });
 
   it("sets and clears the RIR and turns a Set into a warm-up under its options", async () => {
     await start(trainingInMemory({ plannedWorkouts: [planned] }));
@@ -300,6 +348,127 @@ describe("ActiveWorkoutScreen", () => {
         ],
       },
     ]);
+  });
+
+  const savedOnDemand = (memory: ReturnType<typeof trainingInMemory>) => {
+    const answer = Deferred.makeUnsafe<void>();
+    const log = memory.training.logStrengthSession;
+
+    return {
+      release: () => act(() => Effect.runPromise(Deferred.succeed(answer, undefined))),
+      training: {
+        ...memory.training,
+        logStrengthSession: (session: NewStrengthSession) =>
+          Effect.andThen(
+            Deferred.await(answer),
+            log?.(session) ?? Effect.fail(new TrainingUnavailableError({ reason: "offline" })),
+          ),
+      },
+    };
+  };
+
+  it("takes no change while it saves", async () => {
+    const memory = trainingInMemory({ plannedWorkouts: [planned] });
+    const { training, release } = savedOnDemand(memory);
+
+    await start({ training });
+    await tap("training-set-1-2-more");
+    await tap("training-set-1-2-tile");
+    await tap("training-session-finish");
+
+    for (const control of [
+      "training-set-1-2-tile",
+      "training-set-1-2-warm-up",
+      "training-set-1-2-remove",
+      "training-set-1-2-rir-1",
+      "training-exercise-1-down",
+      "training-exercise-1-remove",
+      "training-exercise-1-add-set",
+      "training-session-add-exercise",
+      "training-session-rpe-8",
+      "training-session-finish",
+      "training-session-discard",
+    ]) {
+      expect([control, screen.getByTestId(control).getAttribute("aria-disabled")]).toStrictEqual([
+        control,
+        "true",
+      ]);
+    }
+
+    for (const field of [
+      "training-set-1-2-load",
+      "training-set-1-2-reps",
+      "training-session-note",
+    ]) {
+      expect(screen.getByTestId(field)).toHaveProperty("readOnly", true);
+    }
+
+    await release();
+    expect(await screen.findByTestId("training-saved")).toBeTruthy();
+    expect(memory.logged).toHaveLength(1);
+  });
+
+  it("finishes a save after the workout is minimised and leaves the next screen open", async () => {
+    const memory = trainingInMemory({ plannedWorkouts: [planned] });
+    const { training, release } = savedOnDemand(memory);
+
+    await start({ training });
+    await tap("training-set-1-2-tile");
+    await tap("training-session-finish");
+    await tap("training-session-minimize");
+    await waitFor(() => expect(screen.queryByTestId("training-session")).toBeNull());
+    await tap("training-tabs-exercises");
+    await tap(`training-catalog-${squat.id}`);
+    await screen.findByTestId("training-exercise-detail-name");
+
+    await release();
+    expect(memory.logged).toHaveLength(1);
+    expect(screen.getByTestId("training-exercise-detail-name")).toBeTruthy();
+    await tap("training-exercise-detail-back");
+    expect(await screen.findByTestId("training-saved")).toBeTruthy();
+    expect(screen.queryByTestId("training-resume")).toBeNull();
+  });
+
+  it("logs a workout that went past midnight on the day it started", async () => {
+    const memory = trainingInMemory();
+    const yesterday = shiftDay(dayOf(localNow()), -1);
+
+    const draft = addExercise(
+      adHocSession(DateTime.subtract(DateTime.nowUnsafe(), { days: 1 })),
+      pullUp,
+    );
+
+    const saved = Layer.effectDiscard(
+      TrainingLocalStore.use((store) => store.saveActiveDraft(draft)),
+    );
+
+    const Restored = () => {
+      useAtomMount(activeSessionStorage);
+
+      return <Training />;
+    };
+
+    renderWithHaptics(
+      <Restored />,
+      layerWithTrainingStorage(
+        clientsWith({}, noDiagnostics, memory.training),
+        Layer.mergeAll(
+          saved.pipe(Layer.provideMerge(layerMemory)),
+          Layer.succeed(Connectivity, Connectivity.of({ online: Stream.make(true) })),
+        ),
+      ),
+    );
+    await tap("training-resume");
+    type("training-set-1-1-reps", "8");
+    await tap("training-set-1-1-tile");
+    expect(textOf("training-rest-left")).toMatch(/^01:(30|2\d)$/);
+    await tap("training-session-finish");
+
+    await waitFor(() =>
+      expect(memory.logged).toMatchObject([
+        { day: yesterday, exercises: [{ exerciseId: pullUp.id, sets: [{ load: 0, reps: 8 }] }] },
+      ]),
+    );
   });
 
   it("keeps the workout on the screen when saving fails", async () => {

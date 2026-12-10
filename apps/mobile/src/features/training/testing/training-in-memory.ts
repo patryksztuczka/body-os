@@ -114,6 +114,13 @@ export const garminBench = exercise(
   },
 );
 
+export const pullUp = exercise(
+  "00000000-0000-4000-8000-000000000006",
+  "Podciąganie na drążku",
+  "back",
+  { equipment: "bodyweight" },
+);
+
 export const customPress = exercise(
   "00000000-0000-4000-8000-000000000005",
   "Wyciskanie na maszynie Hammer",

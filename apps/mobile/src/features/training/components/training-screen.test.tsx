@@ -6,12 +6,13 @@ import { DraftIssue, StrengthSessionId } from "@body-os/domain/training/strength
 import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { useAtomMount } from "@effect/atom-react";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { DateTime, Effect, Layer, Stream, SubscriptionRef } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { HapticFeedback } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
+import { recordingAlerts } from "../../../test/alerts.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { recordingHaptics, renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
 import { TrainingLocalStore } from "../api/training-sqlite.ts";
@@ -235,9 +236,9 @@ describe("TrainingScreen", () => {
         {
           exerciseId: bench.id,
           sets: [
-            { kind: "working", load: 85, reps: 7, rir: 2 },
+            { kind: "working", load: 85, reps: 7 },
             { kind: "working", load: 82.5, reps: 6, rir: 1 },
-            { kind: "warmUp", load: 40, reps: 6, rir: 1 },
+            { kind: "warmUp", load: 40, reps: 6 },
           ],
         },
       ],
@@ -441,7 +442,73 @@ describe("TrainingScreen", () => {
     );
   });
 
-  it("counts the Strength Sessions waiting on the phone and says why in Polish", async () => {
+  it("starts a workout without a plan when nothing can be loaded", async () => {
+    const offline = Effect.fail(new TrainingUnavailableError({ reason: "offline" }));
+    const { training } = trainingInMemory();
+
+    renderTraining({ training: { ...training, listPlannedWorkouts: () => offline } });
+    await screen.findByTestId("training-unavailable");
+    await tap("training-ad-hoc-start");
+    expect(textOf("training-session-title")).toBe("Trening bez planu");
+    cleanup();
+
+    renderTraining({ training: { ...training, listExercises: () => offline } });
+    await screen.findByTestId("training-unavailable");
+    expect(screen.queryByTestId("training-tabs")).toBeNull();
+    await tap("training-ad-hoc-start");
+    expect(textOf("training-session-title")).toBe("Trening bez planu");
+  });
+
+  it("starts today's Planned Workout from the copy on the phone and says it is one", async () => {
+    const offline = Effect.fail(new TrainingUnavailableError({ reason: "offline" }));
+    const { training } = trainingInMemory();
+
+    const workout = plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
+      day: dayOf(localNow()),
+      title: "Góra A",
+      exercises: [{ ...benchTarget, suggestedLoadKg: 82.5 }],
+    });
+
+    const saved = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const store = yield* TrainingLocalStore;
+
+        yield* store.replaceExercises([bench]);
+        yield* store.replaceTemplates([upper]);
+        yield* store.replacePlannedWorkouts(workout.day, workout.day, [workout]);
+      }),
+    );
+
+    renderWithHaptics(
+      <Training />,
+      layerWithTrainingStorage(
+        clientsWith({}, noDiagnostics, {
+          ...training,
+          listExercises: () => offline,
+          listTemplates: offline,
+          listPlannedWorkouts: () => offline,
+        }),
+        Layer.mergeAll(
+          saved.pipe(Layer.provideMerge(layerMemory)),
+          Layer.succeed(Connectivity, Connectivity.of({ online: Stream.make(false) })),
+        ),
+      ),
+    );
+
+    expect((await screen.findByTestId("training-saved-plan")).textContent).toBe(
+      "Brak połączenia. Pokazuję plan zapisany na telefonie.",
+    );
+    await openTab("templates");
+    expect(await screen.findByTestId(`training-template-start-${upper.id}`)).toBeTruthy();
+    await tap("training-tabs-calendar");
+    await tap(`training-planned-${workout.id}-start`);
+    expect(textOf("training-session-title")).toBe("Góra A");
+    expect(screen.getByTestId("training-set-1-1-load")).toHaveProperty("value", "82,5");
+  });
+
+  it("counts the Strength Sessions waiting on the phone apart from a refused one, which can be removed", async () => {
+    const alerts = recordingAlerts();
+
     const waiting = Layer.effectDiscard(
       Effect.gen(function* () {
         const store = yield* TrainingLocalStore;
@@ -474,13 +541,24 @@ describe("TrainingScreen", () => {
     );
 
     expect((await screen.findByTestId("training-pending")).textContent).toBe(
-      "2 treningi czekają na wysłanie",
+      "1 trening czeka na wysłanie",
     );
     expect(textOf("training-pending-reason")).toBe(
       "Zapis jest na telefonie. Wyślę go, gdy wróci zasięg.",
     );
-    expect(textOf("training-pending-rejected-1")).toBe(
-      "Serwer nie przyjął treningu z 4 gru: nie ma już takiego ćwiczenia.",
+    expect(textOf("training-pending-rejected-1")).toBe("Nie udało się zapisać treningu");
+    expect(textOf("training-pending-rejected-1-reason")).toBe(
+      "Trening z 4 gru: nie ma już takiego ćwiczenia.",
     );
+
+    await tap("training-pending-rejected-1-remove");
+    expect(alerts.titles()).toStrictEqual(["Usunąć trening z telefonu?"]);
+    await alerts.press("Anuluj");
+    expect(screen.getByTestId("training-pending-rejected-1")).toBeTruthy();
+
+    await tap("training-pending-rejected-1-remove");
+    await alerts.press("Usuń z telefonu");
+    await waitFor(() => expect(screen.queryByTestId("training-pending-rejected-1")).toBeNull());
+    expect(textOf("training-pending")).toBe("1 trening czeka na wysłanie");
   });
 });

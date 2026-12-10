@@ -12,7 +12,7 @@ import { decimalText } from "../../../shared/decimal.ts";
 import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { dayLabel, repsText } from "../labels.ts";
+import { dayLabel, performedText, repsText } from "../labels.ts";
 import { suggestionFor } from "../session-draft.ts";
 import type { ExerciseDraft, SetChange, SetDraft } from "../session-draft.ts";
 import { ConfirmQuestion } from "./confirm-action.tsx";
@@ -35,21 +35,30 @@ type ExerciseProps = {
   readonly index: number;
   readonly last: boolean;
   readonly refusedKey: Option.Option<number>;
+  readonly disabled: boolean;
   readonly handlers: ExerciseHandlers;
 };
 
 const previousText = (previous: PreviousPerformance) =>
   m.training_previous({
     day: dayLabel(previous.day),
-    sets: previous.sets.map((set) => `${decimalText(set.load)} × ${set.reps}`).join(", "),
+    sets: previous.sets.map(performedText).join(", "),
   });
 
-const targetText = ({ targetRepsMin, targetRepsMax, restSeconds }: ExerciseDraft): string =>
+const targetText = ({
+  targetRepsMin,
+  targetRepsMax,
+  targetRir,
+  restSeconds,
+}: ExerciseDraft): string =>
   [
     ...Option.toArray(
       Option.map(Option.all({ targetRepsMin, targetRepsMax }), (target) =>
         m.training_exercise_hint_reps({ reps: repsText(target) }),
       ),
+    ),
+    ...Option.toArray(
+      Option.map(targetRir, (rir) => m.training_exercise_hint_rir({ rir: decimalText(rir) })),
     ),
     ...Option.toArray(
       Option.map(restSeconds, (seconds) => m.training_exercise_hint_rest({ seconds })),
@@ -108,6 +117,7 @@ const ExerciseCard = ({
   index,
   last,
   refusedKey,
+  disabled,
   handlers,
   previous,
   onRetry,
@@ -133,7 +143,7 @@ const ExerciseCard = ({
             <IconButton
               icon="up"
               onPress={() => handlers.onMove(-1)}
-              disabled={index === 0}
+              disabled={disabled || index === 0}
               accessibilityLabel={m.training_plan_up({ name })}
               tone="plain"
               testID={`${testID}-up`}
@@ -141,7 +151,7 @@ const ExerciseCard = ({
             <IconButton
               icon="down"
               onPress={() => handlers.onMove(1)}
-              disabled={last}
+              disabled={disabled || last}
               accessibilityLabel={m.training_plan_down({ name })}
               tone="plain"
               testID={`${testID}-down`}
@@ -149,6 +159,7 @@ const ExerciseCard = ({
             <IconButton
               icon="trash"
               onPress={() => setRemoving(true)}
+              disabled={disabled}
               accessibilityLabel={m.training_exercise_remove_label({ name })}
               tone="plain"
               testID={`${testID}-remove`}
@@ -166,6 +177,7 @@ const ExerciseCard = ({
         <ConfirmQuestion
           question={m.training_exercise_remove_question({ name })}
           confirmLabel={m.training_remove_yes()}
+          busy={disabled}
           onConfirm={handlers.onRemove}
           onCancel={() => setRemoving(false)}
           testID={`${testID}-remove`}
@@ -180,6 +192,7 @@ const ExerciseCard = ({
           set={set}
           exerciseName={name}
           suggestion={suggestionFor(known, exercise, set)}
+          targetRir={exercise.targetRir}
           confirmation={{
             done: set.done,
             refused: Option.contains(refusedKey, set.key),
@@ -187,6 +200,7 @@ const ExerciseCard = ({
           }}
           onChange={(change) => handlers.onChange(set.key, change)}
           onRemove={() => handlers.onRemoveSet(set.key)}
+          disabled={disabled}
           testID={`training-set-${index + 1}-${setIndex + 1}`}
         />
       ))}
@@ -194,6 +208,7 @@ const ExerciseCard = ({
         <QuietButton
           label={m.training_set_add()}
           onPress={handlers.onAddSet}
+          disabled={disabled}
           testID={`${testID}-add-set`}
         />
       </View>

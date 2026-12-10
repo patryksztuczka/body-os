@@ -6,6 +6,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { DateTime, Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
+import { recordingAlerts } from "../../../test/alerts.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { recordingHaptics, renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
 import {
@@ -153,16 +154,42 @@ describe("StrengthSessionDetailScreen", () => {
     expect(screen.queryByTestId(`${ID}-note-text`)).toBeNull();
   });
 
-  it("forgets the changes on Anuluj", async () => {
+  it.each(["cancel", "back"])("asks before %s drops the changes", async (way) => {
     const memory = trainingInMemory({ sessions: [session] });
+    const alerts = recordingAlerts();
 
     await open(memory);
     await tap(`${ID}-edit`);
     await tap(`${ID}-rpe-3`);
-    await tap(`${ID}-cancel`);
+    await tap(`${ID}-${way}`);
+    expect(alerts.titles()).toStrictEqual(["Odrzucić zmiany?"]);
+    await alerts.press("Edytuj dalej");
+    expect(screen.getByTestId(`${ID}-rpe-3`).getAttribute("aria-checked")).toBe("true");
 
-    expect(textOf(`${ID}-exertion`)).toBe("RPE 8/10");
+    await tap(`${ID}-${way}`);
+    await alerts.press("Odrzuć zmiany");
+    await waitFor(() => expect(screen.queryByTestId(`${ID}-editor`)).toBeNull());
+    expect(screen.queryByTestId(ID) === null).toBe(way === "back");
     expect(memory.edited).toStrictEqual([]);
+  });
+
+  it("asks nothing when nothing changed or the changes are saved", async () => {
+    const alerts = recordingAlerts();
+
+    await open(trainingInMemory({ sessions: [session] }));
+    await tap(`${ID}-edit`);
+    await tap(`${ID}-rpe-3`);
+    await tap(`${ID}-rpe-8`);
+    await tap(`${ID}-cancel`);
+    expect(textOf(`${ID}-exertion`)).toBe("RPE 8/10");
+
+    await tap(`${ID}-edit`);
+    await tap(`${ID}-rpe-3`);
+    await tap(`${ID}-save`);
+    await waitFor(() => expect(textOf(`${ID}-exertion`)).toBe("RPE 3/10"));
+    await tap(`${ID}-back`);
+    await waitFor(() => expect(screen.queryByTestId(ID)).toBeNull());
+    expect(alerts.titles()).toStrictEqual([]);
   });
 
   it("deletes the session only after a question", async () => {

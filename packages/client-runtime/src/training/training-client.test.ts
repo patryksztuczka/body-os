@@ -799,6 +799,25 @@ describe("TrainingHttpClientLayer", () => {
       assert.strictEqual(yield* Ref.get(expiries), 0);
     }),
   );
+
+  it.effect.each([
+    ["an answer it cannot decode", answer(200, { drafts: [{ id: 1 }] }), "TrainingProtocolError"],
+    ["a page instead of JSON", new Response("<html>"), "TrainingProtocolError"],
+    ["a refused payload", answer(400, {}), "TrainingProtocolError"],
+    ["a broken server", answer(500, {}), "TrainingUnavailableError"],
+    ["a broken gateway", answer(502, {}), "TrainingUnavailableError"],
+  ] as const)("tells %s from a missing connection", ([, response, tag]) =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const error = yield* TrainingClient.use((client) => client.listWorkoutDrafts).pipe(
+        Effect.flip,
+        Effect.provide(training(apiAnswering(seen, () => response))),
+      );
+
+      assert.strictEqual(error._tag, tag);
+    }),
+  );
 });
 
 describe("training atoms", () => {

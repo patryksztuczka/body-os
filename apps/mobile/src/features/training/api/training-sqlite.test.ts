@@ -1,10 +1,18 @@
+import { Day } from "@body-os/domain/telemetry/day";
 import { Exercise, ExerciseId, ExerciseName } from "@body-os/domain/training/exercise";
+import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { assert, describe, it } from "@effect/vitest";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { phoneDatabase } from "../../../shared/testing/phone-database.ts";
-import { addExercise, adHocSession, setSessionNote } from "../session-draft.ts";
-import { bench, squat, today } from "../testing/training-in-memory.ts";
+import { addExercise, addSet, adHocSession, setSessionNote } from "../session-draft.ts";
+import {
+  bench,
+  plannedWorkoutOf,
+  squat,
+  templateOf,
+  today,
+} from "../testing/training-in-memory.ts";
 import { layerMemory } from "../testing/training-storage-in-memory.ts";
 import { layerSqlite, TrainingLocalStore } from "./training-sqlite.ts";
 import type { ExerciseSearch } from "./training-sqlite.ts";
@@ -240,6 +248,38 @@ describe("the Strength Session in progress", () => {
     }).pipe(Effect.provide(layerMemory)),
   );
 
+  it.effect("survives the update from the first version of the storage", () =>
+    Effect.gen(function* () {
+      const db = phoneDatabase();
+      const open = layerSqlite(Effect.succeed({ ...db, closeAsync: async () => undefined }));
+
+      const both = addSet(addExercise(draft, squat), 0);
+
+      yield* TrainingLocalStore.use((store) => store.saveActiveDraft(both)).pipe(
+        Effect.provide(open),
+      );
+      yield* Effect.promise(() =>
+        db.execAsync(`
+          UPDATE active_workout_draft SET draft_json = json_remove(draft_json,
+            '$.exercises[0].key', '$.exercises[0].bodyweight',
+            '$.exercises[0].targetRir', '$.exercises[0].loadPrescribed',
+            '$.exercises[1].key', '$.exercises[1].bodyweight',
+            '$.exercises[1].targetRir', '$.exercises[1].loadPrescribed');
+          DROP TABLE training_templates_cache;
+          DROP TABLE training_planned_workouts_cache;
+          PRAGMA user_version = 1;
+        `),
+      );
+
+      yield* Effect.gen(function* () {
+        const store = yield* TrainingLocalStore;
+
+        assert.deepStrictEqual(yield* store.loadActiveDraft, Option.some(both));
+        assert.deepStrictEqual(yield* store.listTemplates, []);
+      }).pipe(Effect.provide(open));
+    }),
+  );
+
   it.effect("fails with TrainingStorageError when the saved draft cannot be read", () =>
     Effect.gen(function* () {
       const db = phoneDatabase();
@@ -254,6 +294,73 @@ describe("the Strength Session in progress", () => {
 
       assert.strictEqual(error._tag, "TrainingStorageError");
     }),
+  );
+});
+
+describe("the plan on the phone", () => {
+  const exercises = [
+    TemplateExercise.make({
+      exerciseId: bench.id,
+      targetSets: 3,
+      targetRepsMin: 6,
+      targetRepsMax: 8,
+      targetRir: 2,
+    }),
+  ];
+
+  const templateNamed = (n: number, name: string) =>
+    templateOf(`00000000-0000-4000-9000-00000000000${n}`, {
+      name: TemplateName.make(name),
+      exercises,
+    });
+
+  const workoutOn = (n: number, day: string) =>
+    plannedWorkoutOf(`00000000-0000-4000-b000-00000000000${n}`, {
+      day: Day.make(day),
+      title: `Trening ${n}`,
+      exercises: exercises.map((exercise) => ({ ...exercise, suggestedLoadKg: 82.5 })),
+    });
+
+  it.effect("gives the Templates back in the order of the api and forgets removed ones", () =>
+    Effect.gen(function* () {
+      const store = yield* TrainingLocalStore;
+      const lower = templateNamed(1, "Nogi");
+      const upper = templateNamed(2, "Góra");
+
+      yield* store.replaceTemplates([upper, lower]);
+      assert.deepStrictEqual(yield* store.listTemplates, [upper, lower]);
+
+      yield* store.replaceTemplates([lower]);
+      assert.deepStrictEqual(yield* store.listTemplates, [lower]);
+    }).pipe(Effect.provide(layerMemory)),
+  );
+
+  it.effect("replaces the Planned Workouts of one range and leaves the others", () =>
+    Effect.gen(function* () {
+      const store = yield* TrainingLocalStore;
+      const november = workoutOn(1, "2026-11-30");
+      const first = workoutOn(2, "2026-12-07");
+      const second = workoutOn(3, "2026-12-07");
+      const moved = workoutOn(1, "2026-12-08");
+      const monthStart = Day.make("2026-12-01");
+      const monthEnd = Day.make("2026-12-31");
+
+      yield* store.replacePlannedWorkouts(november.day, november.day, [november]);
+      yield* store.replacePlannedWorkouts(monthStart, monthEnd, [second, first]);
+
+      assert.deepStrictEqual(yield* store.listPlannedWorkouts(november.day, monthEnd), [
+        november,
+        second,
+        first,
+      ]);
+
+      yield* store.replacePlannedWorkouts(monthStart, monthEnd, [first, moved]);
+
+      assert.deepStrictEqual(yield* store.listPlannedWorkouts(november.day, monthEnd), [
+        first,
+        moved,
+      ]);
+    }).pipe(Effect.provide(layerMemory)),
   );
 });
 

@@ -18,7 +18,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { DateTime, Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
@@ -36,6 +36,7 @@ import { bestSetOf } from "../exercise-history.ts";
 import { durationText, exerciseNameOf, sessionTitle } from "../labels.ts";
 import { sessionNoteOf } from "../session-draft.ts";
 import { addEditedExercise, editOfSession } from "../session-edit.ts";
+import { askToDiscardChanges } from "./ask-to-confirm.ts";
 import { ConfirmAction } from "./confirm-action.tsx";
 import { Badge } from "./controls.tsx";
 import { DetailLayout } from "./detail-layout.tsx";
@@ -46,6 +47,7 @@ import { SessionFeelingCard } from "./session-feeling-card.tsx";
 import { failureReason } from "./training-failure.ts";
 import { PlannedWorkoutSkeleton } from "./training-skeleton.tsx";
 import { useSessionEdit } from "./use-session-edit.ts";
+import { useUnsavedGuard } from "./use-unsaved-guard.ts";
 
 const TEST_ID = "training-session-detail";
 
@@ -205,7 +207,8 @@ const SessionView = ({
 
     haptics.success();
     setFinished(Option.none());
-    navigation.goBack();
+
+    if (navigation.isFocused()) navigation.goBack();
   };
 
   return (
@@ -240,19 +243,25 @@ const SessionEditor = ({
   session,
   title,
   catalog,
+  onChanged,
   onSaved,
 }: {
   readonly session: StrengthSession;
   readonly title: string;
   readonly catalog: ReadonlyArray<Exercise>;
+  readonly onChanged: (changed: boolean) => void;
   readonly onSaved: (session: StrengthSession) => void;
 }) => {
   const haptics = useHaptics();
   const [saving, save] = useAtom(updateStrengthSession, { mode: "promiseExit" });
 
-  const { edit, opened, toggle, open, complete, change } = useSessionEdit(() =>
+  const { edit, isChanged, opened, toggle, open, complete, change } = useSessionEdit(() =>
     editOfSession(session, catalog),
   );
+
+  const reportChanged = useEffectEvent(onChanged);
+
+  useEffect(() => reportChanged(isChanged), [isChanged]);
 
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -329,6 +338,7 @@ const SessionEditor = ({
           change((current) => ({ ...current, perceivedExertion }))
         }
         onNote={(note) => change((current) => ({ ...current, note }))}
+        disabled={saving.waiting}
         testID={TEST_ID}
       />
       <HazeNotice text={notice} />
@@ -390,7 +400,20 @@ export const StrengthSessionDetailScreen = ({ route }: StrengthSessionDetailScre
   const known = AsyncResult.getOrElse(useAtomValue(templates), () => noTemplates);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<StrengthSession | undefined>(undefined);
+  const [changed, setChanged] = useState(false);
   const isLoaded = Option.isSome(AsyncResult.value(loaded));
+
+  useUnsavedGuard(changed);
+
+  const stopEditing = () => {
+    setEditing(false);
+    setChanged(false);
+  };
+
+  const toggleEditing = () => {
+    if (changed) askToDiscardChanges(stopEditing);
+    else setEditing(!editing);
+  };
 
   return (
     <DetailLayout
@@ -398,7 +421,7 @@ export const StrengthSessionDetailScreen = ({ route }: StrengthSessionDetailScre
         isLoaded ? (
           <HeaderButton
             label={editing ? m.training_cancel() : m.training_session_edit()}
-            onPress={() => setEditing(!editing)}
+            onPress={toggleEditing}
             testID={editing ? `${TEST_ID}-cancel` : `${TEST_ID}-edit`}
           />
         ) : undefined
@@ -417,9 +440,10 @@ export const StrengthSessionDetailScreen = ({ route }: StrengthSessionDetailScre
                   session={session}
                   title={title}
                   catalog={list}
+                  onChanged={setChanged}
                   onSaved={(updated) => {
                     setSaved(updated);
-                    setEditing(false);
+                    stopEditing();
                   }}
                 />
               ) : (

@@ -5,21 +5,23 @@ body-os zapisuje Twoje treningi na siłowni: ćwiczenia, serie (`kg × powt @ RI
 ## Zapisz trening w aplikacji
 
 1. W zakładce **Trening** stuknij **Start na telefonie** przy zaplanowanym treningu, **Start** przy szablonie albo **Trening bez planu** i dodaj ćwiczenia przez **Dodaj ćwiczenie**.
-2. Przy każdej serii wpisz ciężar i powtórzenia. Pod **···** wybierzesz RIR, czyli ile powtórzeń zostało Ci w zapasie, oznaczysz serię jako **Rozgrzewka** albo ją usuniesz. RIR jest opcjonalny.
+2. Przy każdej serii wpisz ciężar i powtórzenia. Pod **···** wybierzesz RIR, czyli ile powtórzeń zostało Ci w zapasie, oznaczysz serię jako **Rozgrzewka** albo ją usuniesz. RIR jest opcjonalny: cel z planu widzisz obok jako podpowiedź, a zapisuje się tylko to, co wybierzesz.
 3. Stuknij kafelek z numerem serii, żeby ją potwierdzić. Puste pole bierze podpowiedź: poprzedni wynik tej serii albo ciężar z planu. Potwierdzoną serię możesz poprawić: zostaje potwierdzona, dopóki ciężar i powtórzenia są poprawne.
-4. Po potwierdzeniu serii rusza przerwa z planu, a gdy plan jej nie ma, 90 sekund. Skrócisz ją lub wydłużysz o 15 sekund albo pominiesz przez **Pomiń**. Na otwartym ekranie treningu telefon zawibruje, gdy przerwa się skończy.
+4. Po potwierdzeniu serii rusza przerwa z planu. Ćwiczenie z ustawieniem **Bez timera** jej nie ma, a ćwiczenie dodane w trakcie treningu ma 90 sekund. Skrócisz ją lub wydłużysz o 15 sekund albo pominiesz przez **Pomiń**. Na otwartym ekranie treningu telefon zawibruje, gdy przerwa się skończy.
 5. Na koniec możesz ocenić wysiłek w skali RPE od 1 do 10 i dodać notatkę.
 6. Stuknij **Zakończ i zapisz**. Jeśli jakieś wypełnione serie nie są potwierdzone, wybierz **Potwierdź wszystkie i zapisz** albo **Zapisz tylko potwierdzone**.
 
 W trakcie treningu możesz wrócić do reszty aplikacji. W zakładce **Trening** zobaczysz, że trening trwa, i jednym stuknięciem do niego wrócisz. Naraz trwa jeden trening: nowy zaczniesz, gdy zapiszesz albo odrzucisz poprzedni.
 
-Trwający trening zapisuje się na telefonie po każdej zmianie, więc wróci, nawet gdy aplikacja się zamknie. Bez zasięgu zakończony trening czeka na telefonie i wysyła się sam, gdy wróci sieć i aplikacja jest otwarta. W zakładce **Trening** widzisz, ile treningów czeka, a jeśli serwer któregoś nie przyjął, także dlaczego.
+Trwający trening zapisuje się na telefonie po każdej zmianie, więc wróci, nawet gdy aplikacja się zamknie. Bez zasięgu zakończony trening czeka na telefonie i wysyła się sam, gdy wróci sieć i aplikacja jest otwarta. W zakładce **Trening** widzisz, ile treningów czeka. Jeśli któregoś nie udało się zapisać, zobaczysz dlaczego i możesz go skasować przez **Usuń z telefonu**. Jego serie wtedy przepadną.
+
+Bez zasięgu zaczniesz też trening z planu albo z szablonu: aplikacja pokazuje ostatnio pobrany plan i mówi o tym na górze. **Trening bez planu** działa zawsze.
 
 ## Zobacz, popraw albo usuń trening
 
 Stuknij trening w **Ostatnie treningi**. Zobaczysz jego serie, czas trwania, RPE, notatkę i najlepsze szacowane 1RM każdego ćwiczenia. Stuknięcie nazwy ćwiczenia otwiera jego historię.
 
-**Edytuj** pozwala zmienić serie, ćwiczenia, RPE i notatkę. **Usuń trening** usuwa go na stałe.
+**Edytuj** pozwala zmienić serie, ćwiczenia, RPE i notatkę. Gdy wychodzisz bez zapisania, aplikacja zapyta, czy odrzucić zmiany. **Usuń trening** usuwa go na stałe.
 
 Na górze zakładki widzisz sygnał regeneracji z dzisiejszych danych z zegarka. Gdy regeneracja jest obniżona, podpowiada, żeby utrzymać ciężar i zrobić o 25–30% mniej serii roboczych. Jeśli masz na dziś trening w planie, przycisk **Dostosuj dzisiejszy trening (-25% serii)** zrobi to za Ciebie.
 
@@ -33,7 +35,7 @@ Powiedz asystentowi, co zrobiłeś, na przykład: „Dziś przysiad: rozgrzewka 
 
 1. Wybierz dzień i stuknij **Zaplanuj trening**.
 2. Weź szablon albo zacznij **Od zera**. Nazwę i ćwiczenia możesz zmienić tylko dla tego treningu.
-3. Ustaw powtarzanie: co tydzień albo co 2 tygodnie, najwyżej przez rok.
+3. Ustaw powtarzanie: co tydzień albo co 2 tygodnie, przez 4, 8 albo 12 tygodni lub do wybranego dnia, najwyżej przez rok.
 4. Stuknij **Zapisz w planie**.
 
 Przy każdym ćwiczeniu zobaczysz proponowany ciężar. Zielona strzałka znaczy, że jest większy niż ostatnio.

@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
+import { recordingAlerts } from "../../../test/alerts.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { recordingHaptics, renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
 import {
@@ -76,6 +77,7 @@ const open = async (memory: Pick<ReturnType<typeof trainingInMemory>, "training"
 
 const matchRow = async () => {
   await tap(`${ID}-exercise-2-pick`);
+  expect(screen.getByText("Wybierz ćwiczenie", { selector: "[role=heading]" })).toBeTruthy();
   await tap(`training-picker-${row.id}`);
 };
 
@@ -90,7 +92,7 @@ describe("WorkoutDraftReviewScreen", () => {
     const attention = within(screen.getByTestId(`${ID}-attention`));
 
     expect(attention.getByTestId(`${ID}-exercise-2-watch-name`).textContent).toBe(
-      "Zegarek zapisał: ROW / CHEST_SUPPORTED_ROW",
+      "Zegarek zapisał: Chest Supported Row",
     );
     expect(attention.getByTestId(`${ID}-exercise-2-set-2-load`)).toHaveProperty("value", "");
     expect(attention.getByTestId(`${ID}-skipped-${squat.id}`)).toBeTruthy();
@@ -186,7 +188,7 @@ describe("WorkoutDraftReviewScreen", () => {
     expect(textOf(`training-confirmation-${bench.id}-next`)).toBe("Następnym razem: 82,5 kg");
     expect(textOf(`training-confirmation-${row.id}-delta`)).toBe("pierwszy wynik");
     expect(textOf("training-confirmation-planned")).toBe(
-      "Przeliczone ciężary w 2 treningach wysłanych na zegarek.",
+      "Zaktualizowano ciężary w 2 zaplanowanych treningach.",
     );
 
     await tap("training-confirmation-done");
@@ -245,6 +247,40 @@ describe("WorkoutDraftReviewScreen", () => {
     expect(memory.removedSessions).toStrictEqual([draft.id]);
     await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
     expect(screen.queryByTestId(`training-draft-${draft.id}`)).toBeNull();
+  });
+
+  it("asks before Back drops the corrections, but not before they are made", async () => {
+    const memory = trainingInMemory({ drafts: [draft] });
+    const alerts = recordingAlerts();
+
+    await open(memory);
+    await tap(`${ID}-back`);
+    await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
+    expect(alerts.titles()).toStrictEqual([]);
+
+    await tap(`training-draft-${draft.id}`);
+    await tap(`${ID}-skipped-${squat.id}-ignore`);
+    await tap(`${ID}-back`);
+    await alerts.press("Edytuj dalej");
+    expect(screen.getByTestId(`${ID}-title`)).toBeTruthy();
+
+    await tap(`${ID}-back`);
+    await alerts.press("Odrzuć zmiany");
+    await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
+    expect(alerts.titles()).toStrictEqual(["Odrzucić zmiany?", "Odrzucić zmiany?"]);
+  });
+
+  it("leaves a corrected draft without another question once it is discarded", async () => {
+    const memory = trainingInMemory({ drafts: [draft] });
+    const alerts = recordingAlerts();
+
+    await open(memory);
+    await tap(`${ID}-rpe-3`);
+    await tap(`${ID}-discard`);
+    await tap(`${ID}-discard-confirm`);
+    await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
+    expect(memory.removedSessions).toStrictEqual([draft.id]);
+    expect(alerts.titles()).toStrictEqual([]);
   });
 
   it("keeps the corrections when the draft is gone from the server", async () => {

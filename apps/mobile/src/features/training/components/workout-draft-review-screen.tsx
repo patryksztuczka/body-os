@@ -43,6 +43,7 @@ import { SessionFeelingCard } from "./session-feeling-card.tsx";
 import { failureReason } from "./training-failure.ts";
 import { PlannedWorkoutSkeleton } from "./training-skeleton.tsx";
 import { useSessionEdit } from "./use-session-edit.ts";
+import { useUnsavedGuard } from "./use-unsaved-guard.ts";
 
 const TEST_ID = "training-draft-review";
 
@@ -129,19 +130,20 @@ type DraftReviewProps = {
   readonly draft: StrengthSession;
   readonly catalog: ReadonlyArray<Exercise>;
   readonly onConfirmed: (confirmation: WorkoutConfirmation) => void;
-  readonly onDiscarded: () => void;
 };
 
-const DraftReview = ({ draft, catalog, onConfirmed, onDiscarded }: DraftReviewProps) => {
+const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
   const haptics = useHaptics();
   const [confirming, confirm] = useAtom(confirmWorkoutDraft, { mode: "promiseExit" });
   const [discarding, discard] = useAtom(removeStrengthSession, { mode: "promiseExit" });
 
-  const { edit, opened, toggle, open, complete, change } = useSessionEdit(() =>
+  const { edit, isChanged, opened, toggle, open, complete, change } = useSessionEdit(() =>
     editOfDraft(draft, catalog),
   );
 
-  const [skipped, setSkipped] = useState(() => skippedExercisesOf(draft));
+  const [skippedAtFirst] = useState(() => skippedExercisesOf(draft));
+  const [skipped, setSkipped] = useState(skippedAtFirst);
+  const { leave } = useUnsavedGuard(isChanged || skipped.length < skippedAtFirst.length);
   const [picking, setPicking] = useState<number | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const busy = confirming.waiting || discarding.waiting;
@@ -204,7 +206,7 @@ const DraftReview = ({ draft, catalog, onConfirmed, onDiscarded }: DraftReviewPr
     }
 
     haptics.success();
-    onDiscarded();
+    leave();
   };
 
   const cardOf = (exercise: EditedExercise) => {
@@ -222,6 +224,7 @@ const DraftReview = ({ draft, catalog, onConfirmed, onDiscarded }: DraftReviewPr
         {exercise.detected ? (
           <WatchMatch
             exercise={exercise}
+            catalog={catalog}
             onPick={() => setPicking(exercise.key)}
             onChange={change}
             testID={testID}
@@ -277,6 +280,7 @@ const DraftReview = ({ draft, catalog, onConfirmed, onDiscarded }: DraftReviewPr
           change((current) => ({ ...current, perceivedExertion }))
         }
         onNote={(note) => change((current) => ({ ...current, note }))}
+        disabled={busy}
         testID={TEST_ID}
       />
       {notice === undefined ? undefined : (
@@ -305,6 +309,7 @@ const DraftReview = ({ draft, catalog, onConfirmed, onDiscarded }: DraftReviewPr
       />
       <ExercisePickerSheet
         open={picking !== undefined}
+        title={m.training_picker_title_pick()}
         multiple={false}
         onPick={([exercise]) => {
           if (picking !== undefined && exercise !== undefined) {
@@ -352,12 +357,7 @@ export const WorkoutDraftReviewScreen = ({ route }: WorkoutDraftReviewScreenProp
               {() => {
                 if (opened !== undefined) {
                   return (
-                    <DraftReview
-                      draft={opened}
-                      catalog={known}
-                      onConfirmed={setConfirmation}
-                      onDiscarded={() => navigation.goBack()}
-                    />
+                    <DraftReview draft={opened} catalog={known} onConfirmed={setConfirmation} />
                   );
                 }
 

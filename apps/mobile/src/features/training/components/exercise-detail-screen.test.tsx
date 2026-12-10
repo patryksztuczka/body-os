@@ -23,7 +23,15 @@ const exercises = [garminBench, squat, customPress];
 const squatted = (id: number, day: string, load: number) =>
   strengthSessionOf(`00000000-0000-4000-a000-00000000004${id}`, {
     day: Day.make(day),
-    exercises: [{ exerciseId: squat.id, sets: [{ kind: "working", load, reps: 5, rir: 1 }] }],
+    exercises: [
+      {
+        exerciseId: squat.id,
+        sets: [
+          { kind: "warmUp", load: 50, reps: 8, rir: null },
+          { kind: "working", load, reps: 5, rir: 1 },
+        ],
+      },
+    ],
   });
 
 const before = squatted(1, "2026-11-02", 100);
@@ -78,7 +86,7 @@ describe("ExerciseDetailScreen", () => {
     expect(screen.getByTestId("training-exercise-detail-chart")).toBeTruthy();
     expect(
       (await screen.findByTestId(`training-exercise-detail-session-${before.id}-sets`)).textContent,
-    ).toBe("100 × 5 @ 1");
+    ).toBe("R 50 × 8, 100 × 5 @ 1");
 
     await tap(`training-exercise-detail-session-${before.id}`);
     expect(textOf("training-exercise-detail-e1rm-value")).toBe("120,0 kg");
@@ -124,9 +132,7 @@ describe("ExerciseDetailScreen", () => {
       },
     ]);
     await waitFor(() =>
-      expect(textOf("training-exercise-detail-mapping-value")).toBe(
-        "BENCH_PRESS / DUMBBELL_BENCH_PRESS",
-      ),
+      expect(textOf("training-exercise-detail-mapping-value")).toBe(garminBench.name),
     );
   });
 
@@ -165,9 +171,7 @@ describe("ExerciseDetailScreen", () => {
     await waitFor(() =>
       expect(textOf("training-exercise-detail-name")).toBe("Przysiad ze sztangą (własne)"),
     );
-    expect(textOf("training-exercise-detail-mapping-value")).toBe(
-      "BENCH_PRESS / DUMBBELL_BENCH_PRESS",
-    );
+    expect(textOf("training-exercise-detail-mapping-value")).toBe(garminBench.name);
   });
 
   it("says why the api refused an equivalent", async () => {
@@ -190,10 +194,10 @@ describe("ExerciseDetailScreen", () => {
     const memory = trainingInMemory({ exercises, aliases: [alias] });
 
     await open(squat, memory);
-    await screen.findByText("SQUAT");
+    await screen.findByText("Squat");
     await tap(`training-exercise-detail-alias-remove-${alias.id}`);
 
     expect(memory.removedAliases).toStrictEqual([alias.id]);
-    await waitFor(() => expect(screen.queryByText("SQUAT")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Squat")).toBeNull());
   });
 });

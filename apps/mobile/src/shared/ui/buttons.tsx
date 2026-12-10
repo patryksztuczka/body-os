@@ -18,7 +18,9 @@ export const PrimaryButton = ({ label, onPress, testID, disabled = false }: Butt
     accessibilityState={{ disabled }}
     testID={testID}
   >
-    <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">{label}</Text>
+    <Text className="font-sans-medium text-center text-[14px] leading-5 text-ink-on-haze">
+      {label}
+    </Text>
   </Pressable>
 );
 
@@ -45,6 +47,8 @@ export const QuietButton = ({
     accessibilityState={{ disabled }}
     testID={testID}
   >
-    <Text className="font-sans-medium text-[14px] leading-5 text-ink-primary">{label}</Text>
+    <Text className="font-sans-medium text-center text-[14px] leading-5 text-ink-primary">
+      {label}
+    </Text>
   </Pressable>
 );

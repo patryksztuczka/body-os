@@ -276,7 +276,13 @@ const MoveStep = ({
     >
       <Card>
         <Typography variant="label">{workout.title}</Typography>
-        <DayField day={day} today={today} onChange={setDay} testID={`${TEST_ID}-day`} />
+        <DayField
+          day={day}
+          earliest={today}
+          today={today}
+          onChange={setDay}
+          testID={`${TEST_ID}-day`}
+        />
       </Card>
       <ScopeField workout={workout} scope={scope} onChange={setScope} />
     </TrainingSheet>

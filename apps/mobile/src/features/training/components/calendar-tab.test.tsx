@@ -9,10 +9,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
-import { shiftDay, shiftMonth, weekStartOf } from "../calendar.ts";
+import { longDayLabel, shiftDay, shiftMonth, weekStartOf } from "../calendar.ts";
 import {
   bench,
   plannedWorkoutOf,
+  pullUp,
   squat,
   strengthSessionOf,
   templateOf,
@@ -168,13 +169,8 @@ describe("CalendarTab", () => {
     await tap(`training-plan-template-${upper.id}`);
     await tap("training-plan-day-next");
     await tap("training-plan-repeat-weekly");
-    type("training-plan-until", "kiedyś");
-    await tap("training-plan-save");
-    expect(textOf("training-plan-notice")).toBe(
-      "Podaj datę końca RRRR-MM-DD, najwyżej rok po pierwszym treningu.",
-    );
-
     await tap("training-plan-until-4");
+    expect(textOf("training-plan-until")).toBe(longDayLabel(shiftDay(tomorrow, 21)));
     await tap("training-plan-save");
 
     expect(memory.planned).toStrictEqual([
@@ -183,13 +179,87 @@ describe("CalendarTab", () => {
         title: "Góra A",
         templateId: upper.id,
         exercises: [benchTarget],
-        repeat: { pattern: "weekly", until: shiftDay(tomorrow, 28) },
+        repeat: { pattern: "weekly", until: shiftDay(tomorrow, 21) },
       },
     ]);
     expect(await screen.findByText("Start na telefonie")).toBeTruthy();
     expect(screen.getByTestId(`training-day-${tomorrow}`).getAttribute("aria-selected")).toBe(
       "true",
     );
+  });
+
+  it("moves the end of a repeat with the first day until an end day is picked", async () => {
+    const memory = trainingInMemory({ templates: [upper] });
+
+    renderCalendar(memory);
+    await tap("training-day-plan");
+    await tap(`training-plan-template-${upper.id}`);
+    await tap("training-plan-repeat-weekly");
+    expect(textOf("training-plan-until")).toBe(longDayLabel(shiftDay(today, 49)));
+    await tap("training-plan-day-week-later");
+    expect(textOf("training-plan-until")).toBe(longDayLabel(shiftDay(today, 56)));
+
+    await tap("training-plan-until-next");
+    expect(screen.getByTestId("training-plan-until-8").getAttribute("aria-checked")).toBe("false");
+    await tap("training-plan-day-today");
+    await tap("training-plan-save");
+
+    expect(memory.planned).toMatchObject([
+      { day: today, repeat: { pattern: "weekly", until: shiftDay(today, 57) } },
+    ]);
+  });
+
+  it("refuses a repeat longer than a year", async () => {
+    const memory = trainingInMemory({ templates: [upper] });
+
+    renderCalendar(memory);
+    await tap("training-day-plan");
+    await tap(`training-plan-template-${upper.id}`);
+    await tap("training-plan-repeat-weekly");
+    await tap("training-plan-until-12");
+
+    for (let week = 12; week <= 53; week += 1) await tap("training-plan-until-week-later");
+
+    await tap("training-plan-save");
+    expect(textOf("training-plan-notice")).toBe(
+      "Powtarzaj najwyżej przez rok od pierwszego treningu.",
+    );
+    expect(memory.planned).toStrictEqual([]);
+  });
+
+  it("starts from nothing after Od zera and keeps what is typed then", async () => {
+    renderCalendar(trainingInMemory({ templates: [upper] }));
+    await tap("training-day-plan");
+    await tap(`training-plan-template-${upper.id}`);
+    expect(screen.getByTestId("training-plan-exercise-1-open")).toBeTruthy();
+
+    await tap("training-plan-from-scratch");
+    expect(screen.getByTestId("training-plan-title")).toHaveProperty("value", "");
+    expect(screen.queryByTestId("training-plan-exercise-1-open")).toBeNull();
+
+    type("training-plan-title", "Nogi");
+    await tap("training-plan-from-scratch");
+    expect(screen.getByTestId("training-plan-title")).toHaveProperty("value", "Nogi");
+  });
+
+  it("names bodyweight instead of 0 kg and adds the extra Load to it", async () => {
+    const pullUps = { ...benchTarget, exerciseId: pullUp.id };
+
+    const bodyweight = plannedWorkoutOf("00000000-0000-4000-b000-000000000004", {
+      day: today,
+      title: "Plecy",
+      exercises: [
+        { ...pullUps, suggestedLoadKg: 0 },
+        { ...pullUps, suggestedLoadKg: 10 },
+      ],
+    });
+
+    renderCalendar(trainingInMemory({ exercises: [pullUp], plannedWorkouts: [bodyweight] }));
+
+    expect((await screen.findByTestId(`${card(bodyweight)}-exercise-1-load`)).textContent).toBe(
+      "Masa ciała",
+    );
+    expect(textOf(`${card(bodyweight)}-exercise-2-load`)).toBe("+10\u00A0kg");
   });
 
   it("plans a workout from scratch with Exercises from the picker", async () => {

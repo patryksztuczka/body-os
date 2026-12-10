@@ -16,6 +16,7 @@ type RatingGridProps = {
   readonly onPick: (rating: Option.Option<number>) => void;
   readonly title: string;
   readonly labelOf: (rating: string) => string;
+  readonly disabled: boolean;
   readonly testID: string;
 };
 
@@ -26,6 +27,7 @@ export const RatingGrid = ({
   onPick,
   title,
   labelOf,
+  disabled,
   testID,
 }: RatingGridProps) => {
   const haptics = useHaptics();
@@ -46,14 +48,16 @@ export const RatingGrid = ({
               <Pressable
                 key={rating}
                 className={cn(
-                  "h-11 flex-1 items-center justify-center rounded-full active:opacity-80",
+                  "h-11 flex-1 items-center justify-center rounded-full active:opacity-80 disabled:opacity-50",
                   isPicked ? "bg-tint-primary" : "bg-surface-quiet",
                 )}
                 onPress={() => {
                   haptics.selection();
                   onPick(isPicked ? Option.none() : Option.some(rating));
                 }}
+                disabled={disabled}
                 accessibilityRole="radio"
+                accessibilityState={{ disabled }}
                 aria-checked={isPicked}
                 accessibilityLabel={labelOf(decimalText(rating))}
                 testID={`${testID}-${rating}`}

@@ -21,6 +21,7 @@ type SessionFeelingCardProps = {
   readonly note: string;
   readonly onPerceivedExertion: (perceivedExertion: Option.Option<PerceivedExertion>) => void;
   readonly onNote: (note: string) => void;
+  readonly disabled: boolean;
   readonly testID: string;
 };
 
@@ -29,6 +30,7 @@ export const SessionFeelingCard = ({
   note,
   onPerceivedExertion,
   onNote,
+  disabled,
   testID,
 }: SessionFeelingCardProps) => (
   <Card>
@@ -43,6 +45,7 @@ export const SessionFeelingCard = ({
       onPick={onPerceivedExertion}
       title={m.training_rpe()}
       labelOf={(rpe) => m.training_rpe_label({ rpe })}
+      disabled={disabled}
       testID={`${testID}-rpe`}
     />
     <Typography variant="label">{m.training_session_note()}</Typography>
@@ -51,6 +54,7 @@ export const SessionFeelingCard = ({
       placeholderTextColorClassName="accent-ink-secondary"
       value={note}
       onChangeText={onNote}
+      editable={!disabled}
       placeholder={m.training_session_note_placeholder()}
       accessibilityLabel={m.training_session_note()}
       maxLength={SESSION_NOTE_MAX_LENGTH}

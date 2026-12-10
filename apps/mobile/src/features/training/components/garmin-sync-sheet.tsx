@@ -12,9 +12,10 @@ import type {
   TrainingSyncSettings,
 } from "@body-os/domain/training/sync-settings";
 import type { WatchPullSummary, WatchPushSummary } from "@body-os/domain/training/watch-sync";
-import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { Exit } from "effect";
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { Exit, Option } from "effect";
 import type { Cause } from "effect";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 import { Switch, View } from "react-native";
 
@@ -39,7 +40,7 @@ const TEST_ID = "training-sync";
 
 const HORIZONS = [7, 14, 21, 28] as const;
 
-const pushStatus = ({ pushed, failed }: WatchPushSummary): Status => {
+const pushStatus = ({ pushed, failed }: WatchPushSummary, nothingPlanned: boolean): Status => {
   const sent = plural(pushed, {
     one: m.training_sync_pushed_one,
     few: m.training_sync_pushed_few,
@@ -50,7 +51,12 @@ const pushStatus = ({ pushed, failed }: WatchPushSummary): Status => {
     return { tone: "alert", text: m.training_sync_pushed_partly({ sent, failed }) };
   }
 
-  return { tone: "ok", text: pushed === 0 ? m.training_sync_pushed_none() : sent };
+  if (pushed > 0) return { tone: "ok", text: sent };
+
+  return {
+    tone: "ok",
+    text: nothingPlanned ? m.training_sync_pushed_empty() : m.training_sync_pushed_none(),
+  };
 };
 
 const pullStatus = ({ drafts }: WatchPullSummary): Status => ({
@@ -72,10 +78,12 @@ const syncFailure = (cause: Cause.Cause<TrainingFailure>): Status => ({
 
 const PreferencesCard = ({
   preferences,
+  disabled,
   onChange,
   status,
 }: {
   readonly preferences: TrainingSyncPreferences;
+  readonly disabled: boolean;
   readonly onChange: (preferences: TrainingSyncPreferences) => void;
   readonly status: Status | undefined;
 }) => (
@@ -90,6 +98,7 @@ const PreferencesCard = ({
         onValueChange={(autoPushEnabled) =>
           onChange({ autoPushEnabled, horizonDays: preferences.horizonDays })
         }
+        disabled={disabled}
         trackColor={{ true: palette.tintPrimary }}
         accessibilityRole="switch"
         accessibilityLabel={m.training_sync_auto()}
@@ -104,6 +113,7 @@ const PreferencesCard = ({
           label={m.training_sync_days({ days: horizonDays })}
           picked={preferences.horizonDays === horizonDays}
           onPress={() => onChange({ autoPushEnabled: preferences.autoPushEnabled, horizonDays })}
+          disabled={disabled}
           testID={`${TEST_ID}-horizon-${horizonDays}`}
         />
       ))}
@@ -155,6 +165,11 @@ const UpcomingSkeleton = () => (
   </Card>
 );
 
+const upcomingRange = (today: Day, horizonDays: number) =>
+  plannedWorkouts(`${today}:${shiftDay(today, horizonDays - 1)}`);
+
+const isUpcoming = ({ status }: PlannedWorkout) => status === "planned";
+
 const Upcoming = ({
   today,
   horizonDays,
@@ -162,14 +177,14 @@ const Upcoming = ({
   readonly today: Day;
   readonly horizonDays: number;
 }) => {
-  const range = plannedWorkouts(`${today}:${shiftDay(today, horizonDays - 1)}`);
+  const range = upcomingRange(today, horizonDays);
   const result = useAtomValue(range);
   const retry = useAtomRefresh(range);
 
   return (
     <Loaded result={result} onRetry={retry} placeholder={<UpcomingSkeleton />}>
       {(workouts) => {
-        const upcoming = workouts.filter(({ status }) => status === "planned");
+        const upcoming = workouts.filter(isUpcoming);
 
         return (
           <Card className="gap-2" testID={`${TEST_ID}-upcoming`}>
@@ -192,19 +207,19 @@ const Upcoming = ({
 const SyncSettings = ({
   settings,
   today,
+  disabled,
 }: {
   readonly settings: TrainingSyncSettings;
   readonly today: Day;
+  readonly disabled: boolean;
 }) => {
   const haptics = useHaptics();
-  const [saving, save] = useAtom(updateSyncSettings, { mode: "promiseExit" });
+  const save = useAtomSet(updateSyncSettings, { mode: "promiseExit" });
   const [chosen, setChosen] = useState<TrainingSyncPreferences | undefined>(undefined);
   const [status, setStatus] = useState<Status | undefined>(undefined);
   const preferences = chosen ?? settings;
 
   const change = async (next: TrainingSyncPreferences) => {
-    if (saving.waiting) return;
-
     setStatus(undefined);
     setChosen(next);
 
@@ -229,6 +244,7 @@ const SyncSettings = ({
     <>
       <PreferencesCard
         preferences={preferences}
+        disabled={disabled}
         onChange={(next) => void change(next)}
         status={status}
       />
@@ -254,6 +270,8 @@ const SyncSkeleton = () => (
   </View>
 );
 
+const nothingLoaded: ReturnType<typeof plannedWorkouts> = Atom.make(AsyncResult.initial());
+
 type GarminSyncProps = { readonly today: Day; readonly onClose: () => void };
 
 const GarminSync = ({ today, onClose }: GarminSyncProps) => {
@@ -263,7 +281,20 @@ const GarminSync = ({ today, onClose }: GarminSyncProps) => {
   const [pushing, push] = useAtom(pushWorkoutsToWatch, { mode: "promiseExit" });
   const [pulling, pull] = useAtom(syncTrainingFromWatch, { mode: "promiseExit" });
   const [status, setStatus] = useState<Status | undefined>(undefined);
-  const busy = pushing.waiting || pulling.waiting;
+  const saving = useAtomValue(updateSyncSettings);
+  const busy = saving.waiting || pushing.waiting || pulling.waiting;
+
+  const upcoming = useAtomValue(
+    Option.match(AsyncResult.value(settings), {
+      onNone: () => nothingLoaded,
+      onSome: ({ horizonDays }) => upcomingRange(today, horizonDays),
+    }),
+  );
+
+  const nothingPlanned = Option.exists(
+    AsyncResult.value(upcoming),
+    (workouts) => !workouts.some(isUpcoming),
+  );
 
   const report = (next: Status) => {
     if (next.tone === "ok") haptics.success();
@@ -277,7 +308,7 @@ const GarminSync = ({ today, onClose }: GarminSyncProps) => {
     report(
       Exit.match(await push({ day: today }), {
         onFailure: syncFailure,
-        onSuccess: pushStatus,
+        onSuccess: (summary) => pushStatus(summary, nothingPlanned),
       }),
     );
   };
@@ -317,7 +348,7 @@ const GarminSync = ({ today, onClose }: GarminSyncProps) => {
       testID={`${TEST_ID}-sheet`}
     >
       <Loaded result={settings} onRetry={retry} placeholder={<SyncSkeleton />}>
-        {(loaded) => <SyncSettings settings={loaded} today={today} />}
+        {(loaded) => <SyncSettings settings={loaded} today={today} disabled={busy} />}
       </Loaded>
     </TrainingSheet>
   );

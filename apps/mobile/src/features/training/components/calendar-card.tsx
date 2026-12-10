@@ -5,7 +5,6 @@ import { Pressable, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
-import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
@@ -130,15 +129,17 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
   return (
     <Card className="gap-2 px-4 pt-4 pb-3" testID="training-calendar">
       <View className="flex-row items-center">
-        <IconButton
-          icon="back"
-          onPress={() => shift(-1)}
-          accessibilityLabel={
-            expanded ? m.training_calendar_previous_month() : m.training_calendar_previous_week()
-          }
-          tone="plain"
-          testID="training-calendar-previous"
-        />
+        <View className="-ml-3">
+          <IconButton
+            icon="back"
+            onPress={() => shift(-1)}
+            accessibilityLabel={
+              expanded ? m.training_calendar_previous_month() : m.training_calendar_previous_week()
+            }
+            tone="plain"
+            testID="training-calendar-previous"
+          />
+        </View>
         <Typography
           variant="label"
           numeric
@@ -156,11 +157,24 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
           tone="plain"
           testID="training-calendar-next"
         />
+        {selected === today ? undefined : (
+          <View className="mr-1">
+            <Chip
+              label={m.training_calendar_today()}
+              picked={false}
+              onPress={() => onSelect(today)}
+              role="button"
+              compact
+              testID="training-calendar-today"
+            />
+          </View>
+        )}
         <Chip
           label={m.training_calendar_month()}
           picked={expanded}
           onPress={() => setExpanded(!expanded)}
           role="checkbox"
+          compact
           testID="training-calendar-month"
         />
       </View>
@@ -204,13 +218,6 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
           ))}
         </View>
       ) : undefined}
-      {selected === today ? undefined : (
-        <QuietButton
-          label={m.training_calendar_today()}
-          onPress={() => select(today)}
-          testID="training-calendar-today"
-        />
-      )}
     </Card>
   );
 };

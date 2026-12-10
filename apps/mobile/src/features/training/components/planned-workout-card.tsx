@@ -10,7 +10,6 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
-import { decimalText } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { HeroCard } from "../../../shared/ui/card.tsx";
@@ -18,14 +17,16 @@ import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { longDayLabel } from "../calendar.ts";
-import { exerciseNameOf, repsText } from "../labels.ts";
+import { exerciseNameOf, plannedLoadText, repsText } from "../labels.ts";
 import { canBeSent, isHeavierThanLast, workoutBadges } from "../planned-workouts.ts";
+import { isBodyweight } from "../session-draft.ts";
 import { Badge, StatusLine } from "./controls.tsx";
 import type { Status } from "./controls.tsx";
 import { failureReason, watchRefusalReason } from "./training-failure.ts";
 
 type PlannedExerciseRowProps = {
   readonly name: string;
+  readonly bodyweight: boolean;
   readonly planned: PlannedWorkout["exercises"][number];
   readonly suggestedLoadKg: number | null;
   readonly heavier: boolean;
@@ -34,6 +35,7 @@ type PlannedExerciseRowProps = {
 
 const PlannedExerciseRow = ({
   name,
+  bodyweight,
   planned,
   suggestedLoadKg,
   heavier,
@@ -58,12 +60,12 @@ const PlannedExerciseRow = ({
           className={heavier ? "text-status-ok" : "text-ink-primary"}
           accessibilityLabel={
             heavier
-              ? m.training_planned_load_up({ load: decimalText(suggestedLoadKg) })
-              : m.training_kg({ load: decimalText(suggestedLoadKg) })
+              ? m.training_planned_load_up({ load: plannedLoadText(suggestedLoadKg, bodyweight) })
+              : plannedLoadText(suggestedLoadKg, bodyweight)
           }
           testID={`${testID}-load${heavier ? "-up" : ""}`}
         >
-          {m.training_kg({ load: decimalText(suggestedLoadKg) })}
+          {plannedLoadText(suggestedLoadKg, bodyweight)}
         </Typography>
       </View>
     )}
@@ -126,6 +128,8 @@ export const PlannedWorkoutCard = ({
       ? { tone: "alert", text: watchRefusalReason(workout.syncError) }
       : undefined;
 
+  const shownStatus = isPlanned ? (status ?? refusal) : undefined;
+
   return (
     <HeroCard className="gap-3" testID={testID}>
       <View className="gap-1.5">
@@ -145,44 +149,51 @@ export const PlannedWorkoutCard = ({
         )}
       </View>
       <View className={cn(workout.status === "skipped" ? "opacity-50" : undefined)}>
-        {workout.exercises.map((planned, index) => (
-          <PlannedExerciseRow
-            key={`${planned.exerciseId}-${index}`}
-            name={exerciseNameOf(Option.fromUndefinedOr(byId.get(planned.exerciseId)))}
-            planned={planned}
-            suggestedLoadKg={isPlanned ? planned.suggestedLoadKg : null}
-            heavier={isPlanned && isHeavierThanLast(planned, recentSessions)}
-            testID={`${testID}-exercise-${index + 1}`}
-          />
-        ))}
+        {workout.exercises.map((planned, index) => {
+          const exercise = Option.fromUndefinedOr(byId.get(planned.exerciseId));
+
+          return (
+            <PlannedExerciseRow
+              key={`${planned.exerciseId}-${index}`}
+              name={exerciseNameOf(exercise)}
+              bodyweight={Option.exists(exercise, isBodyweight)}
+              planned={planned}
+              suggestedLoadKg={isPlanned ? planned.suggestedLoadKg : null}
+              heavier={isPlanned && isHeavierThanLast(planned, recentSessions)}
+              testID={`${testID}-exercise-${index + 1}`}
+            />
+          );
+        })}
       </View>
-      {isPlanned ? (
-        <>
+      <View className="gap-2">
+        {isPlanned ? (
           <PrimaryButton
             label={m.training_planned_start()}
             onPress={onStart}
             testID={`${testID}-start`}
           />
-          <StatusLine status={status ?? refusal} testID={`${testID}-status`} />
-        </>
-      ) : undefined}
-      <View className="flex-row gap-2">
-        {canBeSent(workout, today) ? (
-          <View className="flex-1">
+        ) : undefined}
+        {shownStatus === undefined ? undefined : (
+          <StatusLine status={shownStatus} testID={`${testID}-status`} />
+        )}
+        <View className="flex-row gap-2">
+          {canBeSent(workout, today) ? (
+            <View className="flex-1">
+              <QuietButton
+                label={pushing.waiting ? m.training_sync_pushing() : m.training_planned_send()}
+                onPress={() => void send()}
+                disabled={pushing.waiting}
+                testID={`${testID}-send`}
+              />
+            </View>
+          ) : undefined}
+          <View className={canBeSent(workout, today) ? "shrink-0" : "flex-1"}>
             <QuietButton
-              label={pushing.waiting ? m.training_sync_pushing() : m.training_planned_send()}
-              onPress={() => void send()}
-              disabled={pushing.waiting}
-              testID={`${testID}-send`}
+              label={m.training_planned_options()}
+              onPress={onOptions}
+              testID={`${testID}-options`}
             />
           </View>
-        ) : undefined}
-        <View className={canBeSent(workout, today) ? "shrink-0" : "flex-1"}>
-          <QuietButton
-            label={m.training_planned_options()}
-            onPress={onOptions}
-            testID={`${testID}-options`}
-          />
         </View>
       </View>
     </HeroCard>

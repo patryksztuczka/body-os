@@ -11,6 +11,7 @@ import type {
   TemplateNotFoundError,
 } from "@body-os/domain/training/training.errors";
 import {
+  Array as Arr,
   Context,
   Data,
   DateTime,
@@ -74,12 +75,13 @@ export const answeredInTime = <A, E>(effect: Effect.Effect<A, E>) =>
       Effect.fail(new TrainingUnavailableError({ reason: "The api did not answer in time." })),
   });
 
-const isLoggedAlready = (client: TrainingClientApi, { day, startedAt }: NewStrengthSession) =>
+const findLogged = (client: TrainingClientApi, { day, startedAt }: NewStrengthSession) =>
   startedAt === undefined
-    ? Effect.succeed(false)
+    ? Effect.succeedNone
     : answeredInTime(client.getTrainingLoad(Option.some(day))).pipe(
         Effect.map(({ recentSessions }) =>
-          recentSessions.some(
+          Arr.findFirst(
+            recentSessions,
             (logged) =>
               logged.startedAt !== null && DateTime.Equivalence(logged.startedAt, startedAt),
           ),
@@ -99,9 +101,13 @@ const logWithoutLostPlans = (
     }),
   );
 
-const uploadOnce = (client: TrainingClientApi, session: NewStrengthSession) =>
-  Effect.flatMap(isLoggedAlready(client, session), (logged) =>
-    logged ? Effect.void : Effect.asVoid(logWithoutLostPlans(client, session)),
+const logOnce = (client: TrainingClientApi, session: NewStrengthSession) =>
+  Effect.flatMap(
+    findLogged(client, session),
+    Option.match({
+      onNone: () => logWithoutLostPlans(client, session),
+      onSome: Effect.succeed,
+    }),
   );
 
 const reasonOf = (error: LogError) =>
@@ -121,7 +127,7 @@ export const flushPendingSessionWrites = Effect.fnUntraced(function* (
   let uploaded = 0;
 
   for (const { seq, session } of yield* store.listPendingSessionWrites) {
-    const sent = yield* Effect.result(uploadOnce(client, session));
+    const sent = yield* Effect.result(logOnce(client, session));
 
     if (Result.isSuccess(sent)) {
       yield* store.removePendingSessionWrite(seq);
@@ -173,9 +179,12 @@ export const SessionUploadsLayer = Layer.effect(
       Effect.gen(function* () {
         if (!(yield* Ref.get(connected))) return yield* queue(session);
 
-        return yield* logWithoutLostPlans(client, session).pipe(
+        return yield* logOnce(client, session).pipe(
           Effect.map((logged): SessionUpload => SessionUpload.Logged({ session: logged })),
-          Effect.catchTag("TrainingUnavailableError", () => queue(session)),
+          Effect.catchTags({
+            TrainingUnavailableError: () => queue(session),
+            TrainingProtocolError: () => queue(session),
+          }),
         );
       });
 

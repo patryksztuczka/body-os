@@ -7,11 +7,11 @@ Trening (`id="tab-training"`, on the `dusk` haze) opens on `id="training-screen"
 - **Recovery signal**: a glass banner from `GET /api/diagnostics/cockpit`. Its id carries the tone: `training-recovery-quiet` when the watch has no data for today, `training-recovery-ok`, or `training-recovery-watch` / `training-recovery-alert` with "Utrzymaj ciężar, zrób o 25–30% mniej serii roboczych." and the lead Finding's recommendation.
   With a lowered signal and a Planned Workout today it also has `id="training-recovery-adjust"`.
 
-- **Notices**: one `id="training-draft-<id>"` row per Workout Draft (opens `id="training-draft-review"`), `id="training-resume"` while a workout runs (opens `id="training-session"`), `id="training-saved"` after a session, and `id="training-pending"` while sessions wait on the phone, with `training-pending-rejected-<seq>` for each one the api refused.
+- **Notices**: one `id="training-draft-<id>"` row per Workout Draft (opens `id="training-draft-review"`), `id="training-resume"` while a workout runs (opens `id="training-session"`), `id="training-saved"` after a session, and `id="training-pending"` while sessions wait on the phone, with `training-pending-rejected-<seq>` for each one the api refused: the cause is in `-reason`, and `-remove` asks in an alert before it deletes the session from the phone. `id="training-saved-plan"` with `training-saved-plan-refresh` shows while the plan comes from the copy on the phone.
 - **Tabs**: `id="training-tabs-calendar"`, `id="training-tabs-templates"`, `id="training-tabs-exercises"`.
 - **Zegarek** (`id="training-sync-open"`) opens `id="training-sync-sheet"`: `training-sync-auto`, `training-sync-horizon-<days>`, `training-sync-push`, `training-sync-pull`, the outcome in `training-sync-notice`.
 
-**Kalendarz** has the week (`id="training-calendar"`, `training-day-<YYYY-MM-DD>`, `training-calendar-previous`, `-next`, `-month`, `-today`), a card per Planned Workout, "Zaplanuj trening" (`id="training-day-plan"`), "Trening bez planu" (`id="training-ad-hoc-start"`), the Weekly Volume (`id="training-volume"`) and Ostatnie treningi (`id="training-recent"`, a row `training-recent-<id>` opens `id="training-session-detail"`). A Planned Workout card is `id="training-planned-<id>"` with `-start`, `-send`, `-options` and `-status`. Options open `id="training-day-actions-sheet"`: `training-day-actions-move`, `-edit`, `-lighter`, `-skip`, `-restore`, `-remove`, then `-scope-single`, `-scope-following` and `-submit`.
+**Kalendarz** has the week (`id="training-calendar"`, `training-day-<YYYY-MM-DD>`, `training-calendar-previous`, `-next`, `-month`, `-today`), a card per Planned Workout, "Zaplanuj trening" (`id="training-day-plan"`), "Trening bez planu" (`id="training-ad-hoc-start"`, also there when the plan cannot be loaded), the Weekly Volume (`id="training-volume"`) and Ostatnie treningi (`id="training-recent"`, a row `training-recent-<id>` opens `id="training-session-detail"`). A Planned Workout card is `id="training-planned-<id>"` with `-start`, `-send`, `-options` and `-status`. Options open `id="training-day-actions-sheet"`: `training-day-actions-move`, `-edit`, `-lighter`, `-skip`, `-restore`, `-remove`, then `-scope-single`, `-scope-following` and `-submit`.
 
 **Szablony** has "Nowy szablon" (`id="training-template-new"`) and a card per Template: `training-template-start-<id>`, `-plan-<id>`, `-edit-<id>`, `-remove-<id>`, then `-remove-confirm-<id>`.
 
@@ -26,6 +26,7 @@ A started session is a full screen over the tabs (`id="training-session"`). The 
 | Confirm tile (checkbox)            | `id="training-set-<exercise>-<set>-tile"`                                                                   |
 | Load, reps                         | `id="training-set-<e>-<s>-load"`, `id="training-set-<e>-<s>-reps"`                                          |
 | Options, then RIR                  | `id="training-set-<e>-<s>-more"`, `id="training-set-<e>-<s>-rir-<n>"` (the chosen one again clears it)      |
+| Target RIR, a hint only            | `id="training-set-<e>-<s>-rir-target"`                                                                      |
 | Warm-up, remove the Set            | `id="training-set-<e>-<s>-warm-up"`, `id="training-set-<e>-<s>-remove"`                                     |
 | Add a Set, add an Exercise         | `id="training-exercise-<n>-add-set"`, `id="training-session-add-exercise"`                                  |
 | Rest timer                         | `id="training-rest"`, `training-rest-left`, `-less`, `-more`, `-skip`                                       |
@@ -34,11 +35,11 @@ A started session is a full screen over the tabs (`id="training-session"`). The 
 | Filled Sets that are not confirmed | `id="training-session-unconfirmed"`: `training-session-confirm-all`, `-save-confirmed`, `-unconfirmed-back` |
 | Discard                            | `id="training-session-discard"`, then `-discard-confirm` or `-discard-cancel`                               |
 
-An empty Load or reps takes the Previous Performance of the same Set (its placeholder) when the tile is tapped. Only confirmed Sets are saved.
+An empty Load or reps takes its placeholder when the tile is tapped: the Previous Performance of the same Set, or the target. A bodyweight Exercise suggests 0 kg. An Exercise set to "Bez timera" starts no rest, and one added during the workout rests 90 s. Only confirmed Sets are saved.
 
 **Draft review** (`id="training-draft-review"`) has `-issues`, the section `-attention` and the folded `-matched`. Exercise `n` is `-exercise-<n>` with `-toggle`, `-pick`, `-remember`, `-set-<s>-load`, `-add-set` and `-remove`. A planned Exercise the watch did not record is `-skipped-<exerciseId>` with `-add` and `-ignore`. Below are `-rpe-<n>`, `-note`, `-confirm` and `-discard`. Confirming shows `id="training-confirmation"` with `training-confirmation-<exerciseId>-e1rm`, `-delta`, `-next`, and `training-confirmation-done`.
 
-**Session detail** (`id="training-session-detail"`) has `-title`, `-when`, `-source`, `-exertion`, `-exercise-<n>-open`, `-edit` and `-delete`. Editing uses the same Exercise ids as the draft review, with `-add-exercise`, `-save` and `-cancel`.
+**Session detail** (`id="training-session-detail"`) has `-title`, `-when`, `-source`, `-exertion`, `-exercise-<n>-open`, `-edit` and `-delete`. Editing uses the same Exercise ids as the draft review, with `-add-exercise`, `-save` and `-cancel`. Leaving the editor or the draft review with unsaved changes asks "Odrzucić zmiany?" in an alert.
 
 Code: `apps/mobile/src/features/training/`, `packages/client-runtime/src/training/`.
 
@@ -53,8 +54,8 @@ Code: `apps/mobile/src/features/training/`, `packages/client-runtime/src/trainin
 6. Relaunch. The Weekly Volume and Ostatnie treningi still show the session.
 7. Start the Template again: each Exercise reads "Poprzednio <day>: …" and the fields show those values as placeholders. Discard with `training-session-discard` and `training-session-discard-confirm`.
 8. Start the Template, confirm a Set and relaunch: `training-resume` shows the running workout, and opens it with that Set confirmed.
-9. Stop the api, tap `training-session-finish`: "Trening zapisany na telefonie" appears. Start the api again: within about a minute `.dev/logs/api.log` shows one `POST /api/training/strength-sessions`.
-10. Tap `training-template-plan-<id>`, pick "Co tydzień" and save. The calendar opens on that day with the card, and the month shows a dot each week. Move one with `training-day-actions-move`.
+9. Stop the api, tap `training-session-finish`: "Trening zapisany na telefonie" appears. Start the api again: within about a minute `.dev/logs/api.log` shows one `POST /api/training/strength-sessions`. Relaunch with the api stopped: `training-saved-plan` shows and the Template still starts.
+10. Tap `training-template-plan-<id>`, pick "Co tydzień" and "+4 tyg.", and save: the series has 4 Planned Workouts. The end day is `training-plan-until` with `-previous`, `-next` and `-week-later`. The calendar opens on that day with the card, and the month shows a dot each week. Move one with `training-day-actions-move`.
 11. Open an Exercise you logged twice: its chart moves the value when you touch a point or a row under "Ostatnie serie".
 12. Open Zegarek and tap `training-sync-push`. The demo user has no Garmin account, so it says Garmin does not answer. Never run this step as a user with a linked Garmin account: it writes to their calendar.
 13. Open a session from Ostatnie treningi. Tap `training-session-detail-edit`, change a Set and save: the detail shows the new Set. Delete it with `training-session-detail-delete` and `-delete-confirm`: the Weekly Volume drops.

@@ -1,3 +1,4 @@
+import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
 import type { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
@@ -11,13 +12,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
-import { dayOf, localNow } from "../../../shared/local-now.ts";
+import { localDayOf } from "../../../shared/local-now.ts";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { HazeBackground } from "../../../shared/ui/haze-background.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { activeSession, finishedSession } from "../api/active-session.atoms.ts";
 import { secondsSince } from "../api/session-clock.atoms.ts";
+import type { SessionUpload } from "../api/session-uploads.ts";
 import { finishStrengthSession } from "../api/training-storage.atoms.ts";
 import { clockText, plural } from "../labels.ts";
 import {
@@ -33,9 +35,9 @@ import {
   newStrengthSessionFrom,
   removeExercise,
   removeSet,
+  restAfterSet,
   setPerceivedExertion,
   setSessionNote,
-  startRestTimer,
   suggestionFor,
   unconfirmedFilledSetCount,
 } from "../session-draft.ts";
@@ -47,8 +49,7 @@ import { GlassBackButton } from "./glass-back-button.tsx";
 import { RestTimerBanner } from "./rest-timer-banner.tsx";
 import { SessionFeelingCard } from "./session-feeling-card.tsx";
 import { failureReason } from "./training-failure.ts";
-
-const DEFAULT_REST_SECONDS = 90;
+import type { TrainingFailure } from "./training-failure.ts";
 
 const ElapsedTime = ({ startedAt }: { readonly startedAt: DateTime.Utc }) => {
   const seconds = useAtomValue(secondsSince(DateTime.toEpochMillis(startedAt)));
@@ -128,18 +129,23 @@ const UnconfirmedPanel = ({
   </Card>
 );
 
+type Finish = (session: NewStrengthSession) => Promise<Exit.Exit<SessionUpload, TrainingFailure>>;
+
 const SessionFooter = ({
   draft,
+  saving,
+  onSave,
   onChange,
   onEnd,
 }: {
   readonly draft: SessionDraft;
+  readonly saving: boolean;
+  readonly onSave: Finish;
   readonly onChange: (change: (draft: SessionDraft) => SessionDraft) => void;
   readonly onEnd: () => void;
 }) => {
   const haptics = useHaptics();
   const setFinished = useAtomSet(finishedSession);
-  const [saving, save] = useAtom(finishStrengthSession, { mode: "promiseExit" });
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const unconfirmed = unconfirmedFilledSetCount(draft);
@@ -150,8 +156,11 @@ const SessionFooter = ({
   };
 
   const finish = async (finished: SessionDraft) => {
-    const now = localNow();
-    const session = newStrengthSessionFrom(finished, dayOf(now), DateTime.toUtc(now));
+    const session = newStrengthSessionFrom(
+      finished,
+      localDayOf(finished.startedAt),
+      DateTime.nowUnsafe(),
+    );
 
     if (Option.isNone(session)) {
       refuse(m.training_session_nothing_done());
@@ -161,7 +170,7 @@ const SessionFooter = ({
 
     setNotice(undefined);
 
-    const exit = await save(session.value);
+    const exit = await onSave(session.value);
 
     if (Exit.isFailure(exit)) {
       refuse(m.training_save_failed({ reason: failureReason(exit.cause) }));
@@ -188,6 +197,7 @@ const SessionFooter = ({
           onChange((current) => setPerceivedExertion(current, exertion))
         }
         onNote={(note) => onChange((current) => setSessionNote(current, note))}
+        disabled={saving}
         testID="training-session"
       />
       {notice === undefined ? undefined : (
@@ -204,14 +214,14 @@ const SessionFooter = ({
         <UnconfirmedPanel
           unconfirmed={unconfirmed}
           confirmed={doneSetCount(draft)}
-          busy={saving.waiting}
+          busy={saving}
           onConfirmAll={confirmAll}
           onSaveConfirmed={() => void finish(draft)}
           onBack={() => setChecking(false)}
         />
       ) : (
         <PrimaryButton
-          label={saving.waiting ? m.training_session_saving() : m.training_session_finish()}
+          label={saving ? m.training_session_saving() : m.training_session_finish()}
           onPress={() => {
             if (unconfirmed === 0) {
               void finish(draft);
@@ -223,7 +233,7 @@ const SessionFooter = ({
             setNotice(undefined);
             setChecking(true);
           }}
-          disabled={saving.waiting}
+          disabled={saving}
           testID="training-session-finish"
         />
       )}
@@ -231,7 +241,7 @@ const SessionFooter = ({
         label={m.training_session_discard()}
         question={m.training_session_discard_question()}
         confirmLabel={m.training_session_discard_confirm()}
-        busy={saving.waiting}
+        busy={saving}
         onConfirm={onEnd}
         testID="training-session-discard"
       />
@@ -241,9 +251,11 @@ const SessionFooter = ({
 
 const ActiveExercises = ({
   draft,
+  disabled,
   onChange,
 }: {
   readonly draft: SessionDraft;
+  readonly disabled: boolean;
   readonly onChange: (change: (draft: SessionDraft) => SessionDraft) => void;
 }) => {
   const haptics = useHaptics();
@@ -269,22 +281,19 @@ const ActiveExercises = ({
     onChange(() =>
       set.done
         ? next.value
-        : startRestTimer(
-            next.value,
-            Option.getOrElse(exercise.restSeconds, () => DEFAULT_REST_SECONDS),
-            DateTime.toEpochMillis(DateTime.nowUnsafe()),
-          ),
+        : restAfterSet(next.value, exercise, DateTime.toEpochMillis(DateTime.nowUnsafe())),
     );
   };
 
   return draft.exercises.map((exercise, index) => (
     <ActiveExerciseCard
-      key={exercise.sets[0]?.key}
+      key={exercise.key}
       templateId={draft.templateId}
       exercise={exercise}
       index={index}
       last={index === draft.exercises.length - 1}
       refusedKey={refusedKey}
+      disabled={disabled}
       handlers={{
         onConfirm: (set, previous) => confirm(exercise, index, set, previous),
         onChange: (key, change) => {
@@ -367,6 +376,7 @@ type ActiveWorkoutScreenProps = StaticScreenProps<{ readonly startRefused: boole
 export const ActiveWorkoutScreen = ({ route }: ActiveWorkoutScreenProps) => {
   const navigation = useNavigation();
   const [active, setActive] = useAtom(activeSession);
+  const [finishing, finish] = useAtom(finishStrengthSession, { mode: "promiseExit" });
   const [shown, setShown] = useState(active);
   const [picking, setPicking] = useState(false);
 
@@ -411,18 +421,22 @@ export const ActiveWorkoutScreen = ({ route }: ActiveWorkoutScreenProps) => {
               <Typography variant="caption">{m.training_session_empty_exercises()}</Typography>
             </Card>
           ) : undefined}
-          <ActiveExercises draft={draft} onChange={change} />
+          <ActiveExercises draft={draft} disabled={finishing.waiting} onChange={change} />
           <QuietButton
             label={m.training_exercise_add()}
             onPress={() => setPicking(true)}
+            disabled={finishing.waiting}
             testID="training-session-add-exercise"
           />
           <SessionFooter
             draft={draft}
+            saving={finishing.waiting}
+            onSave={finish}
             onChange={change}
             onEnd={() => {
               setActive(Option.none());
-              navigation.goBack();
+
+              if (navigation.isFocused()) navigation.goBack();
             }}
           />
         </View>

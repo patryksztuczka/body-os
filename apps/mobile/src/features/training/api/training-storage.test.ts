@@ -8,13 +8,16 @@ import { NutritionClient } from "@body-os/client-runtime/nutrition";
 import { TelemetryClient } from "@body-os/client-runtime/telemetry";
 import {
   exercises,
+  plannedWorkouts,
+  templates,
   TrainingClient,
+  TrainingProtocolError,
   TrainingUnavailableError,
   weekTrainingLoad,
 } from "@body-os/client-runtime/training";
 import type { TrainingClientApi } from "@body-os/client-runtime/training";
 import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
-import { TemplateId } from "@body-os/domain/training/template";
+import { TemplateExercise, TemplateId, TemplateName } from "@body-os/domain/training/template";
 import {
   ExerciseNotFoundError,
   TemplateNotFoundError,
@@ -30,8 +33,10 @@ import { addExercise, adHocSession } from "../session-draft.ts";
 import {
   bench,
   catalog,
+  plannedWorkoutOf,
   row,
   squat,
+  templateOf,
   today,
   trainingInMemory,
 } from "../testing/training-in-memory.ts";
@@ -41,7 +46,9 @@ import {
   exerciseSearch,
   finishStrengthSession,
   pendingSessionWrites,
+  removePendingSession,
   sessionUploadSync,
+  showsSavedPlan,
 } from "./training-storage.atoms.ts";
 import { layerWithTrainingStorage } from "./training-storage.ts";
 
@@ -58,7 +65,7 @@ const templateId = TemplateId.make("00000000-0000-4000-9000-000000000001");
 
 const down = new TrainingUnavailableError({ reason: "connection refused" });
 
-type Outage = "none" | "down" | "losesReply";
+type Outage = "none" | "down" | "losesReply" | "garblesReply";
 
 type Memory = ReturnType<typeof trainingInMemory>;
 
@@ -74,11 +81,16 @@ const withoutTemplates =
       ? logIn(memory)(session)
       : Effect.fail(new TemplateNotFoundError({ id: session.templateId }));
 
-const setUp = Effect.fnUntraced(function* (logWith: (memory: Memory) => Log = logIn) {
+const garbled = new TrainingProtocolError({ reason: "expected a string" });
+
+const setUp = Effect.fnUntraced(function* (
+  logWith: (memory: Memory) => Log = logIn,
+  stored: Parameters<typeof trainingInMemory>[0] = {},
+) {
   const keptOpen: SqliteDatabase = { ...phoneDatabase(), closeAsync: async () => undefined };
   const network = yield* SubscriptionRef.make(true);
   const outage = yield* Ref.make<Outage>("none");
-  const memory = trainingInMemory();
+  const memory = trainingInMemory(stored);
   const log = logWith(memory);
   const testServices = yield* Effect.context<never>();
 
@@ -89,6 +101,12 @@ const setUp = Effect.fnUntraced(function* (logWith: (memory: Memory) => Log = lo
   const api: Partial<TrainingClientApi> = {
     ...memory.training,
     listExercises: () => Effect.as(reachable, catalog),
+    listTemplates: Effect.andThen(reachable, memory.training.listTemplates ?? Effect.fail(down)),
+    listPlannedWorkouts: (from, to) =>
+      Effect.andThen(
+        reachable,
+        memory.training.listPlannedWorkouts?.(from, to) ?? Effect.fail(down),
+      ),
     getTrainingLoad: (day) =>
       Effect.andThen(reachable, memory.training.getTrainingLoad?.(day) ?? Effect.fail(down)),
     logStrengthSession: (session) =>
@@ -97,11 +115,13 @@ const setUp = Effect.fnUntraced(function* (logWith: (memory: Memory) => Log = lo
 
         const logged = yield* log(session);
 
-        if ((yield* Ref.get(outage)) !== "losesReply") return logged;
+        const fault = yield* Ref.getAndSet(outage, "none");
 
-        yield* Ref.set(outage, "none");
+        if (fault === "losesReply") return yield* down;
 
-        return yield* down;
+        if (fault === "garblesReply") return yield* garbled;
+
+        return logged;
       }),
   };
 
@@ -208,16 +228,68 @@ describe("a Strength Session finished on the phone", () => {
     }),
   );
 
-  it.effect("is not logged twice when the api stored it and its answer was lost", () =>
+  it.effect.each(["losesReply", "garblesReply"] as const)(
+    "is not logged twice when the api stored it and %s",
+    (fault) =>
+      Effect.gen(function* () {
+        const { outage, memory, launch } = yield* setUp();
+        const registry = yield* launch;
+
+        yield* Ref.set(outage, fault);
+        assert.strictEqual((yield* finish(registry))._tag, "Queued");
+        yield* pendingOnce(registry, 0);
+
+        assert.strictEqual(memory.logged.length, 1);
+      }),
+  );
+
+  it.effect("is not logged twice when the app was killed right after the api stored it", () =>
     Effect.gen(function* () {
-      const { outage, memory, launch } = yield* setUp();
+      const { memory, launch } = yield* setUp();
+      const killed = yield* launch;
+
+      yield* finish(killed);
+      killed.dispose();
+
+      const upload = yield* finish(yield* launch);
+
+      assert.strictEqual(upload._tag, "Logged");
+      assert.strictEqual(memory.logged.length, 1);
+    }),
+  );
+
+  it.effect("the api cannot make sense of does not hold up the next one and can be removed", () =>
+    Effect.gen(function* () {
+      const { memory, launch, goOffline, goOnline } = yield* setUp(
+        (inMemory) => (session) =>
+          session.exercises[0]?.exerciseId === bench.id
+            ? Effect.fail(garbled)
+            : logIn(inMemory)(session),
+      );
+
+      const rowSession: NewStrengthSession = {
+        ...benchSession,
+        startedAt: DateTime.makeUnsafe("2026-12-06T07:30:00.000Z"),
+        exercises: [{ exerciseId: row.id, sets: [{ load: 60, reps: 10 }] }],
+      };
+
+      yield* goOffline;
+
       const registry = yield* launch;
 
-      yield* Ref.set(outage, "losesReply");
-      assert.strictEqual((yield* finish(registry))._tag, "Queued");
-      yield* pendingOnce(registry, 0);
+      yield* finish(registry);
+      yield* finish(registry, rowSession);
+      yield* pendingOnce(registry, 2);
+      yield* goOnline;
 
-      assert.strictEqual(memory.logged.length, 1);
+      const [left] = yield* pendingOnce(registry, 1);
+
+      assert.deepStrictEqual(memory.logged, [rowSession]);
+      assert.deepStrictEqual(left?.lastError, Option.some("TrainingProtocolError"));
+
+      registry.mount(removePendingSession);
+      registry.set(removePendingSession, left?.seq ?? 0);
+      yield* pendingOnce(registry, 0);
     }),
   );
 
@@ -350,6 +422,76 @@ describe("the Strength Session in progress", () => {
 
       relaunched.set(activeSession, Option.none());
       yield* saved(keptOpen, 0);
+    }),
+  );
+});
+
+describe("the plan on the phone", () => {
+  const target = TemplateExercise.make({
+    exerciseId: bench.id,
+    targetSets: 3,
+    targetRepsMin: 6,
+    targetRepsMax: 8,
+    targetRir: 2,
+  });
+
+  const plan = {
+    templates: [templateOf(templateId, { name: TemplateName.make("Góra A"), exercises: [target] })],
+    plannedWorkouts: [
+      plannedWorkoutOf("00000000-0000-4000-b000-000000000001", {
+        title: "Góra A",
+        exercises: [{ ...target, suggestedLoadKg: 82.5 }],
+      }),
+    ],
+  };
+
+  const range = plannedWorkouts(`${today}:${today}`);
+
+  const read = (registry: AtomRegistry.AtomRegistry) => {
+    registry.mount(templates);
+    registry.mount(range);
+
+    return Effect.all([
+      AtomRegistry.getResult(registry, templates, { suspendOnWaiting: true }),
+      AtomRegistry.getResult(registry, range, { suspendOnWaiting: true }),
+    ]);
+  };
+
+  const savedPlanIs = (registry: AtomRegistry.AtomRegistry, shown: boolean) =>
+    AtomRegistry.toStreamResult(registry, showsSavedPlan).pipe(
+      Stream.filter((now) => now === shown),
+      Stream.runHead,
+    );
+
+  it.effect("is the last saved one without a network and fresh again once it is back", () =>
+    Effect.gen(function* () {
+      const { launch, goOffline, goOnline } = yield* setUp(logIn, plan);
+      const online = yield* launch;
+
+      yield* read(online);
+      yield* savedPlanIs(online, false);
+      online.dispose();
+      yield* goOffline;
+
+      const offline = yield* launch;
+
+      assert.deepStrictEqual(yield* read(offline), [plan.templates, plan.plannedWorkouts]);
+      yield* savedPlanIs(offline, true);
+
+      yield* goOnline;
+      yield* savedPlanIs(offline, false);
+    }),
+  );
+
+  it.effect("is unavailable when there is no network and no saved copy", () =>
+    Effect.gen(function* () {
+      const { launch, goOffline } = yield* setUp(logIn, plan);
+
+      yield* goOffline;
+
+      const error = yield* Effect.flip(read(yield* launch));
+
+      assert.strictEqual(error._tag, "TrainingUnavailableError");
     }),
   );
 });

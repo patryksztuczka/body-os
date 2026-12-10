@@ -21,11 +21,12 @@ import { Typography } from "../../../shared/ui/typography.tsx";
 import { activeSession, finishedSession } from "../api/active-session.atoms.ts";
 import { sessionFromTemplate } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
+import { AdHocStart } from "./ad-hoc-start.tsx";
 import { CalendarTab } from "./calendar-tab.tsx";
 import { ExercisesTab } from "./exercises-tab.tsx";
 import { GarminSyncSheet } from "./garmin-sync-sheet.tsx";
 import { Loaded } from "./loaded.tsx";
-import { ActiveWorkoutBanner, DraftsNotice, UploadNotices } from "./notices.tsx";
+import { ActiveWorkoutBanner, DraftsNotice, SavedPlanNote, UploadNotices } from "./notices.tsx";
 import { PlanWorkoutSheet } from "./plan-workout-sheet.tsx";
 import { RecoveryBanner } from "./recovery-banner.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
@@ -198,9 +199,11 @@ export const TrainingScreen = () => {
       <DraftsNotice
         onOpenDraft={(draftId) => navigation.navigate("WorkoutDraftReview", { draftId })}
       />
+      <SavedPlanNote />
       <Loaded result={catalog} onRetry={retryCatalog} placeholder={<TrainingSkeleton />}>
         {(list) => <TrainingHome today={today} catalog={list} onStart={start} />}
       </Loaded>
+      {Option.isNone(AsyncResult.value(catalog)) ? <AdHocStart onStart={start} /> : undefined}
       <GarminSyncSheet open={syncing} today={today} onClose={() => setSyncing(false)} />
     </View>
   );

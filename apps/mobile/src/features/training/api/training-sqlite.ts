@@ -1,7 +1,10 @@
 import { searchWords } from "@body-os/client-runtime/nutrition";
+import type { Day } from "@body-os/domain/telemetry/day";
 import { Exercise } from "@body-os/domain/training/exercise";
 import type { Equipment, ExerciseId, MuscleGroup } from "@body-os/domain/training/exercise";
+import { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import { NewStrengthSession } from "@body-os/domain/training/strength-session";
+import { Template } from "@body-os/domain/training/template";
 import { Array as Arr, Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { openSqlite } from "../../../shared/sqlite.ts";
@@ -39,6 +42,14 @@ export interface TrainingLocalStoreApi {
   readonly setExerciseFavouriteLocal: (id: ExerciseId, favourite: boolean) => Stored<void>;
   readonly listRecentExercises: (limit: number) => Stored<ReadonlyArray<Exercise>>;
   readonly searchLocalExercises: (search: ExerciseSearch) => Stored<ReadonlyArray<Exercise>>;
+  readonly replaceTemplates: (templates: ReadonlyArray<Template>) => Stored<void>;
+  readonly listTemplates: Stored<ReadonlyArray<Template>>;
+  readonly replacePlannedWorkouts: (
+    from: Day,
+    to: Day,
+    workouts: ReadonlyArray<PlannedWorkout>,
+  ) => Stored<void>;
+  readonly listPlannedWorkouts: (from: Day, to: Day) => Stored<ReadonlyArray<PlannedWorkout>>;
   readonly loadActiveDraft: Stored<Option.Option<SessionDraft>>;
   readonly saveActiveDraft: (draft: SessionDraft) => Stored<void>;
   readonly clearActiveDraft: Stored<void>;
@@ -53,7 +64,7 @@ export class TrainingLocalStore extends Context.Service<
   TrainingLocalStoreApi
 >()("body-os/mobile/training/TrainingLocalStore") {}
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS training_exercises (
@@ -78,6 +89,46 @@ CREATE TABLE IF NOT EXISTS pending_session_writes (
   created_at TEXT NOT NULL,
   last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS training_templates_cache (
+  position INTEGER PRIMARY KEY,
+  template_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS training_planned_workouts_cache (
+  id TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  workout_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS training_planned_workouts_cache_day
+  ON training_planned_workouts_cache (day);
+`;
+
+const UPGRADE_ACTIVE_DRAFT = `
+UPDATE active_workout_draft SET draft_json = json_set(draft_json, '$.exercises', json((
+  SELECT json_group_array(json_set(
+    exercise.value,
+    '$.key', exercise.value ->> '$.sets[0].key',
+    '$.bodyweight', json('false'),
+    '$.targetRir', NULL,
+    '$.loadPrescribed', json('false')
+  ))
+  FROM json_each(draft_json, '$.exercises') AS exercise
+)))
+`;
+
+const INSERT_TEMPLATES = `
+INSERT INTO training_templates_cache (position, template_json)
+SELECT key, value FROM json_each(?)
+`;
+
+const UPSERT_PLANNED_WORKOUTS = `
+INSERT INTO training_planned_workouts_cache (id, day, position, workout_json)
+SELECT value ->> '$.id', value ->> '$.day', key, value FROM json_each(?)
+WHERE true
+ON CONFLICT (id) DO UPDATE SET
+  day = excluded.day,
+  position = excluded.position,
+  workout_json = excluded.workout_json
 `;
 
 const UPSERT_EXERCISES = `
@@ -111,6 +162,14 @@ const CachedExercises = Schema.Array(Schema.Struct({ words: Schema.String, exerc
 const Ids = Schema.Array(Schema.String);
 
 const ExerciseRow = Schema.Struct({ exercise_json: Schema.fromJsonString(Exercise) });
+
+const Templates = Schema.Array(Template);
+
+const TemplateRow = Schema.Struct({ template_json: Schema.fromJsonString(Template) });
+
+const PlannedWorkouts = Schema.Array(PlannedWorkout);
+
+const PlannedWorkoutRow = Schema.Struct({ workout_json: Schema.fromJsonString(PlannedWorkout) });
 
 const DraftRow = Schema.Struct({ draft_json: Schema.fromJsonString(SessionDraft) });
 
@@ -175,8 +234,14 @@ export const layerSqlite = (
         (operation) => (cause) => new TrainingStorageError({ operation, cause }),
       );
 
-      yield* migrate("create the training storage", SCHEMA_VERSION, () =>
-        exec("create the training storage", SCHEMA),
+      yield* migrate("create the training storage", SCHEMA_VERSION, (from) =>
+        Effect.gen(function* () {
+          yield* exec("create the training storage", SCHEMA);
+
+          if (from === 1) {
+            yield* exec("upgrade the Strength Session in progress", UPGRADE_ACTIVE_DRAFT);
+          }
+        }),
       );
 
       const upsertExercises = (operation: string, exercises: ReadonlyArray<Exercise>) =>
@@ -249,6 +314,54 @@ export const layerSqlite = (
           ),
         listRecentExercises: (limit) => searchLocalExercises({ query: "", tab: "recent", limit }),
         searchLocalExercises,
+        replaceTemplates: (templates) =>
+          transaction(
+            "save the Templates",
+            Effect.gen(function* () {
+              const operation = "save the Templates";
+              const encoded = yield* json(operation, Templates, templates);
+
+              yield* run(operation, "DELETE FROM training_templates_cache");
+              yield* run(operation, INSERT_TEMPLATES, [encoded]);
+            }),
+          ),
+        listTemplates: serialized(
+          Effect.map(
+            rows(
+              "read the Templates",
+              TemplateRow,
+              "SELECT template_json FROM training_templates_cache ORDER BY position",
+            ),
+            (found) => found.map(({ template_json }) => template_json),
+          ),
+        ),
+        replacePlannedWorkouts: (from, to, workouts) =>
+          transaction(
+            "save the Planned Workouts",
+            Effect.gen(function* () {
+              const operation = "save the Planned Workouts";
+              const encoded = yield* json(operation, PlannedWorkouts, workouts);
+
+              yield* run(
+                operation,
+                "DELETE FROM training_planned_workouts_cache WHERE day BETWEEN ? AND ?",
+                [from, to],
+              );
+              yield* run(operation, UPSERT_PLANNED_WORKOUTS, [encoded]);
+            }),
+          ),
+        listPlannedWorkouts: (from, to) =>
+          serialized(
+            Effect.map(
+              rows(
+                "read the Planned Workouts",
+                PlannedWorkoutRow,
+                "SELECT workout_json FROM training_planned_workouts_cache WHERE day BETWEEN ? AND ? ORDER BY day, position",
+                [from, to],
+              ),
+              (found) => found.map(({ workout_json }) => workout_json),
+            ),
+          ),
         loadActiveDraft: serialized(
           Effect.map(
             rows(

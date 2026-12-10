@@ -1,5 +1,6 @@
 import { WorkoutSyncUnavailableError } from "@body-os/domain/training/training.errors";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { WatchPushSummary } from "@body-os/domain/training/watch-sync";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -86,6 +87,54 @@ describe("GarminSyncSheet", () => {
     expect(memory.pulled).toStrictEqual([{ day: today }]);
     expect(textOf("training-sync-notice")).toBe("Pobrano 1 szkic z zegarka");
     expect(await screen.findByTestId(`training-draft-${draft.id}`)).toBeTruthy();
+  });
+
+  it("tells an empty plan from a plan that is already on the watch", async () => {
+    const nothingPushed = {
+      pushWorkoutsToWatch: () =>
+        Effect.succeed(
+          new WatchPushSummary({
+            from: today,
+            to: today,
+            pushed: 0,
+            failed: 0,
+            plannedWorkouts: [],
+          }),
+        ),
+    };
+
+    await openSync({ training: { ...trainingInMemory().training, ...nothingPushed } });
+    await tap("training-sync-push");
+    expect(textOf("training-sync-notice")).toBe("Brak zaplanowanych treningów do wysłania");
+    cleanup();
+
+    await openSync({
+      training: { ...trainingInMemory({ plannedWorkouts: [later] }).training, ...nothingPushed },
+    });
+    await tap("training-sync-push");
+    expect(textOf("training-sync-notice")).toBe("Zegarek ma już cały plan");
+  });
+
+  it.each([
+    ["training-sync-push", "pushWorkoutsToWatch"],
+    ["training-sync-pull", "syncTrainingFromWatch"],
+    ["training-sync-horizon-7", "updateSyncSettings"],
+  ] as const)("locks every control after %s until the api answers", async (control, operation) => {
+    await openSync({
+      training: { ...trainingInMemory().training, [operation]: () => Effect.never },
+    });
+    await tap(control);
+
+    for (const button of ["push", "pull", "horizon-7", "horizon-28"]) {
+      expect(screen.getByTestId(`training-sync-${button}`).getAttribute("aria-disabled")).toBe(
+        "true",
+      );
+    }
+
+    expect(within(screen.getByTestId("training-sync-auto")).getByRole("switch")).toHaveProperty(
+      "disabled",
+      true,
+    );
   });
 
   it("says in Polish that Garmin does not answer", async () => {

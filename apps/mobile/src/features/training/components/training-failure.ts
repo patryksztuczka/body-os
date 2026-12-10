@@ -28,6 +28,7 @@ export type TrainingFailure =
 
 const reasons: Record<TrainingFailure["_tag"], () => string> = {
   TrainingUnavailableError: m.training_failure_unavailable,
+  TrainingProtocolError: m.training_failure_protocol,
   UnauthorizedError: m.auth_session_expired,
   ExerciseAlreadyMappedError: m.training_failure_already_mapped,
   ExerciseNameTakenError: m.training_failure_name_taken,

@@ -51,14 +51,18 @@ import type {
   NewExerciseWatchAlias,
 } from "@body-os/domain/training/watch-alias";
 import type { WatchPullSummary, WatchPushSummary } from "@body-os/domain/training/watch-sync";
-import { Context, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer, Option, Predicate } from "effect";
+import type { HttpClientError } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
 import { ApiOrigin } from "../api-origin/index.ts";
 import { SessionExpiry } from "../session/index.ts";
-import { TrainingUnavailableError } from "./training-client.errors.ts";
+import { TrainingProtocolError, TrainingUnavailableError } from "./training-client.errors.ts";
 
-export type TrainingClientError = TrainingUnavailableError | UnauthorizedError;
+export type TrainingClientError =
+  | TrainingUnavailableError
+  | TrainingProtocolError
+  | UnauthorizedError;
 
 export type WorkoutSyncError =
   | WorkoutSyncUnavailableError
@@ -218,9 +222,22 @@ export class TrainingClient extends Context.Service<TrainingClient, TrainingClie
 const unavailable = (error: { readonly message: string }) =>
   Effect.fail(new TrainingUnavailableError({ reason: error.message }));
 
+const notUnderstood = (error: { readonly message: string }) =>
+  Effect.fail(new TrainingProtocolError({ reason: error.message }));
+
+const REFUSED_PAYLOAD_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
+
+const isNotUnderstood = ({ reason, response }: HttpClientError.HttpClientError) =>
+  response === undefined
+    ? Predicate.isTagged(reason, "EncodeError")
+    : response.status < 300 || REFUSED_PAYLOAD_STATUSES.has(response.status);
+
 const transportFailures = {
-  HttpClientError: unavailable,
-  SchemaError: unavailable,
+  HttpClientError: (
+    error: HttpClientError.HttpClientError,
+  ): Effect.Effect<never, TrainingProtocolError | TrainingUnavailableError> =>
+    isNotUnderstood(error) ? notUnderstood(error) : unavailable(error),
+  SchemaError: notUnderstood,
   AuthenticationUnavailableError: unavailable,
 } as const;
 

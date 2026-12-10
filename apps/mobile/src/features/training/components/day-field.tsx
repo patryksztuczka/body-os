@@ -11,12 +11,13 @@ const DAYS_PER_WEEK = 7;
 
 type DayFieldProps = {
   readonly day: Day;
-  readonly today: Day;
+  readonly earliest: Day;
+  readonly today?: Day;
   readonly onChange: (day: Day) => void;
   readonly testID: string;
 };
 
-export const DayField = ({ day, today, onChange, testID }: DayFieldProps) => {
+export const DayField = ({ day, earliest, today, onChange, testID }: DayFieldProps) => {
   const haptics = useHaptics();
 
   const step = (days: number) => {
@@ -24,7 +25,13 @@ export const DayField = ({ day, today, onChange, testID }: DayFieldProps) => {
     onChange(shiftDay(day, days));
   };
 
-  const tomorrow = shiftDay(today, 1);
+  const shortcuts =
+    today === undefined
+      ? []
+      : [
+          { key: "today", label: m.training_calendar_today(), target: today },
+          { key: "tomorrow", label: m.training_day_tomorrow(), target: shiftDay(today, 1) },
+        ];
 
   return (
     <View className="gap-3">
@@ -32,7 +39,7 @@ export const DayField = ({ day, today, onChange, testID }: DayFieldProps) => {
         <IconButton
           icon="back"
           onPress={() => step(-1)}
-          disabled={day <= today}
+          disabled={day <= earliest}
           accessibilityLabel={m.training_day_previous()}
           testID={`${testID}-previous`}
         />
@@ -47,18 +54,15 @@ export const DayField = ({ day, today, onChange, testID }: DayFieldProps) => {
         />
       </View>
       <View className="flex-row flex-wrap gap-2">
-        <Chip
-          label={m.training_calendar_today()}
-          picked={day === today}
-          onPress={() => onChange(today)}
-          testID={`${testID}-today`}
-        />
-        <Chip
-          label={m.training_day_tomorrow()}
-          picked={day === tomorrow}
-          onPress={() => onChange(tomorrow)}
-          testID={`${testID}-tomorrow`}
-        />
+        {shortcuts.map(({ key, label, target }) => (
+          <Chip
+            key={key}
+            label={label}
+            picked={day === target}
+            onPress={() => onChange(target)}
+            testID={`${testID}-${key}`}
+          />
+        ))}
         <Chip
           label={m.training_day_week_later()}
           picked={false}

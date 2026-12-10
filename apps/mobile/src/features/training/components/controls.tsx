@@ -18,12 +18,21 @@ const chipSurfaces = {
   quiet: "bg-surface-quiet",
 } as const;
 
+const chipStates = {
+  radio: (picked: boolean) => ({ "aria-checked": picked }),
+  checkbox: (picked: boolean) => ({ "aria-checked": picked }),
+  tab: (picked: boolean) => ({ "aria-selected": picked }),
+  button: () => ({}),
+} as const;
+
 type ChipProps = {
   readonly label: string;
   readonly picked: boolean;
   readonly onPress: () => void;
-  readonly role?: "radio" | "checkbox" | "tab";
+  readonly role?: keyof typeof chipStates;
   readonly surface?: keyof typeof chipSurfaces;
+  readonly compact?: boolean;
+  readonly disabled?: boolean;
   readonly accessibilityLabel?: string;
   readonly testID: string;
 };
@@ -34,24 +43,29 @@ export const Chip = ({
   onPress,
   role = "radio",
   surface = "quiet",
+  compact = false,
+  disabled = false,
   accessibilityLabel = label,
   testID,
 }: ChipProps) => {
   const haptics = useHaptics();
-  const state = role === "tab" ? { "aria-selected": picked } : { "aria-checked": picked };
+  const state = chipStates[role](picked);
 
   return (
     <Pressable
       {...state}
       className={cn(
-        "h-11 items-center justify-center rounded-full px-4 active:opacity-80",
+        "h-11 min-w-11 items-center justify-center rounded-full active:opacity-80 disabled:opacity-50",
+        compact ? "px-2.5" : "px-4",
         picked ? "bg-tint-primary" : chipSurfaces[surface],
       )}
       onPress={() => {
         haptics.selection();
         onPress();
       }}
+      disabled={disabled}
       accessibilityRole={role}
+      accessibilityState={{ disabled }}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
@@ -203,7 +217,7 @@ type FieldProps = {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly placeholder: string;
-  readonly keyboard?: "default" | "decimal-pad" | "numbers-and-punctuation";
+  readonly keyboard?: "default" | "decimal-pad";
   readonly className?: string;
   readonly testID: string;
 };

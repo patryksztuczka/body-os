@@ -2,7 +2,7 @@ import { Day } from "@body-os/domain/telemetry/day";
 import type { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import type { StrengthSession } from "@body-os/domain/training/strength-session";
 import type { TrainingLoad } from "@body-os/domain/training/training-load";
-import { Array as Arr, DateTime, Schema } from "effect";
+import { Array as Arr, DateTime } from "effect";
 
 const LOCALE = "pl-PL";
 
@@ -16,8 +16,6 @@ const formatted = (day: Day, options: Intl.DateTimeFormatOptions) =>
   DateTime.format(noonOf(day), { locale: LOCALE, timeZone: "UTC", ...options });
 
 const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase(LOCALE) + text.slice(1);
-
-export const parseDay = Schema.decodeUnknownOption(Day);
 
 export const shiftDay = (day: Day, days: number): Day =>
   dayOfMoment(DateTime.add(noonOf(day), { days }));

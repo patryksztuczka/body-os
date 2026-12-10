@@ -44,6 +44,12 @@ const trainingSyncSettingsKeys = ["training-sync-settings"] as const;
 
 const previousPerformanceKeys = ["training-previous-performance"] as const;
 
+export const savedPlanReactivity = [
+  ...trainingExerciseKeys,
+  ...trainingTemplateKeys,
+  ...trainingPlannedKeys,
+] as const;
+
 export const strengthSessionReactivity = [
   ...trainingReactivity,
   ...previousPerformanceKeys,

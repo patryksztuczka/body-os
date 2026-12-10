@@ -143,11 +143,17 @@ export const ExerciseSearchField = ({
   </View>
 );
 
-const ChipStrip = ({ children }: { readonly children: ReactNode }) => (
+const ChipStrip = ({
+  compact = false,
+  children,
+}: {
+  readonly compact?: boolean;
+  readonly children: ReactNode;
+}) => (
   <ScrollView
     horizontal
     className="-mx-5"
-    contentContainerClassName="gap-2 px-5"
+    contentContainerClassName={cn("px-5", compact ? "gap-1.5" : "gap-2")}
     showsHorizontalScrollIndicator={false}
     keyboardShouldPersistTaps="handled"
   >
@@ -160,7 +166,7 @@ export const ExerciseTabs = ({
   surface,
   testID,
 }: BrowserPartProps & { readonly surface: Surface }) => (
-  <ChipStrip>
+  <ChipStrip compact>
     {TABS.map(({ key, label }) => (
       <Chip
         key={key}
@@ -168,6 +174,7 @@ export const ExerciseTabs = ({
         picked={browser.tab === key}
         onPress={() => browser.changeTab(key)}
         role="tab"
+        compact
         surface={surface}
         testID={`${testID}-tab-${key}`}
       />
