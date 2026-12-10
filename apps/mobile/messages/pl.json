@@ -391,6 +391,7 @@
   "training_session_discard_confirm": "Tak, odrzuć trening",
   "training_session_nothing_done": "Potwierdź co najmniej jedną serię, zanim zapiszesz trening.",
   "training_session_saved": "Trening zapisany. Serie robocze w tygodniu są przeliczone.",
+  "training_session_queued": "Trening zapisany na telefonie. Wyślę go, gdy wróci zasięg.",
   "training_picker_title": "Dodaj ćwiczenie",
   "training_volume_title": "Serie robocze w tygodniu",
   "training_volume_week": "{from} – {to}",

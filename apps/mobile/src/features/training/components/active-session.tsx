@@ -1,8 +1,4 @@
-import {
-  logStrengthSession,
-  previousPerformance,
-  templatePreviousPerformance,
-} from "@body-os/client-runtime/training";
+import { previousPerformance, templatePreviousPerformance } from "@body-os/client-runtime/training";
 import { Day } from "@body-os/domain/telemetry/day";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import type { TemplateId } from "@body-os/domain/training/template";
@@ -21,6 +17,8 @@ import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card, HeroCard } from "../../../shared/ui/card.tsx";
 import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
+import type { SessionUpload } from "../api/session-uploads.ts";
+import { finishStrengthSession } from "../api/training-storage.atoms.ts";
 import { dayLabel } from "../labels.ts";
 import {
   addExercise,
@@ -32,7 +30,7 @@ import {
   removeSet,
   suggestionFor,
 } from "../session-draft.ts";
-import type { ExerciseDraft, SessionDraft, SetChange } from "../session-draft.ts";
+import type { ExerciseDraft, SessionDraft, SetChange, SetDraft } from "../session-draft.ts";
 import { ExerciseCatalogList } from "./exercise-catalog-list.tsx";
 import { SetTileRow } from "./set-tile-row.tsx";
 import { failureReason } from "./training-failure.ts";
@@ -40,7 +38,7 @@ import { failureReason } from "./training-failure.ts";
 type Previous = AsyncResult.AsyncResult<Option.Option<PreviousPerformance>, unknown>;
 
 type ExerciseHandlers = {
-  readonly onConfirm: (key: number, previous: Option.Option<PreviousPerformance>) => void;
+  readonly onConfirm: (set: SetDraft, previous: Option.Option<PreviousPerformance>) => void;
   readonly onChange: (key: number, change: SetChange) => void;
   readonly onRemove: (key: number) => void;
   readonly onAddSet: () => void;
@@ -104,9 +102,9 @@ const ExerciseCard = ({
           set={set}
           number={setIndex + 1}
           exerciseName={exercise.name}
-          suggestion={suggestionFor(known, setIndex)}
+          suggestion={suggestionFor(known, exercise, set)}
           invalid={Option.contains(invalidKey, set.key)}
-          onConfirm={() => handlers.onConfirm(set.key, known)}
+          onConfirm={() => handlers.onConfirm(set, known)}
           onChange={(change) => handlers.onChange(set.key, change)}
           onRemove={() => handlers.onRemove(set.key)}
           testID={`training-set-${index + 1}-${setIndex + 1}`}
@@ -197,7 +195,7 @@ type ActiveSessionProps = {
   readonly catalog: ReadonlyArray<Exercise>;
   readonly onChange: (draft: SessionDraft) => void;
   readonly onDiscard: () => void;
-  readonly onSaved: () => void;
+  readonly onSaved: (upload: SessionUpload) => void;
 };
 
 export const ActiveSession = ({
@@ -211,20 +209,22 @@ export const ActiveSession = ({
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const [saving, save] = useAtom(logStrengthSession, { mode: "promiseExit" });
+  const [saving, save] = useAtom(finishStrengthSession, { mode: "promiseExit" });
   const haptics = useHaptics();
 
-  const handlersFor = (exerciseIndex: number): ExerciseHandlers => ({
-    onConfirm: (key, previous) => {
-      const setIndex =
-        draft.exercises[exerciseIndex]?.sets.findIndex((candidate) => candidate.key === key) ?? 0;
-
-      const confirmed = confirmSet(draft, exerciseIndex, key, suggestionFor(previous, setIndex));
+  const handlersFor = (exercise: ExerciseDraft, exerciseIndex: number): ExerciseHandlers => ({
+    onConfirm: (set, previous) => {
+      const confirmed = confirmSet(
+        draft,
+        exerciseIndex,
+        set.key,
+        suggestionFor(previous, exercise, set),
+      );
 
       Option.match(confirmed, {
         onNone: () => {
           haptics.failure();
-          setInvalidKey(Option.some(key));
+          setInvalidKey(Option.some(set.key));
         },
         onSome: (next) => {
           haptics.selection();
@@ -261,7 +261,7 @@ export const ActiveSession = ({
 
     if (Exit.isSuccess(exit)) {
       haptics.success();
-      onSaved();
+      onSaved(exit.value);
 
       return;
     }
@@ -277,7 +277,7 @@ export const ActiveSession = ({
           {m.training_session_in_progress({ count: doneSetCount(draft) })}
         </Typography>
         <Typography variant="title" testID="training-session-title">
-          {Option.getOrElse(draft.templateName, () => m.training_session_ad_hoc())}
+          {Option.getOrElse(draft.title, () => m.training_session_ad_hoc())}
         </Typography>
       </HeroCard>
       {draft.exercises.length === 0 ? (
@@ -290,7 +290,7 @@ export const ActiveSession = ({
           exercise,
           index,
           invalidKey,
-          handlers: handlersFor(index),
+          handlers: handlersFor(exercise, index),
         };
 
         return Option.match(exercise.fromTemplate ? draft.templateId : Option.none(), {

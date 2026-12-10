@@ -34,4 +34,6 @@ Code: `apps/mobile/src/features/training/`, `packages/client-runtime/src/trainin
 5. Tap `training-session-finish`. "Trening zapisany" appears and the Weekly Volume counts the Working Sets, half a set for each secondary Muscle Group. `.dev/logs/api.log` shows `POST /api/training/strength-sessions` and a new `GET /api/training/load`.
 6. Relaunch. The Weekly Volume and Ostatnie treningi still show the session.
 7. Start the Template again: each Exercise reads "Poprzednio <day>: …" and the fields show those values as placeholders. Discard with two taps on `training-session-discard`.
-8. Remove the Template with "Usuń" and "Tak, usuń".
+8. Start the Template, confirm a Set and relaunch: the session is still open with that Set confirmed.
+9. Stop the api, tap `training-session-finish`: "Trening zapisany na telefonie" appears. Start the api again: within about a minute `.dev/logs/api.log` shows one `POST /api/training/strength-sessions`.
+10. Remove the Template with "Usuń" and "Tak, usuń".

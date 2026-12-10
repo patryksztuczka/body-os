@@ -6,12 +6,13 @@ import { clientRuntime } from "../atom-runtime/index.ts";
 import { bodyReactivity } from "../body/index.ts";
 import { checkInReactivity } from "../context/index.ts";
 import { nutritionReactivity } from "../nutrition/index.ts";
+import { trainingReactivity } from "../training/index.ts";
 import { DiagnosticsClient } from "./diagnostics-client.ts";
 import type { AdherenceInput, ExperimentEndingInput } from "./diagnostics-client.ts";
 
 export const diagnosticsReactivity = ["diagnostics"] as const;
 
-const readsReactivity = [...diagnosticsReactivity, ...checkInReactivity];
+const readsReactivity = [...diagnosticsReactivity, ...checkInReactivity, ...trainingReactivity];
 
 export const dailyCockpit = Atom.family((day: Day) =>
   clientRuntime
@@ -39,7 +40,7 @@ export const tagCorrelations = clientRuntime
 
 export const experiments = clientRuntime
   .atom(DiagnosticsClient.use((client) => client.listExperiments))
-  .pipe(Atom.withReactivity(diagnosticsReactivity));
+  .pipe(Atom.withReactivity(readsReactivity));
 
 export const experimentReport = Atom.family((experimentId: ExperimentId) =>
   clientRuntime

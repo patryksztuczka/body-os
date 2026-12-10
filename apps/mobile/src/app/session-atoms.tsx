@@ -8,6 +8,12 @@ import type { ReactNode } from "react";
 import { expireSession, useSessionUserId } from "../features/auth/index.ts";
 import { appleHealthLayer } from "../features/body/index.ts";
 import { foodScanner, phoneFoodJournal } from "../features/nutrition/index.ts";
+import {
+  activeSessionStorage,
+  layerWithTrainingStorage,
+  phoneTrainingStorage,
+  sessionUploadSync,
+} from "../features/training/index.ts";
 import { watchSessionExpiry } from "./session-expiry.ts";
 
 const SessionExpiryWatcher = ({ children }: { readonly children: ReactNode }) => {
@@ -24,20 +30,31 @@ const FoodJournalSync = ({ children }: { readonly children: ReactNode }) => {
   return children;
 };
 
+const TrainingStorage = ({ children }: { readonly children: ReactNode }) => {
+  useAtomMount(activeSessionStorage);
+  useAtomMount(sessionUploadSync);
+
+  return children;
+};
+
 export const SessionAtoms = ({ children }: { readonly children: ReactNode }) => {
   const layer = useAtomValue(clientLayer);
   const appleHealth = useAtomValue(appleHealthLayer);
   const scanner = useAtomValue(foodScanner);
-  const phone = useAtomValue(phoneFoodJournal);
+  const foodJournal = useAtomValue(phoneFoodJournal);
+  const trainingStorage = useAtomValue(phoneTrainingStorage);
   const userId = useSessionUserId();
 
-  const sessionLayer = useMemo(
-    () =>
-      phone === undefined || userId === undefined
-        ? layer
-        : layerWithFoodJournal(layer, phone(userId)),
-    [layer, phone, userId],
-  );
+  const sessionLayer = useMemo(() => {
+    if (userId === undefined) return layer;
+
+    const withJournal =
+      foodJournal === undefined ? layer : layerWithFoodJournal(layer, foodJournal(userId));
+
+    return trainingStorage === undefined
+      ? withJournal
+      : layerWithTrainingStorage(withJournal, trainingStorage(userId));
+  }, [layer, foodJournal, trainingStorage, userId]);
 
   return (
     <RegistryProvider
@@ -49,7 +66,9 @@ export const SessionAtoms = ({ children }: { readonly children: ReactNode }) => 
       ]}
     >
       <SessionExpiryWatcher>
-        <FoodJournalSync>{children}</FoodJournalSync>
+        <FoodJournalSync>
+          <TrainingStorage>{children}</TrainingStorage>
+        </FoodJournalSync>
       </SessionExpiryWatcher>
     </RegistryProvider>
   );

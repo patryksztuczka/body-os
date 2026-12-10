@@ -33,9 +33,9 @@ import {
 } from "effect";
 import { TestClock } from "effect/testing";
 
+import { phoneDatabase } from "../../../shared/testing/phone-database.ts";
 import { eatenAtOn } from "../clock.ts";
 import { productOf, startingGoal } from "../testing/food-in-memory.ts";
-import { phoneDatabase } from "../testing/phone-database.ts";
 import { foodJournalStoreLayer } from "./food-journal-sqlite.ts";
 
 const today = Day.make("2026-12-07");

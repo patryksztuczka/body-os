@@ -1,20 +1,57 @@
 import { Api } from "@body-os/domain/api";
-import type { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
 import type { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
 import type { Day } from "@body-os/domain/telemetry/day";
-import type { Exercise, ExerciseId, NewExercise } from "@body-os/domain/training/exercise";
 import type {
+  Exercise,
+  ExerciseFilter,
+  ExerciseId,
+  GarminMapping,
+  NewExercise,
+} from "@body-os/domain/training/exercise";
+import type {
+  NewPlannedWorkout,
+  PlannedWorkout,
+  PlannedWorkoutId,
+  PlannedWorkoutUpdate,
+  RecurrenceScope,
+} from "@body-os/domain/training/planned-workout";
+import type {
+  DraftConfirmation,
   NewStrengthSession,
   StrengthSession,
+  StrengthSessionDetails,
+  StrengthSessionId,
 } from "@body-os/domain/training/strength-session";
-import type { NewTemplate, Template, TemplateId } from "@body-os/domain/training/template";
-import type { PreviousPerformance, TrainingLoad } from "@body-os/domain/training/training-load";
 import type {
+  TrainingSyncPreferences,
+  TrainingSyncSettings,
+} from "@body-os/domain/training/sync-settings";
+import type { NewTemplate, Template, TemplateId } from "@body-os/domain/training/template";
+import type {
+  PreviousPerformance,
+  TrainingLoad,
+  WorkoutConfirmation,
+} from "@body-os/domain/training/training-load";
+import type {
+  ExerciseAlreadyMappedError,
   ExerciseNameTakenError,
   ExerciseNotFoundError,
+  ExerciseWatchAliasNotFoundError,
+  GarminExerciseTakenError,
   PlannedWorkoutNotFoundError,
+  StrengthSessionNotFoundError,
   TemplateNotFoundError,
+  WorkoutDraftNotFoundError,
+  WorkoutSyncAuthError,
+  WorkoutSyncUnavailableError,
+  WorkoutSyncValidationError,
 } from "@body-os/domain/training/training.errors";
+import type {
+  ExerciseWatchAlias,
+  ExerciseWatchAliasId,
+  NewExerciseWatchAlias,
+} from "@body-os/domain/training/watch-alias";
+import type { WatchPullSummary, WatchPushSummary } from "@body-os/domain/training/watch-sync";
 import { Context, Effect, Layer, Option } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
@@ -24,13 +61,67 @@ import { TrainingUnavailableError } from "./training-client.errors.ts";
 
 export type TrainingClientError = TrainingUnavailableError | UnauthorizedError;
 
+export type WorkoutSyncError =
+  | WorkoutSyncUnavailableError
+  | WorkoutSyncAuthError
+  | WorkoutSyncValidationError;
+
+export type ExerciseMappingChange = { readonly id: ExerciseId } & GarminMapping;
+
+export type ExerciseFavouriteChange = {
+  readonly id: ExerciseId;
+  readonly favourite: boolean;
+};
+
 export type TemplateUpdate = { readonly id: TemplateId } & NewTemplate;
 
+export type PlannedWorkoutChange = { readonly id: PlannedWorkoutId } & PlannedWorkoutUpdate;
+
+export type PlannedWorkoutMove = {
+  readonly id: PlannedWorkoutId;
+  readonly day: Day;
+  readonly scope?: RecurrenceScope;
+};
+
+export type PlannedWorkoutRemoval = {
+  readonly id: PlannedWorkoutId;
+  readonly scope?: RecurrenceScope;
+};
+
+export type StrengthSessionChange = { readonly id: StrengthSessionId } & StrengthSessionDetails;
+
+export type WorkoutDraftConfirmation = { readonly id: StrengthSessionId } & DraftConfirmation;
+
+export type WatchPull = { readonly day?: Day; readonly days?: number };
+
+export type WatchPush = { readonly day?: Day };
+
 export interface TrainingClientApi {
-  readonly listExercises: Effect.Effect<ReadonlyArray<Exercise>, TrainingClientError>;
+  readonly listExercises: (
+    filter?: ExerciseFilter,
+  ) => Effect.Effect<ReadonlyArray<Exercise>, TrainingClientError>;
   readonly createExercise: (
     exercise: NewExercise,
   ) => Effect.Effect<Exercise, ExerciseNameTakenError | TrainingClientError>;
+  readonly updateExerciseMapping: (
+    change: ExerciseMappingChange,
+  ) => Effect.Effect<
+    Exercise,
+    | ExerciseNotFoundError
+    | ExerciseAlreadyMappedError
+    | GarminExerciseTakenError
+    | TrainingClientError
+  >;
+  readonly setExerciseFavourite: (
+    change: ExerciseFavouriteChange,
+  ) => Effect.Effect<Exercise, ExerciseNotFoundError | TrainingClientError>;
+  readonly listWatchAliases: Effect.Effect<ReadonlyArray<ExerciseWatchAlias>, TrainingClientError>;
+  readonly setWatchAlias: (
+    alias: NewExerciseWatchAlias,
+  ) => Effect.Effect<ExerciseWatchAlias, ExerciseNotFoundError | TrainingClientError>;
+  readonly removeWatchAlias: (
+    id: ExerciseWatchAliasId,
+  ) => Effect.Effect<void, ExerciseWatchAliasNotFoundError | TrainingClientError>;
   readonly listTemplates: Effect.Effect<ReadonlyArray<Template>, TrainingClientError>;
   readonly createTemplate: (
     template: NewTemplate,
@@ -41,6 +132,34 @@ export interface TrainingClientApi {
   readonly removeTemplate: (
     id: TemplateId,
   ) => Effect.Effect<void, TemplateNotFoundError | TrainingClientError>;
+  readonly listPlannedWorkouts: (
+    from: Day,
+    to: Day,
+  ) => Effect.Effect<ReadonlyArray<PlannedWorkout>, TrainingClientError>;
+  readonly createPlannedWorkout: (
+    workout: NewPlannedWorkout,
+  ) => Effect.Effect<
+    ReadonlyArray<PlannedWorkout>,
+    TemplateNotFoundError | ExerciseNotFoundError | TrainingClientError
+  >;
+  readonly updatePlannedWorkout: (
+    change: PlannedWorkoutChange,
+  ) => Effect.Effect<
+    ReadonlyArray<PlannedWorkout>,
+    PlannedWorkoutNotFoundError | ExerciseNotFoundError | TrainingClientError
+  >;
+  readonly reschedulePlannedWorkout: (
+    move: PlannedWorkoutMove,
+  ) => Effect.Effect<
+    ReadonlyArray<PlannedWorkout>,
+    PlannedWorkoutNotFoundError | TrainingClientError
+  >;
+  readonly removePlannedWorkout: (
+    removal: PlannedWorkoutRemoval,
+  ) => Effect.Effect<void, PlannedWorkoutNotFoundError | TrainingClientError>;
+  readonly applyRecoveryAdjustment: (
+    id: PlannedWorkoutId,
+  ) => Effect.Effect<PlannedWorkout, PlannedWorkoutNotFoundError | TrainingClientError>;
   readonly getPreviousPerformance: (
     exerciseId: ExerciseId,
   ) => Effect.Effect<
@@ -62,10 +181,38 @@ export interface TrainingClientApi {
     | PlannedWorkoutNotFoundError
     | TrainingClientError
   >;
+  readonly getStrengthSession: (
+    id: StrengthSessionId,
+  ) => Effect.Effect<StrengthSession, StrengthSessionNotFoundError | TrainingClientError>;
+  readonly updateStrengthSession: (
+    change: StrengthSessionChange,
+  ) => Effect.Effect<
+    StrengthSession,
+    StrengthSessionNotFoundError | ExerciseNotFoundError | TrainingClientError
+  >;
+  readonly removeStrengthSession: (
+    id: StrengthSessionId,
+  ) => Effect.Effect<void, StrengthSessionNotFoundError | TrainingClientError>;
+  readonly listWorkoutDrafts: Effect.Effect<ReadonlyArray<StrengthSession>, TrainingClientError>;
+  readonly confirmWorkoutDraft: (
+    confirmation: WorkoutDraftConfirmation,
+  ) => Effect.Effect<
+    WorkoutConfirmation,
+    WorkoutDraftNotFoundError | ExerciseNotFoundError | TrainingClientError
+  >;
   readonly getTrainingLoad: (
     day: Option.Option<Day>,
   ) => Effect.Effect<TrainingLoad, TrainingClientError>;
-  readonly getDailyCockpit: Effect.Effect<DailyCockpit, TrainingClientError>;
+  readonly getSyncSettings: Effect.Effect<TrainingSyncSettings, TrainingClientError>;
+  readonly updateSyncSettings: (
+    preferences: TrainingSyncPreferences,
+  ) => Effect.Effect<TrainingSyncSettings, TrainingClientError>;
+  readonly syncTrainingFromWatch: (
+    pull: WatchPull,
+  ) => Effect.Effect<WatchPullSummary, WorkoutSyncError | TrainingClientError>;
+  readonly pushWorkoutsToWatch: (
+    push: WatchPush,
+  ) => Effect.Effect<WatchPushSummary, WorkoutSyncError | TrainingClientError>;
 }
 
 export class TrainingClient extends Context.Service<TrainingClient, TrainingClientApi>()(
@@ -86,24 +233,67 @@ export const TrainingHttpClientLayer = Layer.effect(
   Effect.gen(function* () {
     const { origin } = yield* ApiOrigin;
     const { expire } = yield* SessionExpiry;
-    const client = yield* HttpApiClient.make(Api, { baseUrl: origin });
-    const training = client.training;
+    const { training } = yield* HttpApiClient.make(Api, { baseUrl: origin });
 
     const reportingExpiry = <A, E>(effect: Effect.Effect<A, E | UnauthorizedError>) =>
       Effect.tapErrorTag(effect, "UnauthorizedError", () => expire);
 
-    const listExercises = training.listExercises({ query: {} }).pipe(
-      Effect.map(({ exercises }) => exercises),
-      Effect.catchTags(transportFailures),
-      reportingExpiry,
-      Effect.withSpan("TrainingClient.listExercises"),
-    );
+    const listExercises = Effect.fn("TrainingClient.listExercises")(function* (
+      filter: ExerciseFilter = {},
+    ) {
+      const { exercises } = yield* training
+        .listExercises({ query: filter })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+
+      return exercises;
+    });
 
     const createExercise = Effect.fn("TrainingClient.createExercise")(function* (
       exercise: NewExercise,
     ) {
       return yield* training
         .createExercise({ payload: exercise })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const updateExerciseMapping = Effect.fn("TrainingClient.updateExerciseMapping")(function* ({
+      id,
+      ...mapping
+    }: ExerciseMappingChange) {
+      return yield* training
+        .updateExerciseMapping({ params: { id }, payload: mapping })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const setExerciseFavourite = Effect.fn("TrainingClient.setExerciseFavourite")(function* ({
+      id,
+      favourite,
+    }: ExerciseFavouriteChange) {
+      return yield* training
+        .setExerciseFavourite({ params: { id }, payload: { favourite } })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const listWatchAliases = training.listExerciseWatchAliases().pipe(
+      Effect.map(({ aliases }) => aliases),
+      Effect.catchTags(transportFailures),
+      reportingExpiry,
+      Effect.withSpan("TrainingClient.listWatchAliases"),
+    );
+
+    const setWatchAlias = Effect.fn("TrainingClient.setWatchAlias")(function* (
+      alias: NewExerciseWatchAlias,
+    ) {
+      return yield* training
+        .setExerciseWatchAlias({ payload: alias })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const removeWatchAlias = Effect.fn("TrainingClient.removeWatchAlias")(function* (
+      id: ExerciseWatchAliasId,
+    ) {
+      return yield* training
+        .removeExerciseWatchAlias({ params: { id } })
         .pipe(Effect.catchTags(transportFailures), reportingExpiry);
     });
 
@@ -137,6 +327,65 @@ export const TrainingHttpClientLayer = Layer.effect(
         .pipe(Effect.catchTags(transportFailures), reportingExpiry);
     });
 
+    const listPlannedWorkouts = Effect.fn("TrainingClient.listPlannedWorkouts")(function* (
+      from: Day,
+      to: Day,
+    ) {
+      const { plannedWorkouts } = yield* training
+        .listPlannedWorkouts({ query: { from, to } })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+
+      return plannedWorkouts;
+    });
+
+    const createPlannedWorkout = Effect.fn("TrainingClient.createPlannedWorkout")(function* (
+      workout: NewPlannedWorkout,
+    ) {
+      const { plannedWorkouts } = yield* training
+        .createPlannedWorkout({ payload: workout })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+
+      return plannedWorkouts;
+    });
+
+    const updatePlannedWorkout = Effect.fn("TrainingClient.updatePlannedWorkout")(function* ({
+      id,
+      ...workout
+    }: PlannedWorkoutChange) {
+      const { plannedWorkouts } = yield* training
+        .updatePlannedWorkout({ params: { id }, payload: workout })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+
+      return plannedWorkouts;
+    });
+
+    const reschedulePlannedWorkout = Effect.fn("TrainingClient.reschedulePlannedWorkout")(
+      function* ({ id, ...move }: PlannedWorkoutMove) {
+        const { plannedWorkouts } = yield* training
+          .reschedulePlannedWorkout({ params: { id }, payload: move })
+          .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+
+        return plannedWorkouts;
+      },
+    );
+
+    const removePlannedWorkout = Effect.fn("TrainingClient.removePlannedWorkout")(function* ({
+      id,
+      ...scope
+    }: PlannedWorkoutRemoval) {
+      return yield* training
+        .removePlannedWorkout({ params: { id }, query: scope })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const applyRecoveryAdjustment = Effect.fn("TrainingClient.applyRecoveryAdjustment")(function* (
+      id: PlannedWorkoutId,
+    ) {
+      return yield* training
+        .applyRecoveryAdjustment({ params: { id } })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
     const getPreviousPerformance = Effect.fn("TrainingClient.getPreviousPerformance")(function* (
       exerciseId: ExerciseId,
     ) {
@@ -165,6 +414,47 @@ export const TrainingHttpClientLayer = Layer.effect(
         .pipe(Effect.catchTags(transportFailures), reportingExpiry);
     });
 
+    const getStrengthSession = Effect.fn("TrainingClient.getStrengthSession")(function* (
+      id: StrengthSessionId,
+    ) {
+      return yield* training
+        .getStrengthSession({ params: { id } })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const updateStrengthSession = Effect.fn("TrainingClient.updateStrengthSession")(function* ({
+      id,
+      ...details
+    }: StrengthSessionChange) {
+      return yield* training
+        .updateStrengthSession({ params: { id }, payload: details })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const removeStrengthSession = Effect.fn("TrainingClient.removeStrengthSession")(function* (
+      id: StrengthSessionId,
+    ) {
+      return yield* training
+        .removeStrengthSession({ params: { id } })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const listWorkoutDrafts = training.listWorkoutDrafts().pipe(
+      Effect.map(({ drafts }) => drafts),
+      Effect.catchTags(transportFailures),
+      reportingExpiry,
+      Effect.withSpan("TrainingClient.listWorkoutDrafts"),
+    );
+
+    const confirmWorkoutDraft = Effect.fn("TrainingClient.confirmWorkoutDraft")(function* ({
+      id,
+      ...confirmation
+    }: WorkoutDraftConfirmation) {
+      return yield* training
+        .confirmWorkoutDraft({ params: { id }, payload: confirmation })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
     const getTrainingLoad = Effect.fn("TrainingClient.getTrainingLoad")(function* (
       day: Option.Option<Day>,
     ) {
@@ -175,24 +465,69 @@ export const TrainingHttpClientLayer = Layer.effect(
         .pipe(Effect.catchTags(transportFailures), reportingExpiry);
     });
 
-    const getDailyCockpit = client.diagnostics["body_os.get_daily_cockpit"]({ query: {} }).pipe(
-      Effect.catchTags(transportFailures),
-      reportingExpiry,
-      Effect.withSpan("TrainingClient.getDailyCockpit"),
-    );
+    const getSyncSettings = training
+      .getTrainingSyncSettings()
+      .pipe(
+        Effect.catchTags(transportFailures),
+        reportingExpiry,
+        Effect.withSpan("TrainingClient.getSyncSettings"),
+      );
+
+    const updateSyncSettings = Effect.fn("TrainingClient.updateSyncSettings")(function* (
+      preferences: TrainingSyncPreferences,
+    ) {
+      return yield* training
+        .updateTrainingSyncSettings({ payload: preferences })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const syncTrainingFromWatch = Effect.fn("TrainingClient.syncTrainingFromWatch")(function* (
+      pull: WatchPull,
+    ) {
+      return yield* training
+        .syncTrainingFromWatch({ payload: pull })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
+    const pushWorkoutsToWatch = Effect.fn("TrainingClient.pushWorkoutsToWatch")(function* (
+      push: WatchPush,
+    ) {
+      return yield* training
+        .pushWorkoutsToWatch({ payload: push })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
 
     return TrainingClient.of({
       listExercises,
       createExercise,
+      updateExerciseMapping,
+      setExerciseFavourite,
+      listWatchAliases,
+      setWatchAlias,
+      removeWatchAlias,
       listTemplates,
       createTemplate,
       updateTemplate,
       removeTemplate,
+      listPlannedWorkouts,
+      createPlannedWorkout,
+      updatePlannedWorkout,
+      reschedulePlannedWorkout,
+      removePlannedWorkout,
+      applyRecoveryAdjustment,
       getPreviousPerformance,
       getTemplatePreviousPerformance,
       logStrengthSession,
+      getStrengthSession,
+      updateStrengthSession,
+      removeStrengthSession,
+      listWorkoutDrafts,
+      confirmWorkoutDraft,
       getTrainingLoad,
-      getDailyCockpit,
+      getSyncSettings,
+      updateSyncSettings,
+      syncTrainingFromWatch,
+      pushWorkoutsToWatch,
     });
   }),
 );

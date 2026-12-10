@@ -9,7 +9,7 @@ import { NutritionClient } from "@body-os/client-runtime/nutrition";
 import type { NutritionClientApi } from "@body-os/client-runtime/nutrition";
 import { TelemetryClient } from "@body-os/client-runtime/telemetry";
 import type { TelemetryClientApi } from "@body-os/client-runtime/telemetry";
-import { TrainingClient, TrainingUnavailableError } from "@body-os/client-runtime/training";
+import { TrainingClient } from "@body-os/client-runtime/training";
 import type { TrainingClientApi } from "@body-os/client-runtime/training";
 import {
   BodyAndLabs,
@@ -53,7 +53,7 @@ export const noDiagnostics: Partial<DiagnosticsClientApi> = {
 };
 
 const nothingTrained: Partial<TrainingClientApi> = {
-  listExercises: Effect.succeed([]),
+  listExercises: () => Effect.succeed([]),
   listTemplates: Effect.succeed([]),
   getTrainingLoad: () =>
     Effect.succeed(
@@ -65,7 +65,6 @@ const nothingTrained: Partial<TrainingClientApi> = {
         e1rmProgression: [],
       }),
     ),
-  getDailyCockpit: Effect.fail(new TrainingUnavailableError({ reason: "no cockpit in tests" })),
 };
 
 const nothingEaten: Partial<NutritionClientApi> = {

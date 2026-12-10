@@ -15,20 +15,11 @@ import { Product } from "@body-os/domain/nutrition/product";
 import { RecentFood } from "@body-os/domain/nutrition/recent-food";
 import { Recipe } from "@body-os/domain/nutrition/recipe";
 import type { Day } from "@body-os/domain/telemetry/day";
-import { Array as Arr, DateTime, Effect, Layer, Option, Schema, Semaphore } from "effect";
+import { Array as Arr, DateTime, Effect, Layer, Option, Schema } from "effect";
 
+import { openSqlite } from "../../../shared/sqlite.ts";
+import type { SqliteDatabase } from "../../../shared/sqlite.ts";
 import { foodKey } from "../food-reference.ts";
-
-type SqlValue = string | number | null;
-
-type SqlRow = Readonly<Record<string, string | number | bigint | null | ArrayBufferView>>;
-
-export interface SqliteDatabase {
-  readonly execAsync: (source: string) => Promise<void>;
-  readonly runAsync: (source: string, params: Array<SqlValue>) => Promise<object>;
-  readonly getAllAsync: (source: string, params: Array<SqlValue>) => Promise<Array<SqlRow>>;
-  readonly closeAsync: () => Promise<void>;
-}
 
 const SCHEMA_VERSION = 2;
 
@@ -82,8 +73,6 @@ const SEARCH_LIMIT = 50;
 
 const UtcString = Schema.NullOr(Schema.DateTimeUtcFromString);
 
-const VersionRow = Schema.Struct({ user_version: Schema.Int });
-
 const DayRow = Schema.Struct({
   goal: Schema.NullOr(Schema.fromJsonString(NutritionGoal)),
   closed_at: UtcString,
@@ -125,87 +114,18 @@ export const foodJournalStoreLayer = (
   Layer.effect(
     FoodJournalStore,
     Effect.gen(function* () {
-      const db = yield* Effect.acquireRelease(open, (opened) =>
-        Effect.ignore(
-          Effect.tryPromise({ try: () => opened.closeAsync(), catch: () => undefined }),
-        ),
+      const { exec, run, rows, json, serialized, transaction, migrate } = yield* openSqlite(
+        open,
+        (operation) => (cause) => new FoodJournalStorageError({ operation, cause }),
       );
 
-      const lock = yield* Semaphore.make(1);
+      yield* migrate("create the food journal", SCHEMA_VERSION, (from) =>
+        Effect.gen(function* () {
+          yield* exec("create the food journal", SCHEMA);
 
-      const failed = (operation: string) => (cause: unknown) =>
-        new FoodJournalStorageError({ operation, cause });
-
-      const exec = (operation: string, source: string) =>
-        Effect.tryPromise({ try: () => db.execAsync(source), catch: failed(operation) });
-
-      const run = (operation: string, source: string, params: Array<SqlValue> = []) =>
-        Effect.asVoid(
-          Effect.tryPromise({ try: () => db.runAsync(source, params), catch: failed(operation) }),
-        );
-
-      const rows = <A, I>(
-        operation: string,
-        schema: Schema.Codec<A, I>,
-        source: string,
-        params: Array<SqlValue> = [],
-      ) =>
-        Effect.tryPromise({
-          try: () => db.getAllAsync(source, params),
-          catch: failed(operation),
-        }).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(schema))),
-          Effect.mapError(failed(operation)),
-        );
-
-      const json = <A, I>(operation: string, schema: Schema.Codec<A, I>, value: A) =>
-        Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(
-          Effect.mapError(failed(operation)),
-        );
-
-      const serialized = <A>(effect: Effect.Effect<A, FoodJournalStorageError>) =>
-        Semaphore.withPermits(lock, 1)(effect);
-
-      const transaction = <A>(
-        operation: string,
-        effect: Effect.Effect<A, FoodJournalStorageError>,
-      ) =>
-        serialized(
-          Effect.gen(function* () {
-            yield* exec(operation, "BEGIN IMMEDIATE");
-
-            return yield* effect.pipe(
-              Effect.tap(() => exec(operation, "COMMIT")),
-              Effect.tapError(() => Effect.ignore(exec(operation, "ROLLBACK"))),
-            );
-          }),
-        );
-
-      const [version] = yield* rows(
-        "read the food journal version",
-        VersionRow,
-        "PRAGMA user_version",
+          if (from === 1) yield* exec("clear cached foods", CLEAR_FOOD_CACHE);
+        }),
       );
-
-      const currentVersion = version?.user_version ?? 0;
-
-      if (currentVersion < SCHEMA_VERSION) {
-        yield* transaction(
-          "create the food journal",
-          Effect.gen(function* () {
-            yield* exec("create the food journal", SCHEMA);
-
-            if (currentVersion >= 1 && currentVersion < 2) {
-              yield* exec("clear cached foods", CLEAR_FOOD_CACHE);
-            }
-
-            yield* exec(
-              "update the food journal version",
-              `PRAGMA user_version = ${SCHEMA_VERSION}`,
-            );
-          }),
-        );
-      }
 
       const upsertEntries = (operation: string, entries: ReadonlyArray<FoodEntry>) =>
         Effect.forEach(

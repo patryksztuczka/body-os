@@ -1,4 +1,5 @@
-import { dailyCockpit } from "@body-os/client-runtime/training";
+import { dailyCockpit } from "@body-os/client-runtime/diagnostics";
+import type { Day } from "@body-os/domain/telemetry/day";
 import { cn } from "@body-os/ui/lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import { Option } from "effect";
@@ -63,8 +64,8 @@ const BannerPlaceholder = () => (
   </Glass>
 );
 
-export const RecoveryBanner = () => {
-  const result = useAtomValue(dailyCockpit);
+export const RecoveryBanner = ({ today }: { readonly today: Day }) => {
+  const result = useAtomValue(dailyCockpit(today));
 
   if (AsyncResult.isInitial(result)) return <BannerPlaceholder />;
 

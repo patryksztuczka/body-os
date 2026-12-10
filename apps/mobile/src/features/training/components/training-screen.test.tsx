@@ -1,15 +1,22 @@
+import { Connectivity } from "@body-os/client-runtime/connectivity";
+import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
+import { TrainingUnavailableError } from "@body-os/client-runtime/training";
 import { Day } from "@body-os/domain/telemetry/day";
 import { StrengthSessionId } from "@body-os/domain/training/strength-session";
 import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
+import { useAtomMount } from "@effect/atom-react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { Effect } from "effect";
+import { Effect, Layer, Stream, SubscriptionRef } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { HapticsProvider } from "../../../shared/haptics.tsx";
 import type { HapticFeedback } from "../../../shared/haptics.tsx";
+import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
 import { renderSignedIn } from "../../../test/render.tsx";
+import { sessionUploadSync } from "../api/training-storage.atoms.ts";
+import { layerWithTrainingStorage } from "../api/training-storage.ts";
 import {
   bench,
   cockpit,
@@ -18,6 +25,7 @@ import {
   templateOf,
   trainingInMemory,
 } from "../testing/training-in-memory.ts";
+import { layerMemory } from "../testing/training-storage-in-memory.ts";
 import { TrainingScreen } from "./training-screen.tsx";
 
 const upper = templateOf("00000000-0000-4000-9000-000000000009", {
@@ -59,13 +67,19 @@ const recordingHaptics = () => {
 
 const renderTraining = (
   memory: ReturnType<typeof trainingInMemory>,
-  haptics: HapticFeedback = recordingHaptics().haptics,
+  {
+    haptics = recordingHaptics().haptics,
+    getDailyCockpit = () => Effect.succeed(cockpit()),
+  }: {
+    readonly haptics?: HapticFeedback;
+    readonly getDailyCockpit?: DiagnosticsClientApi["getDailyCockpit"];
+  } = {},
 ) =>
   renderSignedIn(
     <HapticsProvider value={haptics}>
       <TrainingScreen />
     </HapticsProvider>,
-    clientsWith({}, noDiagnostics, memory.training),
+    clientsWith({}, { ...noDiagnostics, getDailyCockpit }, memory.training),
   );
 
 const tap = async (testID: string) => {
@@ -79,17 +93,24 @@ const type = (testID: string, value: string) =>
 
 describe("TrainingScreen", () => {
   it("shows the recovery signal, no Templates yet and an empty week", async () => {
-    renderTraining(
-      trainingInMemory({
-        dailyCockpit: cockpit({
-          severity: "watch",
-          headline: "Blokada nocnej regeneracji",
-          recommendation: "Połóż się dziś wcześniej.",
-        }),
-      }),
-    );
+    const asked: Array<Day> = [];
+
+    renderTraining(trainingInMemory(), {
+      getDailyCockpit: (day) => {
+        asked.push(day);
+
+        return Effect.succeed(
+          cockpit({
+            severity: "watch",
+            headline: "Blokada nocnej regeneracji",
+            recommendation: "Połóż się dziś wcześniej.",
+          }),
+        );
+      },
+    });
 
     expect(await screen.findByTestId("training-recovery-watch")).toBeTruthy();
+    expect(asked).toStrictEqual([dayOf(localNow())]);
     expect(screen.getByTestId("training-recovery-title").textContent).toBe(
       "Blokada nocnej regeneracji",
     );
@@ -100,7 +121,9 @@ describe("TrainingScreen", () => {
   });
 
   it("stays quiet when the watch has no data for today", async () => {
-    renderTraining(trainingInMemory({ dailyCockpit: cockpit({ hasTelemetry: false }) }));
+    renderTraining(trainingInMemory(), {
+      getDailyCockpit: () => Effect.succeed(cockpit({ hasTelemetry: false })),
+    });
 
     expect(await screen.findByTestId("training-recovery-quiet")).toBeTruthy();
     expect(
@@ -109,12 +132,7 @@ describe("TrainingScreen", () => {
   });
 
   it("holds the recovery banner's place while the Daily Cockpit loads", async () => {
-    const memory = trainingInMemory();
-
-    renderTraining({
-      ...memory,
-      training: { ...memory.training, getDailyCockpit: Effect.never },
-    });
+    renderTraining(trainingInMemory(), { getDailyCockpit: () => Effect.never });
 
     expect(await screen.findByTestId("training-templates-empty")).toBeTruthy();
     expect(screen.getByTestId("training-recovery-loading")).toBeTruthy();
@@ -126,7 +144,7 @@ describe("TrainingScreen", () => {
 
     renderTraining({
       ...memory,
-      training: { ...memory.training, listExercises: Effect.never },
+      training: { ...memory.training, listExercises: () => Effect.never },
     });
 
     expect(await screen.findByTestId("training-skeleton")).toBeTruthy();
@@ -195,7 +213,7 @@ describe("TrainingScreen", () => {
     const memory = trainingInMemory({ templates: [upper], previous: [benchBefore] });
     const { felt, haptics } = recordingHaptics();
 
-    renderTraining(memory, haptics);
+    renderTraining(memory, { haptics });
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
 
@@ -244,11 +262,88 @@ describe("TrainingScreen", () => {
     expect(screen.getByText("Ćwiczenia: 1 · Serie robocze: 2")).toBeTruthy();
   });
 
+  it("says a Strength Session waits on the phone when the api cannot be reached", async () => {
+    const memory = trainingInMemory({ templates: [upper], previous: [benchBefore] });
+
+    const unreachable = clientsWith({}, noDiagnostics, {
+      ...memory.training,
+      logStrengthSession: () =>
+        Effect.fail(new TrainingUnavailableError({ reason: "connection refused" })),
+    });
+
+    renderSignedIn(
+      <HapticsProvider value={recordingHaptics().haptics}>
+        <TrainingScreen />
+      </HapticsProvider>,
+      layerWithTrainingStorage(
+        unreachable,
+        Layer.mergeAll(
+          layerMemory,
+          Layer.succeed(Connectivity, Connectivity.of({ online: Stream.make(true) })),
+        ),
+      ),
+    );
+
+    await screen.findByText("Góra A");
+    await tap(`training-template-start-${upper.id}`);
+    await screen.findByText("Poprzednio 2 gru: 80 × 8, 82,5 × 6");
+    await tap("training-set-1-1-tile");
+    await tap("training-session-finish");
+
+    expect((await screen.findByTestId("training-saved")).textContent).toBe(
+      "Trening zapisany na telefonie. Wyślę go, gdy wróci zasięg.",
+    );
+    expect(memory.logged).toStrictEqual([]);
+  });
+
+  it("says a waiting Strength Session is saved once it is uploaded", async () => {
+    const memory = trainingInMemory({ templates: [upper], previous: [benchBefore] });
+    const online = Effect.runSync(SubscriptionRef.make(false));
+
+    const Uploading = () => {
+      useAtomMount(sessionUploadSync);
+
+      return <TrainingScreen />;
+    };
+
+    renderSignedIn(
+      <HapticsProvider value={recordingHaptics().haptics}>
+        <Uploading />
+      </HapticsProvider>,
+      layerWithTrainingStorage(
+        clientsWith({}, noDiagnostics, memory.training),
+        Layer.mergeAll(
+          layerMemory,
+          Layer.succeed(Connectivity, Connectivity.of({ online: SubscriptionRef.changes(online) })),
+        ),
+      ),
+    );
+
+    await screen.findByText("Góra A");
+    await tap(`training-template-start-${upper.id}`);
+    await screen.findByText("Poprzednio 2 gru: 80 × 8, 82,5 × 6");
+    await tap("training-set-1-1-tile");
+    await tap("training-session-finish");
+
+    expect((await screen.findByTestId("training-saved")).textContent).toBe(
+      "Trening zapisany na telefonie. Wyślę go, gdy wróci zasięg.",
+    );
+
+    await act(() => Effect.runPromise(SubscriptionRef.set(online, true)));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("training-saved").textContent).toBe(
+        "Trening zapisany. Serie robocze w tygodniu są przeliczone.",
+      ),
+    );
+    expect(memory.logged).toHaveLength(1);
+  });
+
   it("refuses a Set without a Load and a Session without a confirmed Set", async () => {
     const memory = trainingInMemory();
     const { felt, haptics } = recordingHaptics();
 
-    renderTraining(memory, haptics);
+    renderTraining(memory, { haptics });
     await screen.findByTestId("training-templates-empty");
     await tap("training-ad-hoc-start");
     await tap("training-session-add-exercise");

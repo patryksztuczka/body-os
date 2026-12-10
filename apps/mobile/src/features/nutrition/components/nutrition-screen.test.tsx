@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Effect, Layer, SubscriptionRef } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
+import { phoneDatabase } from "../../../shared/testing/phone-database.ts";
 import { clientsWith, noCheckIns, noDiagnostics } from "../../../test/clients.ts";
 import { renderSignedIn } from "../../../test/render.tsx";
 import { foodJournalStoreLayer } from "../api/food-journal-sqlite.ts";
@@ -19,7 +20,6 @@ import {
   startingGoal,
 } from "../testing/food-in-memory.ts";
 import type { FoodCalls } from "../testing/food-in-memory.ts";
-import { phoneDatabase } from "../testing/phone-database.ts";
 import { FoodEntryScreen } from "./food-entry-screen.tsx";
 import { MealScreen } from "./meal-screen.tsx";
 import { NutritionScreen } from "./nutrition-screen.tsx";

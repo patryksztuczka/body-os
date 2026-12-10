@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { DatabaseSync } from "node:sqlite";
 
-import type { SqliteDatabase } from "../api/food-journal-sqlite.ts";
+import type { SqliteDatabase } from "../sqlite.ts";
 
 export const phoneDatabase = (): SqliteDatabase => {
   const db = new DatabaseSync(":memory:");

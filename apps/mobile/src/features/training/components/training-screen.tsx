@@ -1,20 +1,24 @@
-import { exercises, templates, trainingLoad } from "@body-os/client-runtime/training";
+import { exercises, templates, weekTrainingLoad } from "@body-os/client-runtime/training";
 import type { TrainingClientError } from "@body-os/client-runtime/training";
+import type { Day } from "@body-os/domain/telemetry/day";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import type { Template } from "@body-os/domain/training/template";
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { DateTime, Match, Option } from "effect";
+import { DateTime, Equal, Match, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Glass } from "../../../shared/ui/glass.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { activeSession } from "../api/active-session.atoms.ts";
+import { SessionUpload } from "../api/session-uploads.ts";
+import { pendingSessionWrites } from "../api/training-storage.atoms.ts";
 import { adHocSession, sessionFromTemplate } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
 import { ActiveSession } from "./active-session.tsx";
@@ -57,31 +61,47 @@ const matchLoaded = <A,>(
     onSuccess: ({ value }) => onSuccess(value),
   });
 
+const SavedNotice = ({ saved }: { readonly saved: SessionUpload }) => {
+  const pending = useAtomValue(pendingSessionWrites);
+
+  const isUploaded = SessionUpload.$match(saved, {
+    Logged: () => true,
+    Queued: ({ session }) =>
+      AsyncResult.isSuccess(pending) &&
+      !pending.waiting &&
+      !pending.value.some((write) => Equal.equals(write.session.startedAt, session.startedAt)),
+  });
+
+  return (
+    <Glass radius={20} className="px-4 py-3">
+      <Typography variant="label" className="text-ink-on-haze" testID="training-saved">
+        {isUploaded ? m.training_session_saved() : m.training_session_queued()}
+      </Typography>
+    </Glass>
+  );
+};
+
 const TrainingHome = ({
+  today,
   catalog,
   saved,
   onStart,
 }: {
+  readonly today: Day;
   readonly catalog: ReadonlyArray<Exercise>;
-  readonly saved: boolean;
+  readonly saved: SessionUpload | undefined;
   readonly onStart: (draft: SessionDraft) => void;
 }) => {
   const [creating, setCreating] = useState(false);
   const templateList = useAtomValue(templates);
   const retryTemplates = useAtomRefresh(templates);
-  const load = useAtomValue(trainingLoad);
-  const retryLoad = useAtomRefresh(trainingLoad);
+  const load = useAtomValue(weekTrainingLoad(today));
+  const retryLoad = useAtomRefresh(weekTrainingLoad(today));
   const known = AsyncResult.getOrElse(templateList, (): ReadonlyArray<Template> => []);
 
   return (
     <View className="gap-4">
-      {saved ? (
-        <Glass radius={20} className="px-4 py-3">
-          <Typography variant="label" className="text-ink-on-haze" testID="training-saved">
-            {m.training_session_saved()}
-          </Typography>
-        </Glass>
-      ) : undefined}
+      {saved === undefined ? undefined : <SavedNotice saved={saved} />}
       {matchLoaded(templateList, retryTemplates, <TemplatesSkeleton />, (list) => (
         <TemplatesCard
           templates={list}
@@ -102,7 +122,8 @@ const TrainingHome = ({
 
 export const TrainingScreen = () => {
   const [draft, setDraft] = useAtom(activeSession);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<SessionUpload | undefined>(undefined);
+  const today = dayOf(localNow());
   const catalog = useAtomValue(exercises);
   const retryCatalog = useAtomRefresh(exercises);
 
@@ -111,15 +132,16 @@ export const TrainingScreen = () => {
       <Typography variant="display" accessibilityRole="header" className="pr-14">
         {m.tab_training()}
       </Typography>
-      <RecoveryBanner />
+      <RecoveryBanner today={today} />
       {matchLoaded(catalog, retryCatalog, <TrainingSkeleton />, (list) =>
         Option.match(draft, {
           onNone: () => (
             <TrainingHome
+              today={today}
               catalog={list}
               saved={saved}
               onStart={(started) => {
-                setSaved(false);
+                setSaved(undefined);
                 setDraft(Option.some(started));
               }}
             />
@@ -130,8 +152,8 @@ export const TrainingScreen = () => {
               catalog={list}
               onChange={(next) => setDraft(Option.some(next))}
               onDiscard={() => setDraft(Option.none())}
-              onSaved={() => {
-                setSaved(true);
+              onSaved={(upload) => {
+                setSaved(upload);
                 setDraft(Option.none());
               }}
             />

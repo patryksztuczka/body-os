@@ -4,6 +4,7 @@ import { Atom } from "effect/reactivity";
 
 import { clientRuntime } from "../atom-runtime/index.ts";
 import { diagnosticsReactivity } from "../diagnostics/index.ts";
+import { trainingDraftReactivity } from "../training/index.ts";
 import { TelemetryClient } from "./telemetry-client.ts";
 
 export const telemetryReactivity = ["telemetry"] as const;
@@ -29,5 +30,7 @@ export const biomarkerSeries = (range: DayRange) =>
 
 export const syncTelemetryNow = clientRuntime.fn(
   () => TelemetryClient.use((client) => client.syncNow),
-  { reactivityKeys: [...telemetryReactivity, ...diagnosticsReactivity] },
+  {
+    reactivityKeys: [...telemetryReactivity, ...diagnosticsReactivity, ...trainingDraftReactivity],
+  },
 );

@@ -1,48 +1,76 @@
 import type { Day } from "@body-os/domain/telemetry/day";
-import type { Exercise, ExerciseId } from "@body-os/domain/training/exercise";
+import { ExerciseId } from "@body-os/domain/training/exercise";
+import type { Exercise } from "@body-os/domain/training/exercise";
+import { PlannedWorkoutId } from "@body-os/domain/training/planned-workout";
+import type { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import { Load, Reps } from "@body-os/domain/training/set";
 import type { NewSet } from "@body-os/domain/training/set";
+import {
+  PerceivedExertion,
+  SESSION_NOTE_MAX_LENGTH,
+  SessionNote,
+} from "@body-os/domain/training/strength-session";
 import type {
   NewSessionExercise,
   NewStrengthSession,
 } from "@body-os/domain/training/strength-session";
-import type { Template, TemplateId } from "@body-os/domain/training/template";
+import { TemplateId } from "@body-os/domain/training/template";
+import type { Template, TemplateExercise } from "@body-os/domain/training/template";
 import type { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { Array as Arr, DateTime, Option, Schema } from "effect";
 
 import { decimalText, parseDecimal } from "../../shared/decimal.ts";
 
-export type SetDraft = {
-  readonly key: number;
-  readonly load: string;
-  readonly reps: string;
-  readonly rir: Option.Option<number>;
-  readonly warmUp: boolean;
-  readonly done: boolean;
-};
+const SetDraft = Schema.Struct({
+  key: Schema.Int,
+  load: Schema.String,
+  reps: Schema.String,
+  rir: Schema.OptionFromNullOr(Schema.Finite),
+  warmUp: Schema.Boolean,
+  done: Schema.Boolean,
+});
 
-export type ExerciseDraft = {
-  readonly exerciseId: ExerciseId;
-  readonly name: string;
-  readonly fromTemplate: boolean;
-  readonly sets: ReadonlyArray<SetDraft>;
-};
+export type SetDraft = typeof SetDraft.Type;
 
-export type SessionDraft = {
-  readonly templateId: Option.Option<TemplateId>;
-  readonly templateName: Option.Option<string>;
-  readonly startedAt: DateTime.Utc;
-  readonly nextKey: number;
-  readonly exercises: ReadonlyArray<ExerciseDraft>;
-};
+const ExerciseDraft = Schema.Struct({
+  exerciseId: ExerciseId,
+  name: Schema.String,
+  fromTemplate: Schema.Boolean,
+  targetRepsMin: Schema.OptionFromNullOr(Schema.Int),
+  targetRepsMax: Schema.OptionFromNullOr(Schema.Int),
+  restSeconds: Schema.OptionFromNullOr(Schema.Int),
+  suggestedLoadKg: Schema.OptionFromNullOr(Schema.Finite),
+  warmUpSets: Schema.Int,
+  sets: Schema.Array(SetDraft),
+});
+
+export type ExerciseDraft = typeof ExerciseDraft.Type;
+
+export const SessionDraft = Schema.Struct({
+  templateId: Schema.OptionFromNullOr(TemplateId),
+  plannedWorkoutId: Schema.OptionFromNullOr(PlannedWorkoutId),
+  title: Schema.OptionFromNullOr(Schema.String),
+  startedAt: Schema.DateTimeUtcFromString,
+  note: Schema.String,
+  perceivedExertion: Schema.OptionFromNullOr(PerceivedExertion),
+  restTimerEndsAt: Schema.OptionFromNullOr(Schema.Finite),
+  nextKey: Schema.Int,
+  exercises: Schema.Array(ExerciseDraft),
+});
+
+export type SessionDraft = typeof SessionDraft.Type;
 
 export type SetSuggestion = { readonly load: number; readonly reps: number };
 
 export type SetChange = Partial<Pick<SetDraft, "load" | "reps" | "rir" | "warmUp">>;
 
+const MILLISECONDS_PER_SECOND = 1000;
+
 const isLoad = Schema.is(Load);
 
 const isReps = Schema.is(Reps);
+
+const isSessionNote = Schema.is(SessionNote);
 
 const emptySet = (key: number, rir: Option.Option<number>): SetDraft => ({
   key,
@@ -53,40 +81,108 @@ const emptySet = (key: number, rir: Option.Option<number>): SetDraft => ({
   done: false,
 });
 
+export const adHocSession = (startedAt: DateTime.Utc): SessionDraft => ({
+  templateId: Option.none(),
+  plannedWorkoutId: Option.none(),
+  title: Option.none(),
+  startedAt,
+  note: "",
+  perceivedExertion: Option.none(),
+  restTimerEndsAt: Option.none(),
+  nextKey: 0,
+  exercises: [],
+});
+
+type PlannedSets = {
+  readonly target: TemplateExercise;
+  readonly fromTemplate: boolean;
+  readonly suggestedLoadKg: Option.Option<number>;
+  readonly workingLoad: Option.Option<number>;
+};
+
+const withPlannedSets = (
+  draft: SessionDraft,
+  planned: ReadonlyArray<PlannedSets>,
+  catalog: ReadonlyArray<Exercise>,
+): SessionDraft => {
+  let nextKey = draft.nextKey;
+
+  const exercises = planned.flatMap(({ target, fromTemplate, suggestedLoadKg, workingLoad }) => {
+    const exercise = catalog.find((candidate) => candidate.id === target.exerciseId);
+
+    if (exercise === undefined) return [];
+
+    const warmUps = Array.from({ length: target.warmUpSets }, () => ({
+      ...emptySet(nextKey++, Option.none()),
+      warmUp: true,
+    }));
+
+    const working = Array.from({ length: target.targetSets }, () => ({
+      ...emptySet(nextKey++, Option.fromNullishOr(target.targetRir)),
+      load: Option.match(workingLoad, { onNone: () => "", onSome: decimalText }),
+    }));
+
+    return [
+      {
+        exerciseId: exercise.id,
+        name: exercise.name,
+        fromTemplate,
+        targetRepsMin: Option.some(target.targetRepsMin),
+        targetRepsMax: Option.some(target.targetRepsMax),
+        restSeconds: Option.fromNullishOr(target.restSeconds),
+        suggestedLoadKg,
+        warmUpSets: target.warmUpSets,
+        sets: [...warmUps, ...working],
+      },
+    ];
+  });
+
+  return { ...draft, nextKey, exercises };
+};
+
 export const sessionFromTemplate = (
   template: Template,
   catalog: ReadonlyArray<Exercise>,
   startedAt: DateTime.Utc,
-): SessionDraft => {
-  let nextKey = 0;
+): SessionDraft =>
+  withPlannedSets(
+    {
+      ...adHocSession(startedAt),
+      templateId: Option.some(template.id),
+      title: Option.some(template.name),
+    },
+    template.exercises.map((target) => {
+      const targetLoad = Option.fromNullishOr(target.targetLoadKg);
 
-  const exercises = template.exercises.flatMap((planned) => {
-    const exercise = catalog.find((candidate) => candidate.id === planned.exerciseId);
+      return {
+        target,
+        fromTemplate: true,
+        suggestedLoadKg: targetLoad,
+        workingLoad: Option.filter(targetLoad, () => target.loadMode === "fixed"),
+      };
+    }),
+    catalog,
+  );
 
-    if (exercise === undefined) return [];
+export const sessionFromPlannedWorkout = (
+  workout: PlannedWorkout,
+  catalog: ReadonlyArray<Exercise>,
+  startedAt: DateTime.Utc,
+): SessionDraft =>
+  withPlannedSets(
+    {
+      ...adHocSession(startedAt),
+      templateId: Option.fromNullishOr(workout.templateId),
+      plannedWorkoutId: Option.some(workout.id),
+      title: Option.some(workout.title),
+    },
+    workout.exercises.map((target) => {
+      const suggestedLoadKg = Option.fromNullishOr(target.suggestedLoadKg);
 
-    const rir = Option.fromNullishOr(planned.targetRir);
-    const sets = Array.from({ length: planned.targetSets }, () => emptySet(nextKey++, rir));
-
-    return [{ exerciseId: exercise.id, name: exercise.name, fromTemplate: true, sets }];
-  });
-
-  return {
-    templateId: Option.some(template.id),
-    templateName: Option.some(template.name),
-    startedAt,
-    nextKey,
-    exercises,
-  };
-};
-
-export const adHocSession = (startedAt: DateTime.Utc): SessionDraft => ({
-  templateId: Option.none(),
-  templateName: Option.none(),
-  startedAt,
-  nextKey: 0,
-  exercises: [],
-});
+      return { target, fromTemplate: false, suggestedLoadKg, workingLoad: suggestedLoadKg };
+    }),
+    catalog,
+  );
 
 const updateExercise = (
   draft: SessionDraft,
@@ -119,9 +215,68 @@ export const addExercise = (draft: SessionDraft, exercise: Exercise): SessionDra
       exerciseId: exercise.id,
       name: exercise.name,
       fromTemplate: false,
+      targetRepsMin: Option.none(),
+      targetRepsMax: Option.none(),
+      restSeconds: Option.none(),
+      suggestedLoadKg: Option.none(),
+      warmUpSets: 0,
       sets: [emptySet(draft.nextKey, Option.none())],
     },
   ],
+});
+
+export const removeExercise = (draft: SessionDraft, index: number): SessionDraft => ({
+  ...draft,
+  exercises: draft.exercises.filter((_, candidate) => candidate !== index),
+});
+
+export const moveExercise = (
+  draft: SessionDraft,
+  fromIndex: number,
+  toIndex: number,
+): SessionDraft => {
+  const moved = draft.exercises[fromIndex];
+
+  if (moved === undefined || draft.exercises[toIndex] === undefined) return draft;
+
+  const others = removeExercise(draft, fromIndex).exercises;
+
+  return {
+    ...draft,
+    exercises: [...others.slice(0, toIndex), moved, ...others.slice(toIndex)],
+  };
+};
+
+export const setSessionNote = (draft: SessionDraft, note: string): SessionDraft => ({
+  ...draft,
+  note: note.slice(0, SESSION_NOTE_MAX_LENGTH),
+});
+
+export const setPerceivedExertion = (
+  draft: SessionDraft,
+  perceivedExertion: Option.Option<PerceivedExertion>,
+): SessionDraft => ({ ...draft, perceivedExertion });
+
+export const startRestTimer = (
+  draft: SessionDraft,
+  durationSeconds: number,
+  nowMs: number,
+): SessionDraft => ({
+  ...draft,
+  restTimerEndsAt: Option.some(nowMs + durationSeconds * MILLISECONDS_PER_SECOND),
+});
+
+export const adjustRestTimer = (draft: SessionDraft, deltaSeconds: number): SessionDraft => ({
+  ...draft,
+  restTimerEndsAt: Option.map(
+    draft.restTimerEndsAt,
+    (endsAt) => endsAt + deltaSeconds * MILLISECONDS_PER_SECOND,
+  ),
+});
+
+export const clearRestTimer = (draft: SessionDraft): SessionDraft => ({
+  ...draft,
+  restTimerEndsAt: Option.none(),
 });
 
 export const addSet = (draft: SessionDraft, exerciseIndex: number): SessionDraft => ({
@@ -158,32 +313,6 @@ export const removeSet = (
   };
 };
 
-export const changeSet = (
-  draft: SessionDraft,
-  exerciseIndex: number,
-  key: number,
-  change: SetChange,
-): SessionDraft =>
-  updateSet(draft, exerciseIndex, key, (set) => ({
-    ...set,
-    ...change,
-    done: change.load === undefined && change.reps === undefined ? set.done : false,
-  }));
-
-export const suggestionFor = (
-  previous: Option.Option<PreviousPerformance>,
-  setIndex: number,
-): Option.Option<SetSuggestion> =>
-  Option.flatMap(previous, ({ sets }) =>
-    Option.map(
-      Option.orElse(Arr.get(sets, setIndex), () => Arr.last(sets)),
-      ({ load, reps }) => ({
-        load,
-        reps,
-      }),
-    ),
-  );
-
 const roundedLoad = (text: string) =>
   Option.filter(
     Option.map(parseDecimal(text), (load) => Math.round(load * 100) / 100),
@@ -202,6 +331,44 @@ const newSetOf = (set: SetDraft): Option.Option<NewSet> =>
       ...Option.match(set.rir, { onNone: () => ({}), onSome: (rir) => ({ rir }) }),
     }),
   );
+
+export const changeSet = (
+  draft: SessionDraft,
+  exerciseIndex: number,
+  key: number,
+  change: SetChange,
+): SessionDraft =>
+  updateSet(draft, exerciseIndex, key, (set) => {
+    const changed = { ...set, ...change };
+
+    return { ...changed, done: set.done && Option.isSome(newSetOf(changed)) };
+  });
+
+export const suggestionFor = (
+  previous: Option.Option<PreviousPerformance>,
+  exercise: ExerciseDraft,
+  set: SetDraft,
+): Option.Option<SetSuggestion> => {
+  const kind = set.warmUp ? "warmUp" : "working";
+
+  const index = exercise.sets
+    .filter((candidate) => candidate.warmUp === set.warmUp)
+    .findIndex((candidate) => candidate.key === set.key);
+
+  const before = Option.flatMap(previous, ({ sets }) => {
+    const sameKind = sets.filter((candidate) => candidate.kind === kind);
+
+    return Option.orElse(Arr.get(sameKind, index), () => Arr.last(sameKind));
+  });
+
+  return Option.match(before, {
+    onSome: ({ load, reps }) => Option.some({ load, reps }),
+    onNone: () =>
+      set.warmUp
+        ? Option.none()
+        : Option.all({ load: exercise.suggestedLoadKg, reps: exercise.targetRepsMin }),
+  });
+};
 
 export const confirmSet = (
   draft: SessionDraft,
@@ -239,6 +406,13 @@ export const doneSetCount = (draft: SessionDraft): number =>
     0,
   );
 
+export const unconfirmedFilledSetCount = (draft: SessionDraft): number =>
+  draft.exercises.reduce(
+    (count, exercise) =>
+      count + exercise.sets.filter((set) => !set.done && Option.isSome(newSetOf(set))).length,
+    0,
+  );
+
 export const newStrengthSessionFrom = (
   draft: SessionDraft,
   day: Day,
@@ -262,6 +436,18 @@ export const newStrengthSessionFrom = (
     ...Option.match(draft.templateId, {
       onNone: () => ({}),
       onSome: (templateId) => ({ templateId }),
+    }),
+    ...Option.match(draft.plannedWorkoutId, {
+      onNone: () => ({}),
+      onSome: (plannedWorkoutId) => ({ plannedWorkoutId }),
+    }),
+    ...Option.match(draft.perceivedExertion, {
+      onNone: () => ({}),
+      onSome: (perceivedExertion) => ({ perceivedExertion }),
+    }),
+    ...Option.match(Option.liftPredicate(draft.note.trim(), isSessionNote), {
+      onNone: () => ({}),
+      onSome: (note) => ({ note }),
     }),
   });
 };

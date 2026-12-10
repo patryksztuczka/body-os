@@ -4,6 +4,12 @@ import type { Severity } from "@body-os/domain/diagnostics/diagnostics";
 import { DiagnosticRuleId, Finding } from "@body-os/domain/diagnostics/diagnostics";
 import { Day } from "@body-os/domain/telemetry/day";
 import { Exercise, ExerciseId, ExerciseName } from "@body-os/domain/training/exercise";
+import {
+  PlannedWorkout,
+  PlannedWorkoutId,
+  WorkoutTitle,
+} from "@body-os/domain/training/planned-workout";
+import type { PlannedWorkoutExercise } from "@body-os/domain/training/planned-workout";
 import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
 import { Template, TemplateId } from "@body-os/domain/training/template";
@@ -52,6 +58,39 @@ export const catalog = [bench, squat, row];
 
 export const templateOf = (id: string, input: NewTemplate) =>
   new Template({ id: TemplateId.make(id), ...input, createdAt: at, updatedAt: at });
+
+export const plannedWorkoutOf = (
+  id: string,
+  {
+    title,
+    templateId = null,
+    exercises,
+  }: {
+    readonly title: string;
+    readonly templateId?: TemplateId | null;
+    readonly exercises: ReadonlyArray<PlannedWorkoutExercise>;
+  },
+) =>
+  new PlannedWorkout({
+    id: PlannedWorkoutId.make(id),
+    day: today,
+    title: WorkoutTitle.make(title),
+    templateId,
+    recurrenceGroupId: null,
+    recurrencePattern: null,
+    recurrenceUntil: null,
+    status: "planned",
+    adjustedForRecovery: false,
+    note: null,
+    exercises,
+    garminWorkoutId: null,
+    garminScheduleId: null,
+    syncStatus: "pending",
+    syncError: null,
+    lastSyncedAt: null,
+    createdAt: at,
+    updatedAt: at,
+  });
 
 export const cockpit = ({
   severity = "ok",
@@ -124,11 +163,9 @@ const volumeOf = (sessions: ReadonlyArray<StrengthSession>): ReadonlyArray<Muscl
 export const trainingInMemory = ({
   templates: initialTemplates = [],
   previous = [],
-  dailyCockpit = cockpit(),
 }: {
   readonly templates?: ReadonlyArray<Template>;
   readonly previous?: ReadonlyArray<PreviousPerformance>;
-  readonly dailyCockpit?: DailyCockpit;
 } = {}) => {
   let storedTemplates = initialTemplates;
   let sessions: ReadonlyArray<StrengthSession> = [];
@@ -136,7 +173,7 @@ export const trainingInMemory = ({
   const created: Array<NewTemplate> = [];
 
   const training: Partial<TrainingClientApi> = {
-    listExercises: Effect.succeed(catalog),
+    listExercises: () => Effect.succeed(catalog),
     listTemplates: Effect.sync(() => storedTemplates),
     createTemplate: (input) =>
       Effect.sync(() => {
@@ -200,7 +237,6 @@ export const trainingInMemory = ({
             e1rmProgression: [],
           }),
       ),
-    getDailyCockpit: Effect.succeed(dailyCockpit),
   };
 
   return { training, logged, created };
