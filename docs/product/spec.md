@@ -70,7 +70,7 @@
    - Stres w dni nietreningowe → wyraźne oddzielenie przeciążenia pracą od przeciążenia siłownią.
 3. **Progres na siłowni:**
    - Gdy regeneracja spada przez ≥ 3 dni z rzędu → sugestia: _„Utrzymaj ciężar, zrób o 25–30% mniej serii roboczych”_.
-   - Brak progresu siły (e1RM) przez 3 kolejne treningi przy wysokim wysiłku (RIR ≤ 1.5) → sygnał na deload lub zmianę objętości.
+   - Brak progresu siły (e1RM) przez 3 kolejne treningi przy wysokim wysiłku (RIR ≤ 1.5, a bez RIR: RPE treningu ≥ 7) → sygnał na deload lub zmianę objętości. Gdy nie ma ani RIR, ani RPE, potrzebne są 4 treningi.
 4. **Sylwetka:**
    - Zestawienie **trendu wagi (S400) + obwodu talii + progresu siły**:
      - Waga spada 0,3–0,6 kg/tyg + talia spada + siła trzyma → _„Redukcja idzie książkowo”_.

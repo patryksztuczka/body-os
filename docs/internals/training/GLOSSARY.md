@@ -1,6 +1,6 @@
 # Training
 
-The gym. Training keeps the Exercise Catalog, the Templates the User trains from and every Set they log, and derives e1RM and Weekly Volume from those Sets.
+The gym. Training keeps the Exercise Catalog, the Templates the User trains from and the workouts they plan and every Set they log, and derives e1RM and Weekly Volume from those Sets.
 
 ## Language
 
@@ -26,6 +26,16 @@ A saved plan for a Strength Session: its Exercises in order, each with target Se
 _Avoid_: Routine, program, workout plan, plan
 _Polski_: Szablon
 
+**Planned Workout**:
+A strength workout set for a Day, made from a Template or from scratch, with its own target Sets and Loads. It may repeat every week or every second week, and it can be sent to the watch.
+_Avoid_: Scheduled session, calendar event, Template (the plan it is made from)
+_Polski_: Zaplanowany trening
+
+**Exercise Alias**:
+The User's saved answer to which Exercise the watch means by a category and a name, learned when they correct a Workout Draft.
+_Avoid_: Mapping (the Exercise's own Garmin category and name), synonym
+_Polski_: Dopasowanie zegarka
+
 ### Logging
 
 **Strength Session**:
@@ -33,8 +43,13 @@ One visit to the gym the User logged, made of Sets, usually started from a Templ
 _Avoid_: Session (alone; Identity owns Session), workout, training (as a noun)
 _Polski_: Trening
 
+**Workout Draft**:
+A Strength Session made from what the watch recorded that the User has not confirmed yet. Until they do, it counts toward no e1RM, Weekly Volume, Previous Performance or Finding. One the User dismisses does not come back from the same Activity.
+_Avoid_: Import, pending session, unconfirmed workout
+_Polski_: Szkic treningu
+
 **Set**:
-One continuous bout of one Exercise within a Strength Session, logged as Load × reps @ RIR.
+One continuous bout of one Exercise within a Strength Session, logged as Load × reps, with RIR when the User gives it.
 _Avoid_: Series, round, bout
 _Polski_: Seria
 
@@ -44,9 +59,14 @@ _Avoid_: Weight (Body's word), resistance, kg
 _Polski_: Ciężar
 
 **RIR**:
-Reps in reserve: how many more reps the User could have done when they ended the Set. Half steps are allowed.
+Reps in reserve: how many more reps the User could have done when they ended the Set. Half steps are allowed. It is optional: a Set recorded by the watch has none.
 _Avoid_: RPE (a different scale), effort, intensity
 _Polski_: RIR
+
+**Perceived Exertion**:
+How hard a whole Strength Session felt, from 1 to 10, as rated on the watch or entered by the User.
+_Avoid_: RIR (rates one Set), Energy (Context's word), intensity
+_Polski_: Odczuwany wysiłek (RPE)
 
 **Working Set**:
 A Set done for the training effect. A **Warm-up Set** prepares for the Working Sets and counts toward nothing.
