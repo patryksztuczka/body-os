@@ -16,23 +16,23 @@ _Avoid_: Item, ingredient (an Ingredient is a Food inside a Recipe), food (Food 
 _Polski_: Produkt
 
 **Catalog**:
-Nutrition's own copy of the products Open Food Facts lists as sold in Poland, refreshed by a Catalog Import (Nutrition ADR 0001, Nutrition ADR 0005). The User searches it and scans Barcodes against it, never the Open Food Facts API.
+Nutrition's own copy of curated verified basic foods and the products Open Food Facts lists as sold in Poland, refreshed by a Catalog Import (Nutrition ADR 0001, Nutrition ADR 0005). The User searches it and scans Barcodes against it, never the Open Food Facts API.
 _Avoid_: OFF API, external database, food database, Exercise Catalog (Training's)
-_Polski_: Baza Open Food Facts, baza
+_Polski_: Baza produktów, baza
 
 **Catalog Product**:
-One product in the Catalog, with its Barcode, name, brand, Nutrition Values and the Servings Open Food Facts gives it. It carries the Attribution wherever it is shown.
+One product in the Catalog, either a curated verified basic food keyed by a stable slug or a packaged product from Open Food Facts keyed by its Barcode, with its name, brand, Nutrition Values and catalog Servings. It carries its Attribution wherever it is shown.
 _Avoid_: OFF product, database product, global product
 _Polski_: Produkt z bazy
 
 **Catalog Import**:
-One run that loads an Open Food Facts dump into the Catalog, adding new products, updating changed ones, dropping those not sold in Poland and skipping those without Calories.
+One run that refreshes part of the Catalog: loading an Open Food Facts dump (adding new products, updating changed ones, dropping those not sold in Poland and skipping those without Calories) while preserving verified products, or loading the curated verified basic foods while preserving Open Food Facts products.
 _Avoid_: Sync (Telemetry's word), refresh, seed, scrape
 
 **Attribution**:
-The source line "Open Food Facts" under a Catalog Product's name, which the Open Database License requires wherever the data is shown.
+The source line under a Catalog Product's name, such as "Open Food Facts", "ANSES Ciqual 2025" or "USDA FoodData Central", naming where its Nutrition Values came from.
 _Avoid_: Credit, license notice, footer
-_Polski_: Open Food Facts
+_Polski_: Źródło danych
 
 **Personal Product**:
 A Product the User added or corrected themselves. Correcting a Catalog Product creates a Personal Product with the same Barcode, and from then on Food Search and the Barcode Scan return the Personal Product instead.
@@ -82,7 +82,7 @@ _Avoid_: Cached values, denormalised values, copy
 ### Servings
 
 **Serving**:
-A named Amount of one Food, such as "Opakowanie · 200 g" or "Łyżka · 15 g". Open Food Facts gives a Catalog Product its package Serving; the User adds others to any Product, and a Recipe has one Serving, its Cooked Weight divided by its number of Servings.
+A named Amount of one Food, such as "Opakowanie · 200 g" or "Łyżka · 15 g". A verified Catalog Product comes with curated household Servings, Open Food Facts gives a packaged Catalog Product its portion and package Servings, the User adds or overrides Servings on any Product, and a Recipe has one Serving, its Cooked Weight divided by its number of Servings.
 _Avoid_: Portion, unit, measure, household measure
 _Polski_: Porcja; Nowa porcja
 

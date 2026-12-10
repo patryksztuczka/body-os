@@ -1,0 +1,244 @@
+slug,name,aliases,category,nutritionBasis,calories,protein,carbohydrates,fat,sugars,saturatedFat,fibre,salt,servings,source,sourceId
+jablko,Jabłko,jabłka,Owoce,g,54,0.2,11.6,0.2,10.6,0.1,1.4,0.0,Średnia sztuka:180;Mała sztuka:130,ANSES Ciqual 2025,13039
+banan,Banan,banany,Owoce,g,88,1.1,19.7,0.2,15.6,0.0,2.7,0.01,Średnia sztuka:120;Mała sztuka:90,ANSES Ciqual 2025,13005
+gruszka,Gruszka,gruszki,Owoce,g,57,0.4,12.3,0.3,9.8,0.1,2.9,0.0,Średnia sztuka:170,ANSES Ciqual 2025,13037
+pomarancza,Pomarańcza,pomarańcze,Owoce,g,42,0.8,8.0,0.2,7.6,0.0,2.7,0.01,Średnia sztuka:200,ANSES Ciqual 2025,13034
+mandarynka,Mandarynka,mandarynki;klementynka,Owoce,g,46,0.8,9.2,0.2,8.6,0.0,1.7,0.01,Sztuka:65,ANSES Ciqual 2025,13024
+grejpfrut,Grejpfrut,grejpfrut różowy;grapefruit,Owoce,g,42,0.8,9.1,0.1,6.9,0.0,1.6,0.0,Połówka:150;Sztuka:300,USDA FoodData Central,174673
+sok-z-cytryny,"Cytryna, sok",cytryna;sok z cytryny,Owoce,g,29,0.4,6.1,0.3,2.4,0.0,0.4,0.05,Łyżka:15;Z połowy cytryny:25;Z całej cytryny:50,ANSES Ciqual 2025,2028
+sok-z-limonki,"Limonka, sok",limonka;sok z limonki,Owoce,g,10,0.4,1.7,0.1,1.7,0.0,0.4,0.01,Łyżka:15;Z całej limonki:30,ANSES Ciqual 2025,2030
+truskawki,Truskawki,truskawka,Owoce,g,35,0.6,6.0,0.2,5.6,0.0,3.8,0.01,Garść:70;Szklanka:150,ANSES Ciqual 2025,13014
+maliny,Maliny,malina,Owoce,g,48,1.2,5.8,0.8,5.4,0.1,4.3,0.01,Garść:60;Szklanka:125,ANSES Ciqual 2025,13015
+borowki-amerykanskie,Borówki amerykańskie,borówka;borówki;jagody amerykańskie,Owoce,g,58,0.9,10.6,0.3,10.0,0.0,2.4,0.0,Garść:50;Szklanka:145,ANSES Ciqual 2025,13028
+jezyny,Jeżyny,jeżyna,Owoce,g,46,1.1,6.5,0.7,6.1,0.1,5.2,0.01,Garść:60;Szklanka:140,ANSES Ciqual 2025,13029
+porzeczki-czarne,Porzeczki czarne,czarna porzeczka,Owoce,g,70,1.4,9.7,0.4,9.7,0.0,7.1,0.01,Garść:50;Szklanka:110,ANSES Ciqual 2025,13007
+porzeczki-czerwone,Porzeczki czerwone,czerwona porzeczka,Owoce,g,56,1.4,9.5,0.2,7.4,0.0,4.3,0.0,Garść:50;Szklanka:110,USDA FoodData Central,173964
+wisnie,Wiśnie,wiśnia,Owoce,g,50,1.0,10.6,0.3,8.5,0.1,1.6,0.01,Garść:70;Szklanka:150,USDA FoodData Central,173954
+czeresnie,Czereśnie,czereśnia,Owoce,g,63,1.1,13.9,0.2,12.8,0.0,2.1,0.0,Garść:70;Szklanka:150,USDA FoodData Central,171719
+sliwki,Śliwki,śliwka;węgierki,Owoce,g,46,0.7,10.0,0.3,9.9,0.0,1.4,0.0,Sztuka:55,USDA FoodData Central,169949
+brzoskwinia,Brzoskwinia,brzoskwinie,Owoce,g,38,0.9,7.5,0.2,6.8,0.0,1.5,0.0,Średnia sztuka:130,ANSES Ciqual 2025,13043
+nektarynka,Nektarynka,nektarynki,Owoce,g,50,0.7,11.3,0.2,8.8,0.0,0.5,0.01,Średnia sztuka:130,ANSES Ciqual 2025,13399
+morela,Morela,morele,Owoce,g,44,0.8,9.0,0.2,6.7,0.0,1.7,0.01,Sztuka:45,ANSES Ciqual 2025,13000
+winogrona,Winogrona,winogrono,Owoce,g,71,0.7,16.3,0.2,15.4,0.0,1.1,0.01,Garść:70;Szklanka:150,ANSES Ciqual 2025,13395
+arbuz,Arbuz,kawałek arbuza,Owoce,g,35,0.7,8.3,0.2,7.9,0.0,0.5,0.01,Porcja:250;Plaster:300,ANSES Ciqual 2025,13036
+melon,Melon kantalupa,melon,Owoce,g,60,1.1,14.8,0.2,10.6,0.0,1.3,0.06,Porcja:200,ANSES Ciqual 2025,13026
+kiwi,Kiwi,,Owoce,g,61,0.9,11.0,0.6,8.9,0.1,2.4,0.01,Sztuka:75,ANSES Ciqual 2025,13021
+mango,Mango,,Owoce,g,71,0.6,14.3,0.2,12.9,0.0,1.6,0.01,Sztuka:280;Połówka:140,ANSES Ciqual 2025,13025
+ananas,Ananas,,Owoce,g,52,0.2,11.7,0.2,10.5,0.0,1.2,0.01,Plaster:80;Porcja:150,ANSES Ciqual 2025,13002
+granat,"Granat, pestki",granat;owoc granatu,Owoce,g,81,1.4,14.3,1.2,13.3,0.1,2.3,0.01,Garść:50;Połówka:90,ANSES Ciqual 2025,13018
+awokado,Awokado,avocado,Owoce,g,160,2.0,1.8,14.7,0.7,2.1,6.7,0.02,Połówka:70;Sztuka:140,USDA FoodData Central,171705
+figa-swieza,Figa świeża,figi,Owoce,g,68,1.2,13.5,0.2,12.2,0.0,4.1,0.01,Sztuka:50,ANSES Ciqual 2025,13012
+daktyle-suszone,Daktyle suszone,daktyl;daktyle,Owoce,g,287,1.8,64.7,0.2,64.7,0.1,7.3,0.1,Sztuka:10;Garść:40,ANSES Ciqual 2025,13011
+rodzynki,Rodzynki,rodzynki suszone,Owoce,g,322,3.0,73.2,0.9,70.3,0.3,4.2,0.01,Łyżka:15;Garść:30,ANSES Ciqual 2025,13046
+zurawina-suszona,Żurawina suszona,żurawina,Owoce,g,332,0.2,76.4,1.0,72.8,0.2,5.7,0.01,Łyżka:15;Garść:30,ANSES Ciqual 2025,13178
+sliwki-suszone,Śliwki suszone,suszona śliwka,Owoce,g,229,1.6,55.4,0.4,38.1,0.2,5.1,0.01,Sztuka:10;Garść:40,ANSES Ciqual 2025,13042
+morele-suszone,Morele suszone,suszona morela,Owoce,g,239,2.9,59.1,0.5,34.3,0.2,8.3,0.01,Sztuka:10;Garść:40,ANSES Ciqual 2025,13001
+pomidor,Pomidor,pomidory,Warzywa,g,19,0.6,3.7,0.2,3.2,0.0,1.0,0.01,Średnia sztuka:150;Plaster:20,ANSES Ciqual 2025,20385
+pomidory-koktajlowe,Pomidory koktajlowe,pomidorki koktajlowe;pomidorki cherry,Warzywa,g,32,1.3,5.6,0.2,4.8,0.0,1.2,0.01,Garść:100;Sztuka:15,ANSES Ciqual 2025,20172
+ogorek-swiezy,Ogórek świeży,ogórek zielony;ogórek szklarniowy;ogórek gruntowy,Warzywa,g,17,0.7,2.9,0.1,1.7,0.0,0.5,0.01,Sztuka:180;Plaster:10,ANSES Ciqual 2025,20019
+ogorek-kiszony,Ogórek kiszony,ogórki kiszone,Warzywa,g,12,0.5,1.4,0.3,1.1,0.1,1.0,2.02,Sztuka:60,USDA FoodData Central,168558
+ogorek-konserwowy,Ogórek konserwowy,ogórki konserwowe;korniszon,Warzywa,g,16,1.1,0.8,0.3,0.6,0.0,1.5,1.72,Sztuka:50,ANSES Ciqual 2025,11004
+papryka-czerwona,Papryka czerwona,papryka,Warzywa,g,34,1.1,6.0,0.2,4.8,0.0,3.2,0.01,Sztuka:180;Połówka:90,ANSES Ciqual 2025,20087
+papryka-zolta,Papryka żółta,,Warzywa,g,29,0.9,4.7,0.3,4.3,0.1,1.2,0.01,Sztuka:180;Połówka:90,ANSES Ciqual 2025,20168
+papryka-zielona,Papryka zielona,,Warzywa,g,22,0.8,3.4,0.2,3.0,0.0,3.2,0.01,Sztuka:170;Połówka:85,ANSES Ciqual 2025,20085
+marchew,"Marchew, surowa",marchewka,Warzywa,g,30,0.8,5.2,0.2,4.8,0.1,2.9,0.12,Średnia sztuka:80;Mała sztuka:45,ANSES Ciqual 2025,20009
+pasternak,"Pasternak, surowy",pietruszka korzeń,Warzywa,g,68,1.2,12.6,0.3,4.8,0.1,4.9,0.03,Sztuka:100,ANSES Ciqual 2025,20181
+seler-korzeniowy,"Seler korzeniowy, surowy",seler korzeń,Warzywa,g,42,1.5,7.4,0.3,1.6,0.1,1.8,0.25,Porcja:100;Plaster:50,USDA FoodData Central,170400
+seler-naciowy,Seler naciowy,łodyga selera,Warzywa,g,15,0.6,2.4,0.2,1.3,0.0,2.2,0.2,Łodyga:45,ANSES Ciqual 2025,20023
+burak-surowy,"Burak, surowy",buraki;burak ćwikłowy,Warzywa,g,40,1.6,6.3,0.2,6.3,0.0,2.8,0.2,Średnia sztuka:120,ANSES Ciqual 2025,20091
+burak-gotowany,"Burak, gotowany",buraki gotowane,Warzywa,g,42,1.4,7.1,0.4,6.7,0.1,2.5,0.23,Średnia sztuka:110,ANSES Ciqual 2025,20003
+ziemniak-surowy,"Ziemniak, surowy",ziemniaki;kartofel;kartofle,Warzywa,g,80,2.0,16.2,0.1,0.8,0.0,2.2,0.0,Średnia sztuka:100;Duża sztuka:150,ANSES Ciqual 2025,4008
+ziemniak-gotowany,"Ziemniak, gotowany",ziemniaki gotowane;kartofle gotowane,Warzywa,g,81,1.8,16.8,0.3,0.9,0.1,1.8,0.05,Średnia sztuka:100;Porcja:200,ANSES Ciqual 2025,4003
+batat-surowy,"Batat, surowy",bataty;słodki ziemniak,Warzywa,g,81,1.6,17.1,0.1,4.2,0.0,3.0,0.14,Średnia sztuka:200,ANSES Ciqual 2025,4101
+cebula-zolta,Cebula żółta,cebula,Warzywa,g,39,1.1,6.2,0.6,4.8,0.2,1.7,0.1,Średnia sztuka:110;Mała sztuka:70,ANSES Ciqual 2025,20034
+cebula-czerwona,Cebula czerwona,,Warzywa,g,35,1.3,5.6,0.4,5.2,0.1,2.5,0.01,Średnia sztuka:100,ANSES Ciqual 2025,20238
+szczypiorek,Szczypiorek,szczypior,Warzywa,g,30,3.3,1.9,0.7,1.9,0.1,2.5,0.01,Łyżka:5;Pęczek:20,USDA FoodData Central,169994
+por,"Por, surowy",,Warzywa,g,30,1.5,4.5,0.3,3.9,0.0,1.8,0.05,Sztuka:140;Porcja:70,ANSES Ciqual 2025,20039
+czosnek,Czosnek,ząbek czosnku,Warzywa,g,109,5.3,18.6,0.2,1.2,0.0,5.8,0.02,Ząbek:5,ANSES Ciqual 2025,11000
+kapusta-biala,"Kapusta biała, surowa",kapusta,Warzywa,g,35,1.4,4.6,0.6,4.2,0.3,3.5,0.03,Porcja:100;Liść:35,ANSES Ciqual 2025,20116
+kapusta-czerwona,"Kapusta czerwona, surowa",,Warzywa,g,26,1.1,4.3,0.2,3.9,0.0,2.8,0.04,Porcja:100,ANSES Ciqual 2025,20014
+kapusta-pekinska,Kapusta pekińska,pekińska,Warzywa,g,16,1.2,2.1,0.2,0.8,0.0,0.7,0.02,Liść:40;Porcja:100,ANSES Ciqual 2025,20167
+kapusta-kiszona,Kapusta kiszona,kiszona kapusta,Warzywa,g,19,0.9,1.4,0.1,1.4,0.0,2.9,1.65,Porcja:100;Garść:60,USDA FoodData Central,169279
+brokul,"Brokuł, surowy",brokuły,Warzywa,g,32,2.9,2.1,0.4,1.7,0.0,2.6,0.07,Różyczka:35;Porcja:200;Sztuka:500,ANSES Ciqual 2025,20057
+kalafior,"Kalafior, surowy",,Warzywa,g,25,1.8,2.1,0.7,1.7,0.2,2.2,0.01,Różyczka:40;Porcja:200,ANSES Ciqual 2025,20016
+brukselka,"Brukselka, surowa",brukselki,Warzywa,g,44,3.4,4.6,0.3,2.2,0.1,3.8,0.06,Sztuka:20;Porcja:150,ANSES Ciqual 2025,20058
+szpinak-swiezy,Szpinak świeży,szpinak baby;szpinak,Warzywa,g,33,2.7,3.1,0.4,0.5,0.1,2.6,0.2,Garść:25;Opakowanie:100,ANSES Ciqual 2025,20059
+jarmuz,"Jarmuż, surowy",,Warzywa,g,50,4.3,4.2,0.9,2.3,0.1,3.6,0.1,Garść:25;Porcja:50,ANSES Ciqual 2025,20218
+rukola,Rukola,,Warzywa,g,28,2.6,2.1,0.7,2.0,0.1,1.6,0.07,Garść:20;Opakowanie:100,ANSES Ciqual 2025,20217
+roszponka,Roszponka,,Warzywa,g,15,2.0,0.5,0.2,0.0,0.0,2.3,0.01,Garść:20;Opakowanie:100,ANSES Ciqual 2025,20099
+salata-lodowa,Sałata lodowa,sałata,Warzywa,g,17,0.9,2.5,0.1,1.2,0.0,1.1,0.02,Liść:25;Porcja:80,ANSES Ciqual 2025,20200
+salata-maslowa,Sałata masłowa,,Warzywa,g,15,1.4,1.2,0.2,0.7,0.0,1.1,0.02,Liść:15;Porcja:60,ANSES Ciqual 2025,20031
+salata-rzymska,Sałata rzymska,,Warzywa,g,17,1.2,1.2,0.3,1.2,0.0,2.1,0.02,Liść:25;Porcja:80,USDA FoodData Central,169247
+cukinia,"Cukinia, surowa",kabaczek,Warzywa,g,17,1.2,1.8,0.3,1.7,0.1,1.0,0.02,Średnia sztuka:250;Połówka:125,ANSES Ciqual 2025,20020
+baklazan,"Bakłażan, surowy",oberżyna,Warzywa,g,23,1.0,2.7,0.2,2.7,0.0,3.0,0.01,Średnia sztuka:300;Połówka:150,ANSES Ciqual 2025,20053
+dynia,"Dynia, surowa",dynia hokkaido;dynia piżmowa,Warzywa,g,30,1.0,5.8,0.1,2.8,0.1,0.5,0.0,Porcja:200,ANSES Ciqual 2025,20166
+fasolka-szparagowa,"Fasolka szparagowa, surowa",fasolka zielona;fasolka żółta,Warzywa,g,32,1.8,4.1,0.2,3.3,0.1,2.7,0.01,Garść:80;Porcja:150,ANSES Ciqual 2025,20061
+groszek-zielony,Groszek zielony,groszek;groszek mrożony,Warzywa,g,78,5.9,9.5,0.4,3.8,0.1,6.5,0.18,Łyżka:15;Porcja:100,ANSES Ciqual 2025,20084
+kukurydza,"Kukurydza, ziarno",kukurydza słodka;kukurydza konserwowa,Warzywa,g,86,3.3,16.7,1.4,6.3,0.3,2.0,0.04,Łyżka:15;Porcja:100,USDA FoodData Central,169998
+rzodkiewka,Rzodkiewka,rzodkiewki,Warzywa,g,16,0.7,1.8,0.1,1.8,0.0,1.6,0.1,Sztuka:15;Pęczek:150,USDA FoodData Central,169276
+kalarepa,"Kalarepa, surowa",,Warzywa,g,29,1.8,5.6,0.1,2.8,0.0,1.1,0.05,Średnia sztuka:180,USDA FoodData Central,168425
+szparagi,"Szparagi, surowe",szparagi zielone,Warzywa,g,20,2.2,1.8,0.1,1.8,0.0,2.1,0.01,Sztuka:20;Pęczek:250,USDA FoodData Central,168389
+pieczarki,"Pieczarki, surowe",pieczarka,Warzywa,g,22,3.1,2.3,0.3,2.0,0.1,1.0,0.01,Sztuka:20;Garść:80,USDA FoodData Central,169251
+boczniaki,"Boczniaki, surowe",boczniak,Warzywa,g,27,3.3,1.5,0.4,1.1,0.1,2.3,0.04,Porcja:100,ANSES Ciqual 2025,20114
+koperek,Koper świeży,koperek,Warzywa,g,43,3.5,4.9,1.1,,0.1,2.1,0.15,Łyżka:5;Pęczek:20,USDA FoodData Central,172233
+natka-pietruszki,Natka pietruszki,pietruszka natka,Warzywa,g,36,3.0,3.0,0.8,0.8,0.1,3.3,0.14,Łyżka:5;Pęczek:20,USDA FoodData Central,170416
+bazylia-swieza,Bazylia świeża,liście bazylii,Warzywa,g,23,3.1,1.1,0.6,0.3,0.0,1.6,0.01,Garść:10;Łyżka:3,USDA FoodData Central,172232
+imbir-swiezy,Imbir świeży,korzeń imbiru,Warzywa,g,80,1.8,15.8,0.8,1.7,0.2,2.0,0.03,Plaster:5;Łyżeczka:5,USDA FoodData Central,169231
+papryczka-chili,Papryczka chili,papryczka ostra;chili,Warzywa,g,40,1.9,7.3,0.4,5.3,0.0,1.5,0.02,Sztuka:15,USDA FoodData Central,170106
+piers-z-kurczaka-surowa,"Pierś z kurczaka, surowa",filet z kurczaka;kurczak pierś,Mięso i drób,g,110,23.4,0.0,1.5,0.0,0.4,0.0,0.11,Filet:200;Porcja:150,ANSES Ciqual 2025,36017
+udo-z-kurczaka-bez-skory-surowe,"Udo z kurczaka bez skóry, surowe",udko z kurczaka;filet z uda kurczaka,Mięso i drób,g,116,19.7,0.0,4.1,0.0,1.1,0.0,0.24,Sztuka:130;Porcja:150,ANSES Ciqual 2025,36019
+podudzie-z-kurczaka-surowe,"Podudzie z kurczaka ze skórą, surowe",pałka z kurczaka;pałki z kurczaka,Mięso i drób,g,155,18.1,0.0,9.2,0.0,2.5,0.0,0.27,Sztuka:100,ANSES Ciqual 2025,36022
+skrzydelka-z-kurczaka-surowe,"Skrzydełka z kurczaka, surowe",skrzydełko z kurczaka,Mięso i drób,g,181,20.4,0.0,11.0,0.0,3.0,0.0,0.22,Sztuka:75,ANSES Ciqual 2025,36023
+mieso-mielone-z-kurczaka-surowe,"Mięso mielone z kurczaka, surowe",kurczak mielony,Mięso i drób,g,143,17.4,0.0,8.1,0.0,2.3,0.0,0.15,Porcja:150,USDA FoodData Central,171116
+piers-z-indyka-surowa,"Pierś z indyka, surowa",filet z indyka;indyk pierś,Mięso i drób,g,108,23.7,0.0,1.5,0.0,0.3,0.0,0.28,Porcja:150;Plaster:100,ANSES Ciqual 2025,36304
+udo-z-indyka-surowe,"Udo z indyka bez skóry, surowe",udziec z indyka,Mięso i drób,g,116,20.6,0.0,3.7,0.0,0.8,0.0,0.19,Porcja:150,USDA FoodData Central,174518
+mieso-mielone-z-indyka-surowe,"Mięso mielone z indyka, surowe",indyk mielony,Mięso i drób,g,150,18.7,0.0,8.3,0.0,2.2,0.0,0.17,Porcja:150,USDA FoodData Central,172850
+poledwica-wieprzowa-surowa,"Polędwica wieprzowa, surowa",polędwiczka wieprzowa,Mięso i drób,g,123,21.2,0.4,4.1,0.0,1.7,0.0,0.11,Porcja:150,ANSES Ciqual 2025,28204
+schab-wieprzowy-surowy,"Schab wieprzowy, surowy",schab bez kości,Mięso i drób,g,123,23.8,0.0,3.1,0.0,0.8,0.0,0.22,Plaster:120;Porcja:150,USDA FoodData Central,168263
+karkowka-wieprzowa-surowa,"Karkówka wieprzowa, surowa",karczek wieprzowy,Mięso i drób,g,186,17.4,0.0,12.4,0.0,4.3,0.0,0.15,Plaster:130;Porcja:150,USDA FoodData Central,167849
+lopatka-wieprzowa-surowa,"Łopatka wieprzowa, surowa",,Mięso i drób,g,178,18.9,0.4,11.2,0.0,4.4,0.0,0.12,Porcja:150,ANSES Ciqual 2025,28001
+boczek-wieprzowy-surowy,"Boczek wieprzowy, surowy",boczek,Mięso i drób,g,253,17.0,0.0,20.5,0.0,7.9,0.0,0.14,Plaster:30;Porcja:100,ANSES Ciqual 2025,28002
+mieso-mielone-wieprzowe-surowe,"Mięso mielone wieprzowe, surowe",wieprzowina mielona,Mięso i drób,g,218,18.0,0.4,16.0,0.0,4.9,0.0,0.17,Porcja:150,USDA FoodData Central,168372
+poledwica-wolowa-surowa,"Polędwica wołowa, surowa",stek z polędwicy,Mięso i drób,g,132,21.6,0.2,5.0,0.2,2.1,0.0,0.15,Stek:200;Porcja:150,ANSES Ciqual 2025,6116
+antrykot-wolowy-surowy,"Antrykot wołowy, surowy",stek z antrykotu;ribeye,Mięso i drób,g,231,19.4,0.0,17.1,0.0,8.1,0.0,0.07,Stek:250;Porcja:200,ANSES Ciqual 2025,6103
+rostbef-wolowy-surowy,"Rostbef wołowy, surowy",stek z rostbefu,Mięso i drób,g,131,22.1,0.0,4.1,0.0,1.5,0.0,0.14,Stek:220;Porcja:150,USDA FoodData Central,174055
+mieso-mielone-wolowe-chude-surowe,"Mięso mielone wołowe chude 5%, surowe",wołowina mielona chuda;tatar wołowy,Mięso i drób,g,130,21.9,0.3,4.6,0.0,1.6,0.0,0.1,Porcja:150,ANSES Ciqual 2025,6250
+mieso-mielone-wolowe-15-surowe,"Mięso mielone wołowe 15%, surowe",wołowina mielona;mięso na burgery,Mięso i drób,g,215,20.2,0.5,14.8,0.0,6.9,0.0,0.1,Porcja:150;Kotlet:180,ANSES Ciqual 2025,6254
+piers-z-kaczki-bez-skory-surowa,"Pierś z kaczki bez skóry, surowa",kaczka pierś,Mięso i drób,g,135,18.3,0.9,6.0,0.0,2.3,0.0,0.18,Filet:180,USDA FoodData Central,172410
+watrobka-drobiowa-surowa,"Wątróbka drobiowa, surowa",wątróbka z kurczaka,Mięso i drób,g,119,16.9,0.7,4.8,0.0,1.6,0.0,0.18,Porcja:150,USDA FoodData Central,171060
+szynka-wieprzowa-gotowana,Szynka wieprzowa gotowana,szynka z lady;wędlina wieprzowa,Mięso i drób,g,117,20.5,0.8,3.5,0.8,1.4,0.1,1.87,Plaster:25,ANSES Ciqual 2025,28902
+szynka-z-indyka,Szynka z piersi indyka,wędlina drobiowa;szynka drobiowa,Mięso i drób,g,99,20.9,0.0,1.7,0.0,0.5,0.4,1.9,Plaster:20,ANSES Ciqual 2025,28964
+losos-atlantycki-surowy,"Łosoś atlantycki, surowy",łosoś;filet z łososia,Ryby i owoce morza,g,193,20.5,0.0,12.4,0.0,2.1,0.0,0.16,Filet:150;Porcja:125,ANSES Ciqual 2025,26036
+losos-wedzony,Łosoś wędzony na zimno,łosoś wędzony,Ryby i owoce morza,g,184,22.2,0.1,10.5,0.1,1.8,0.0,2.86,Plaster:25;Porcja:50,ANSES Ciqual 2025,26037
+dorsz-surowy,"Dorsz atlantycki, surowy",dorsz;filet z dorsza,Ryby i owoce morza,g,77,18.1,0.0,0.6,0.0,0.1,0.0,0.23,Filet:150,ANSES Ciqual 2025,26043
+mintaj-surowy,"Mintaj, surowy",filet z mintaja,Ryby i owoce morza,g,73,16.3,0.5,0.6,0.0,0.0,0.0,0.48,Filet:150,ANSES Ciqual 2025,26006
+pstrag-teczowy-surowy,"Pstrąg tęczowy, surowy",pstrąg;filet z pstrąga,Ryby i owoce morza,g,132,19.0,0.0,6.2,0.0,1.1,0.0,0.11,Filet:150,ANSES Ciqual 2025,27009
+makrela-surowa,"Makrela, surowa",,Ryby i owoce morza,g,198,18.1,0.9,13.5,0.0,3.2,0.0,0.16,Filet:130,ANSES Ciqual 2025,26051
+makrela-wedzona,Makrela wędzona,,Ryby i owoce morza,g,289,19.8,0.9,22.9,0.0,5.3,0.0,1.54,Połówka:120;Porcja:100,ANSES Ciqual 2025,26087
+sledz-surowy,"Śledź atlantycki, surowy",śledź;filet śledziowy,Ryby i owoce morza,g,176,17.7,0.0,11.7,0.0,2.8,0.0,0.22,Filet:80,ANSES Ciqual 2025,26011
+tunczyk-surowy,"Tuńczyk, surowy",stek z tuńczyka,Ryby i owoce morza,g,112,25.0,1.0,0.9,0.0,0.2,0.0,0.11,Stek:150,ANSES Ciqual 2025,26064
+tunczyk-w-sosie-wlasnym,"Tuńczyk w sosie własnym, odsączony",tuńczyk z puszki,Ryby i owoce morza,g,143,26.8,0.0,3.9,0.0,1.0,0.0,0.74,Puszka odsączona:130;Porcja:100,ANSES Ciqual 2025,26039
+halibut-surowy,"Halibut, surowy",filet z halibuta,Ryby i owoce morza,g,96,21.2,0.0,1.3,0.0,0.2,0.0,0.15,Filet:150,ANSES Ciqual 2025,26009
+morszczuk-surowy,"Morszczuk, surowy",filet z morszczuka,Ryby i owoce morza,g,83,17.6,0.0,1.4,0.0,0.2,0.0,0.22,Filet:150,ANSES Ciqual 2025,26044
+sardynki-w-oleju,"Sardynki w oleju, odsączone",sardynki z puszki,Ryby i owoce morza,g,217,23.3,0.3,13.7,0.0,3.1,0.0,0.88,Puszka odsączona:90,ANSES Ciqual 2025,26034
+krewetki-surowe,"Krewetki, surowe",krewetka,Ryby i owoce morza,g,99,19.7,3.2,0.8,0.0,0.2,0.0,0.45,Porcja:100;Sztuka:15,ANSES Ciqual 2025,10021
+krewetki-gotowane,"Krewetki, gotowane",krewetki koktajlowe,Ryby i owoce morza,g,91,20.5,0.2,0.8,0.0,0.2,0.0,1.61,Porcja:100;Sztuka:12,ANSES Ciqual 2025,10007
+kalmary-surowe,"Kalmary, surowe",kalmar,Ryby i owoce morza,g,92,15.6,3.1,1.4,0.0,0.4,0.0,0.11,Porcja:120,USDA FoodData Central,174223
+jajko-kurze-surowe,"Jajko kurze, surowe",jajo;jajka;jajko całe,Jaja,g,140,12.8,0.1,9.8,0.1,2.6,0.0,0.31,Sztuka (M):55;Sztuka (L):65,ANSES Ciqual 2025,22000
+jajko-na-twardo,Jajko na twardo,jajko gotowane;jajo gotowane,Jaja,g,155,12.6,1.1,10.6,1.1,3.3,0.0,0.31,Sztuka (M):55;Sztuka (L):65,USDA FoodData Central,173424
+bialko-jaja-surowe,"Białko jaja kurzego, surowe",białko jajka,Jaja,g,48,10.9,0.7,0.2,0.7,0.0,0.0,0.42,Z jednego jaja:35,ANSES Ciqual 2025,22001
+zoltko-jaja-surowe,"Żółtko jaja kurzego, surowe",żółtko jajka,Jaja,g,307,15.5,1.1,26.7,0.6,9.6,0.0,0.05,Z jednego jaja:18,ANSES Ciqual 2025,22002
+mleko-3-2,"Mleko krowie 3,2%",mleko pełne;mleko,Nabiał i sery,g,65,3.4,4.8,3.5,4.6,2.1,0.0,0.09,Szklanka:250;Porcja do kawy:50,ANSES Ciqual 2025,19023
+mleko-2,Mleko krowie 2%,mleko 2 procent,Nabiał i sery,g,50,3.3,4.8,2.0,4.8,1.3,0.0,0.12,Szklanka:250;Porcja do kawy:50,USDA FoodData Central,172205
+mleko-1-5,"Mleko krowie 1,5%",mleko półtłuste,Nabiał i sery,g,48,3.4,5.0,1.6,5.0,1.0,0.0,0.09,Szklanka:250;Porcja do kawy:50,ANSES Ciqual 2025,19041
+mleko-0-5,"Mleko krowie 0,5%",mleko odtłuszczone;mleko chude,Nabiał i sery,g,34,3.5,5.0,0.0,4.7,0.0,0.0,0.09,Szklanka:250;Porcja do kawy:50,ANSES Ciqual 2025,19050
+napoj-owsiany-bez-cukru,Napój owsiany bez cukru,mleko owsiane,Nabiał i sery,g,41,0.2,7.8,1.1,5.0,0.2,0.2,0.07,Szklanka:250;Porcja do kawy:50,ANSES Ciqual 2025,18899
+napoj-sojowy-bez-cukru,Napój sojowy bez cukru,mleko sojowe,Nabiał i sery,g,42,3.5,1.9,2.1,0.5,0.3,0.7,0.05,Szklanka:250;Porcja do kawy:50,ANSES Ciqual 2025,18900
+napoj-migdalowy-bez-cukru,Napój migdałowy bez cukru,mleko migdałowe,Nabiał i sery,g,36,1.1,0.7,3.2,0.0,0.3,0.2,0.05,Szklanka:250;Porcja do kawy:50,ANSES Ciqual 2025,18107
+kefir-naturalny,Kefir naturalny,kefir,Nabiał i sery,g,61,3.1,4.5,3.4,3.4,2.3,0.0,0.12,Szklanka:250;Kubek:400,ANSES Ciqual 2025,19865
+maslanka-naturalna,Maślanka naturalna,maślanka,Nabiał i sery,g,43,3.5,4.8,1.1,,0.6,,0.23,Szklanka:250,USDA FoodData Central,2259792
+jogurt-naturalny,Jogurt naturalny,jogurt,Nabiał i sery,g,50,3.8,4.3,1.7,4.0,1.1,0.0,0.1,Łyżka:25;Kubek:180,ANSES Ciqual 2025,19593
+jogurt-grecki-0,Jogurt grecki 0% / gęsty chudy,jogurt grecki chudy;skyr,Nabiał i sery,g,59,10.2,3.6,0.4,3.2,0.1,0.0,0.09,Łyżka:25;Opakowanie:150,USDA FoodData Central,170894
+jogurt-grecki-pelny,Jogurt grecki pełnotłusty,jogurt grecki,Nabiał i sery,g,97,9.0,4.0,5.0,4.0,2.4,0.0,0.09,Łyżka:25;Porcja:150,USDA FoodData Central,171304
+smietana-18,Śmietana 18%,śmietana do zupy,Nabiał i sery,g,189,2.7,4.3,17.6,3.4,11.8,1.5,0.09,Łyżka:18;Łyżeczka:6,ANSES Ciqual 2025,19430
+smietanka-30,Śmietanka 30%,śmietana kremówka;śmietana 30,Nabiał i sery,g,293,2.2,3.7,30.0,2.9,18.6,0.0,0.07,Łyżka:15;Szklanka:250,ANSES Ciqual 2025,19417
+serek-wiejski-naturalny,Serek wiejski naturalny,cottage cheese,Nabiał i sery,g,98,11.1,3.4,4.3,2.7,1.7,0.0,0.79,Opakowanie:200;Łyżka:25,USDA FoodData Central,172179
+mozzarella,Ser mozzarella,mozzarella kulka,Nabiał i sery,g,227,16.1,0.7,17.7,0.7,11.7,0.0,0.6,Kulka odsączona:125;Plaster:25,ANSES Ciqual 2025,19590
+parmezan,Parmezan,parmigiano reggiano;grana padano;ser tarty,Nabiał i sery,g,411,30.5,1.1,31.0,0.0,20.6,0.0,1.57,Łyżka tartego:10;Porcja:20,ANSES Ciqual 2025,12120
+ser-cheddar,Ser cheddar,cheddar;ser żółty cheddar,Nabiał i sery,g,399,24.2,1.2,32.6,0.1,20.1,0.0,1.77,Plaster:20,ANSES Ciqual 2025,12726
+ser-gouda,Ser gouda,gouda;ser żółty,Nabiał i sery,g,369,24.2,0.0,30.2,0.0,20.1,0.0,1.95,Plaster:20,ANSES Ciqual 2025,12736
+ser-edamski,Ser edamski,edam;ser żółty,Nabiał i sery,g,320,25.2,0.0,24.4,0.0,16.7,0.0,2.22,Plaster:20,ANSES Ciqual 2025,12729
+ser-feta,Ser feta,feta;ser sałatkowy,Nabiał i sery,g,284,14.8,0.5,24.3,0.0,16.8,0.2,2.27,Porcja:50;Plaster:30,ANSES Ciqual 2025,12066
+ser-kozi-dojrzewajacy,Ser kozi miękki,ser kozi;rolada kozia,Nabiał i sery,g,286,19.1,0.7,23.0,0.7,16.3,0.0,1.56,Plaster:25,ANSES Ciqual 2025,12814
+ser-camembert,Ser camembert,camembert;ser pleśniowy,Nabiał i sery,g,280,19.1,0.0,22.5,0.0,15.8,0.0,1.45,Porcja:30;Krążek:120,ANSES Ciqual 2025,12001
+ricotta,Ser ricotta,ricotta,Nabiał i sery,g,138,11.4,5.1,7.9,0.3,4.9,0.0,0.25,Łyżka:25;Porcja:100,USDA FoodData Central,171248
+mascarpone,Ser mascarpone,mascarpone,Nabiał i sery,g,369,5.9,3.1,37.0,3.0,25.9,0.2,0.13,Łyżka:25;Porcja:50,ANSES Ciqual 2025,19584
+ryz-bialy-suchy,"Ryż biały, suchy",ryż;ryż długoziarnisty,"Zboża, kasze i mąki",g,350,7.4,77.5,0.8,0.1,0.2,1.5,0.01,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9100
+ryz-parboiled-suchy,"Ryż parboiled, suchy",ryż paraboliczny,"Zboża, kasze i mąki",g,361,7.7,79.4,1.0,0.3,0.2,1.6,0.01,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9101
+ryz-basmati-suchy,"Ryż basmati, suchy",ryż jaśminowy,"Zboża, kasze i mąki",g,351,7.4,78.4,0.6,0.0,0.2,1.1,0.03,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9119
+ryz-brazowy-suchy,"Ryż brązowy, suchy",ryż pełnoziarnisty,"Zboża, kasze i mąki",g,350,7.4,71.4,2.8,0.0,0.6,5.0,0.01,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9102
+kasza-gryczana-sucha,"Kasza gryczana, sucha",gryczana;kasza gryczana palona,"Zboża, kasze i mąki",g,346,11.7,64.7,2.7,,0.6,10.3,0.03,Porcja:75;Woreczek:100,USDA FoodData Central,170685
+kasza-jaglana-sucha,"Kasza jaglana, sucha",jaglana;proso,"Zboża, kasze i mąki",g,360,11.8,64.3,4.2,,0.7,8.5,0.01,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9330
+kasza-peczak-sucha,"Kasza jęczmienna pęczak, sucha",pęczak;kasza jęczmienna,"Zboża, kasze i mąki",g,346,10.6,68.6,1.2,0.8,0.2,9.1,0.02,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9321
+kasza-manna-sucha,"Kasza manna, sucha",manna;semolina,"Zboża, kasze i mąki",g,350,13.0,69.8,1.3,1.0,0.2,3.7,0.0,Łyżka:12;Porcja:50,ANSES Ciqual 2025,9610
+kasza-bulgur-sucha,"Kasza bulgur, sucha",bulgur,"Zboża, kasze i mąki",g,347,12.6,65.8,1.4,0.4,0.2,10.5,0.04,Porcja:75;Woreczek:100,ANSES Ciqual 2025,9690
+kuskus-suchy,"Kuskus, suchy",kasza kuskus,"Zboża, kasze i mąki",g,366,13.5,72.7,1.3,3.5,0.3,4.5,0.02,Porcja:75;Łyżka:15,ANSES Ciqual 2025,9681
+komosa-ryzowa-sucha,"Komosa ryżowa, sucha",quinoa,"Zboża, kasze i mąki",g,358,14.1,58.1,6.1,,0.7,7.0,0.01,Porcja:75,ANSES Ciqual 2025,9340
+platki-owsiane-suche,"Płatki owsiane, suche",płatki owsiane górskie;owsianka sucha,"Zboża, kasze i mąki",g,369,11.4,57.7,7.8,1.0,1.4,11.2,0.01,Łyżka:10;Porcja:60;Szklanka:100,ANSES Ciqual 2025,32140
+makaron-pszenny-suchy,"Makaron pszenny, suchy",makaron;spaghetti;penne,"Zboża, kasze i mąki",g,364,13.1,72.7,1.6,2.6,0.3,2.9,0.02,Porcja:80;Porcja duża:100,ANSES Ciqual 2025,9810
+makaron-pelnoziarnisty-suchy,"Makaron pełnoziarnisty, suchy",makaron razowy,"Zboża, kasze i mąki",g,353,12.6,67.6,2.2,1.8,0.4,6.1,0.02,Porcja:80;Porcja duża:100,ANSES Ciqual 2025,9870
+makaron-ryzowy-suchy,"Makaron ryżowy, suchy",makaron azjatycki,"Zboża, kasze i mąki",g,364,6.0,78.6,0.6,0.1,0.2,1.6,0.46,Porcja:75,USDA FoodData Central,169742
+maka-pszenna,Mąka pszenna,mąka biała;mąka typ 500;mąka typ 550,"Zboża, kasze i mąki",g,350,9.9,73.7,1.0,1.5,0.2,3.2,0.07,Łyżka:15;Szklanka:150,ANSES Ciqual 2025,9436
+maka-pszenna-pelnoziarnista,Mąka pszenna pełnoziarnista,mąka graham;mąka razowa pszenna,"Zboża, kasze i mąki",g,340,13.2,61.3,2.5,0.4,0.4,10.7,0.01,Łyżka:15;Szklanka:140,USDA FoodData Central,168893
+maka-zytnia,Mąka żytnia,mąka żytnia typ 720;mąka chlebowa żytnia,"Zboża, kasze i mąki",g,345,10.5,68.7,1.3,0.9,0.1,8.0,0.01,Łyżka:15;Szklanka:130,ANSES Ciqual 2025,9532
+maka-orkiszowa,Mąka orkiszowa,orkisz,"Zboża, kasze i mąki",g,352,12.5,64.0,3.0,1.3,0.5,9.3,0.07,Łyżka:15;Szklanka:140,ANSES Ciqual 2025,9480
+maka-ziemniaczana,Mąka ziemniaczana,skrobia ziemniaczana,"Zboża, kasze i mąki",g,348,0.0,86.3,0.2,,0.0,0.6,0.01,Łyżka:15;Łyżeczka:5,ANSES Ciqual 2025,4090
+maka-kukurydziana,Mąka kukurydziana,,"Zboża, kasze i mąki",g,362,5.6,80.9,1.4,0.6,0.2,1.9,0.0,Łyżka:15;Szklanka:140,ANSES Ciqual 2025,9545
+maka-ryzowa,Mąka ryżowa,,"Zboża, kasze i mąki",g,357,8.0,73.9,2.5,0.9,0.5,3.3,0.07,Łyżka:15;Szklanka:150,ANSES Ciqual 2025,9520
+bulka-tarta,Bułka tarta,panierka,"Zboża, kasze i mąki",g,365,10.3,74.3,1.6,4.3,0.5,5.4,0.72,Łyżka:10,ANSES Ciqual 2025,7500
+otreby-pszenne,Otręby pszenne,,"Zboża, kasze i mąki",g,270,14.7,22.7,3.9,2.4,0.8,42.9,0.01,Łyżka:5,ANSES Ciqual 2025,9621
+otreby-owsiane,Otręby owsiane,,"Zboża, kasze i mąki",g,361,16.8,50.6,6.5,2.2,1.2,16.7,0.02,Łyżka:8,ANSES Ciqual 2025,9640
+chleb-pszenny,Chleb pszenny,chleb biały;chleb wiejski,Pieczywo,g,253,8.2,50.0,1.3,2.5,0.4,4.3,1.18,Kromka:35,ANSES Ciqual 2025,7100
+chleb-mieszany,Chleb pszenno-żytni,chleb zwykły;chleb baltonowski,Pieczywo,g,260,9.1,51.5,1.0,2.4,0.3,4.5,1.13,Kromka:35,ANSES Ciqual 2025,7125
+chleb-zytni-razowy,Chleb żytni razowy,chleb żytni;chleb razowy;chleb pełnoziarnisty,Pieczywo,g,213,6.2,39.5,0.9,4.2,0.2,8.2,1.24,Kromka:40,ANSES Ciqual 2025,7106
+chleb-graham,Chleb pszenny pełnoziarnisty,chleb graham,Pieczywo,g,252,12.4,36.7,3.5,4.3,0.7,6.0,1.14,Kromka:35,USDA FoodData Central,172688
+kajzerka,Bułka kajzerka,kajzerka;bułka pszenna,Pieczywo,g,293,9.9,50.4,4.3,1.8,0.6,2.3,1.36,Sztuka:55,USDA FoodData Central,175031
+bulka-grahamka,Bułka grahamka,grahamka;bułka pełnoziarnista,Pieczywo,g,266,8.7,43.6,4.7,8.5,0.8,7.5,1.3,Sztuka:70,USDA FoodData Central,172794
+bagietka-pszenna,Bagietka pszenna,bagietka,Pieczywo,g,287,9.1,58.3,1.4,2.3,0.5,2.7,1.25,Porcja:80;Kromka:20,ANSES Ciqual 2025,7001
+tortilla-pszenna,Tortilla pszenna,placek tortilla;wrap,Pieczywo,g,320,8.8,53.0,7.5,2.1,1.4,2.9,1.41,Placek:60,ANSES Ciqual 2025,7815
+soczewica-czerwona-sucha,"Soczewica czerwona, sucha",soczewica,Strączki i tofu,g,328,27.7,44.9,0.8,1.3,0.1,15.4,0.07,Porcja:60;Łyżka:15,ANSES Ciqual 2025,20535
+soczewica-zielona-sucha,"Soczewica zielona, sucha",,Strączki i tofu,g,327,25.1,44.5,1.8,1.1,0.2,16.4,0.07,Porcja:60;Łyżka:15,ANSES Ciqual 2025,20585
+ciecierzyca-sucha,"Ciecierzyca, sucha",cieciorka sucha,Strączki i tofu,g,350,20.5,47.5,6.0,2.3,0.6,12.2,0.06,Porcja:60,ANSES Ciqual 2025,20516
+ciecierzyca-z-puszki,"Ciecierzyca z puszki, odsączona",cieciorka z puszki;ciecierzyca gotowana,Strączki i tofu,g,122,6.7,15.0,2.7,0.5,0.3,5.5,0.54,Porcja:100;Puszka odsączona:240,ANSES Ciqual 2025,20532
+fasola-biala-sucha,"Fasola biała, sucha",fasola,Strączki i tofu,g,307,23.4,43.9,0.8,,0.2,15.2,0.04,Porcja:60,ANSES Ciqual 2025,20501
+fasola-biala-z-puszki,"Fasola biała z puszki, odsączona",fasola biała gotowana,Strączki i tofu,g,86,5.9,10.9,0.5,0.8,0.1,7.0,0.69,Porcja:100;Puszka odsączona:240,ANSES Ciqual 2025,20511
+fasola-czerwona-z-puszki,"Fasola czerwona z puszki, odsączona",fasola czerwona;fasola kidney,Strączki i tofu,g,108,8.3,13.0,1.0,1.0,0.4,7.0,0.68,Porcja:100;Puszka odsączona:240,ANSES Ciqual 2025,20524
+groch-luskany-suchy,"Groch łuskany, suchy",groch;groch żółty,Strączki i tofu,g,347,23.8,47.5,1.2,2.6,0.2,25.5,0.04,Porcja:60,ANSES Ciqual 2025,20515
+edamame,"Edamame, ziarno soi",soja zielona;fasolka edamame,Strączki i tofu,g,121,11.9,3.7,5.2,2.2,0.6,5.2,0.01,Porcja:100,USDA FoodData Central,168411
+tofu-naturalne,Tofu naturalne,tofu,Strączki i tofu,g,147,14.7,2.9,8.5,0.6,1.4,0.2,0.03,Kostka:180;Porcja:100,ANSES Ciqual 2025,20904
+tofu-wedzone,Tofu wędzone,,Strączki i tofu,g,164,16.4,2.9,9.5,0.8,1.5,0.2,0.74,Kostka:180;Porcja:100,ANSES Ciqual 2025,20912
+tempeh,Tempeh naturalny,tempeh,Strączki i tofu,g,192,20.3,7.6,10.8,,2.5,,0.02,Porcja:100,USDA FoodData Central,174272
+hummus,Hummus klasyczny,hummus;pasta z ciecierzycy,Strączki i tofu,g,258,8.1,9.0,19.9,1.7,2.0,5.2,1.08,Łyżka:25;Porcja:50,ANSES Ciqual 2025,25621
+migdaly,Migdały,migdał,Orzechy i nasiona,g,579,21.2,9.1,49.9,4.3,3.8,12.5,0.0,Garść:30;Łyżka:15,USDA FoodData Central,170567
+orzechy-wloskie,Orzechy włoskie,orzech włoski,Orzechy i nasiona,g,654,15.2,7.0,65.2,2.6,6.1,6.7,0.01,Garść:30;Sztuka:4,USDA FoodData Central,170187
+orzechy-laskowe,Orzechy laskowe,orzech laskowy,Orzechy i nasiona,g,632,17.0,7.2,56.9,4.9,4.8,11.6,0.01,Garść:30,ANSES Ciqual 2025,15004
+orzechy-nerkowca,Orzechy nerkowca,nerkowce,Orzechy i nasiona,g,553,18.2,26.9,43.8,5.9,7.8,3.3,0.03,Garść:30,USDA FoodData Central,170162
+orzechy-brazylijskie,Orzechy brazylijskie,orzech brazylijski,Orzechy i nasiona,g,701,16.4,4.2,67.1,2.3,16.1,7.5,0.01,Sztuka:5;Garść:30,ANSES Ciqual 2025,15008
+orzechy-pekan,Orzechy pekan,pekan,Orzechy i nasiona,g,727,10.8,4.2,72.0,3.8,6.2,9.6,0.0,Garść:30,ANSES Ciqual 2025,15026
+orzechy-makadamia,Orzechy makadamia,makadamia,Orzechy i nasiona,g,757,9.3,5.2,75.8,4.2,12.1,8.6,0.01,Garść:30,ANSES Ciqual 2025,15027
+pistacje,Pistacje niesolone,pistacje;orzechy pistacjowe,Orzechy i nasiona,g,560,20.2,16.6,45.3,7.7,5.9,10.6,0.0,Garść:30,USDA FoodData Central,170184
+orzeszki-ziemne,Orzeszki ziemne niesolone,fistaszki;orzechy arachidowe,Orzechy i nasiona,g,567,25.8,7.6,49.2,4.7,6.3,8.5,0.04,Garść:30,USDA FoodData Central,172430
+maslo-orzechowe,Masło orzechowe 100%,pasta z orzeszków ziemnych;masło z fistaszków,Orzechy i nasiona,g,598,22.2,17.3,51.4,10.5,10.3,5.0,0.04,Łyżka:20;Łyżeczka:8,USDA FoodData Central,172470
+tahini,"Tahini, pasta sezamowa",tahini;pasta z sezamu,Orzechy i nasiona,g,631,20.3,13.8,53.4,0.5,7.5,7.0,0.19,Łyżka:15;Łyżeczka:5,ANSES Ciqual 2025,15203
+pestki-dyni,Pestki dyni,nasiona dyni,Orzechy i nasiona,g,559,30.2,4.7,49.0,1.4,8.7,6.0,0.02,Łyżka:10;Garść:30,USDA FoodData Central,170556
+nasiona-slonecznika,Nasiona słonecznika,słonecznik łuskany;pestki słonecznika,Orzechy i nasiona,g,584,20.8,11.4,51.5,2.6,4.5,8.6,0.02,Łyżka:10;Garść:30,USDA FoodData Central,170562
+siemie-lniane,Siemię lniane,nasiona lnu,Orzechy i nasiona,g,528,22.4,6.5,40.3,1.6,4.3,24.4,0.1,Łyżka:10;Łyżeczka:5,ANSES Ciqual 2025,15034
+nasiona-chia,Nasiona chia,chia;szałwia hiszpańska,Orzechy i nasiona,g,454,19.5,7.7,30.7,,3.3,34.4,0.04,Łyżka:10;Łyżeczka:5,ANSES Ciqual 2025,15047
+sezam,Sezam,nasiona sezamu,Orzechy i nasiona,g,606,20.9,12.8,49.7,0.3,7.0,11.8,0.05,Łyżka:10;Łyżeczka:4,ANSES Ciqual 2025,15010
+mak-niebieski,Mak niebieski,mak,Orzechy i nasiona,g,534,21.2,13.7,41.6,3.0,4.5,10.0,0.07,Łyżka:10,ANSES Ciqual 2025,11061
+wiorki-kokosowe,Wiórki kokosowe,kokos suszony,Orzechy i nasiona,g,692,8.1,7.8,66.8,6.9,60.6,13.7,0.08,Łyżka:10,ANSES Ciqual 2025,15007
+oliwa-z-oliwek,Oliwa z oliwek,oliwa extra virgin;oliwa,Tłuszcze i oleje,g,884,0.0,0.0,100.0,0.0,13.8,0.0,0.01,Łyżka:10;Łyżeczka:5,USDA FoodData Central,171413
+olej-rzepakowy,Olej rzepakowy,olej do smażenia,Tłuszcze i oleje,g,900,0.0,0.0,100.0,0.0,7.3,0.0,0.0,Łyżka:10;Łyżeczka:5,ANSES Ciqual 2025,17130
+olej-slonecznikowy,Olej słonecznikowy,,Tłuszcze i oleje,g,884,0.0,0.0,100.0,0.0,10.3,0.0,0.0,Łyżka:10;Łyżeczka:5,USDA FoodData Central,171025
+olej-lniany,Olej lniany,,Tłuszcze i oleje,g,900,0.0,0.0,100.0,0.0,9.0,0.0,0.0,Łyżka:10;Łyżeczka:5,ANSES Ciqual 2025,17180
+olej-kokosowy,Olej kokosowy,tłuszcz kokosowy,Tłuszcze i oleje,g,900,0.0,0.0,100.0,0.0,86.5,0.0,0.0,Łyżka:12;Łyżeczka:5,ANSES Ciqual 2025,16060
+maslo-82,Masło 82%,masło;masło ekstra,Tłuszcze i oleje,g,753,0.6,0.7,83.0,0.7,60.0,0.0,0.04,Łyżeczka:5;Łyżka:15;Porcja na kromkę:10,ANSES Ciqual 2025,16400
+maslo-klarowane-ghee,"Masło klarowane, ghee",masło klarowane;ghee,Tłuszcze i oleje,g,876,0.3,0.0,99.5,0.0,61.9,0.0,0.01,Łyżka:12;Łyżeczka:5,USDA FoodData Central,173412
+smalec-wieprzowy,Smalec wieprzowy,smalec,Tłuszcze i oleje,g,900,0.0,0.0,100.0,0.0,39.2,0.0,0.0,Łyżka:12;Łyżeczka:5,ANSES Ciqual 2025,16520
+miod-pszczeli,Miód pszczeli,miód,Dodatki i słodziki,g,331,0.7,82.1,0.0,81.1,0.0,0.0,0.01,Łyżeczka:12;Łyżka:25,ANSES Ciqual 2025,31008
+cukier-bialy,Cukier biały,cukier,Dodatki i słodziki,g,399,0.0,99.7,0.0,99.7,0.0,0.0,0.01,Łyżeczka:5;Łyżka:12,ANSES Ciqual 2025,31016
+syrop-klonowy,Syrop klonowy,,Dodatki i słodziki,g,269,0.0,67.2,0.1,60.2,0.0,0.0,0.03,Łyżka:15;Łyżeczka:6,ANSES Ciqual 2025,31034
+syrop-z-agawy,Syrop z agawy,agawy,Dodatki i słodziki,g,310,0.1,76.2,0.5,68.0,0.0,0.2,0.01,Łyżka:15;Łyżeczka:6,USDA FoodData Central,170277
+kakao-naturalne,Kakao naturalne,kakao w proszku;kakao gorzkie,Dodatki i słodziki,g,387,22.4,11.6,20.6,0.9,12.4,29.5,0.11,Łyżeczka:5;Łyżka:10,ANSES Ciqual 2025,18100
+czekolada-gorzka-70,Czekolada gorzka 70%,gorzka czekolada,Dodatki i słodziki,g,591,10.4,26.9,46.3,17.9,28.7,12.8,0.02,Kostka:6;Rządek:20,ANSES Ciqual 2025,31074
+passata-pomidorowa,Passata pomidorowa,przecier pomidorowy;pomidory krojone,Dodatki i słodziki,g,48,1.5,8.4,0.2,3.3,0.1,1.6,0.42,Porcja:100;Szklanka:250,ANSES Ciqual 2025,20170
+koncentrat-pomidorowy,Koncentrat pomidorowy,pasta pomidorowa,Dodatki i słodziki,g,99,4.4,17.1,0.5,13.3,0.1,4.2,0.27,Łyżeczka:10;Łyżka:25,ANSES Ciqual 2025,20068
+mleczko-kokosowe,Mleczko kokosowe z puszki,mleko kokosowe,Dodatki i słodziki,g,199,1.9,4.3,19.2,2.5,17.0,0.8,0.07,Łyżka:15;Porcja:100;Puszka:400,ANSES Ciqual 2025,18041
+sos-sojowy,Sos sojowy,,Dodatki i słodziki,g,40,7.2,1.7,0.2,0.0,0.0,0.9,13.1,Łyżka:15;Łyżeczka:5,ANSES Ciqual 2025,11104
+musztarda,Musztarda,musztarda sarepska;musztarda dijon,Dodatki i słodziki,g,151,6.9,4.3,11.2,1.7,1.1,0.5,6.3,Łyżeczka:10;Łyżka:20,ANSES Ciqual 2025,11013
+ketchup,Ketchup,keczup,Dodatki i słodziki,g,108,1.2,23.7,0.2,21.1,0.0,1.8,2.35,Łyżka:20;Łyżeczka:8,ANSES Ciqual 2025,11008
+majonez,Majonez,,Dodatki i słodziki,g,692,1.3,3.4,74.5,1.2,6.8,0.3,1.4,Łyżka:20;Łyżeczka:8,ANSES Ciqual 2025,11054
+oliwki-zielone,Oliwki zielone,oliwka zielona,Dodatki i słodziki,g,164,1.1,0.6,16.6,0.0,2.2,3.6,2.94,Porcja:30;Sztuka:4,ANSES Ciqual 2025,13033
+oliwki-czarne,Oliwki czarne,oliwka czarna,Dodatki i słodziki,g,173,1.4,0.1,17.2,0.0,2.1,6.2,1.77,Porcja:30;Sztuka:4,ANSES Ciqual 2025,13032
+suszone-pomidory-bez-oleju,Suszone pomidory bez oleju,pomidory suszone,Dodatki i słodziki,g,258,14.1,43.5,3.0,37.6,0.4,12.3,0.27,Sztuka:8;Porcja:30,USDA FoodData Central,168567
+dzem-niskoslodzony,Dżem owocowy niskosłodzony,dżem;konfitura,Dodatki i słodziki,g,162,0.8,38.0,0.2,38.0,0.0,1.8,0.02,Łyżeczka:10;Łyżka:25,ANSES Ciqual 2025,30887
