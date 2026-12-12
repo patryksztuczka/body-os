@@ -5,9 +5,9 @@ import { View } from "react-native";
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { CreateExerciseSheet } from "./create-exercise-sheet.tsx";
 import { ExerciseListSheet } from "./exercise-list-sheet.tsx";
-import { SheetModal } from "./training-sheet.tsx";
 
 type PickerProps = {
   readonly title?: string;

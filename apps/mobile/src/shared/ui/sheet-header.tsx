@@ -11,6 +11,7 @@ type SheetHeaderProps = {
   readonly onClose: () => void;
   readonly closeTestID: string;
   readonly eyebrow?: ReactNode;
+  readonly subtitle?: ReactNode;
 };
 
 export const SheetHeader = ({
@@ -19,6 +20,7 @@ export const SheetHeader = ({
   onClose,
   closeTestID,
   eyebrow,
+  subtitle,
 }: SheetHeaderProps) => (
   <View className="gap-3">
     <View className="h-[5px] w-9 self-center rounded-full bg-ink-secondary opacity-30" />
@@ -28,6 +30,7 @@ export const SheetHeader = ({
         <Typography variant="title" accessibilityRole="header">
           {title}
         </Typography>
+        {subtitle}
       </View>
       <Pressable
         className="size-11 items-center justify-center rounded-full bg-surface-card active:opacity-70"

@@ -8,26 +8,17 @@ import {
 } from "@body-os/domain/nutrition/serving";
 import { Option, Schema } from "effect";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
+import { Card } from "../../../shared/ui/card.tsx";
+import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { formatWhole } from "../food-day-view.ts";
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(14, 19, 48, 0.45)" },
-  panel: { boxShadow: "0 -12px 40px -18px rgba(14, 19, 48, 0.5)" },
   numeric: { fontVariant: ["tabular-nums"] },
 });
 
@@ -40,10 +31,10 @@ type NewServingFormProps = {
   readonly basis: NutritionBasis;
   readonly values: NutritionValues | undefined;
   readonly onSave: (serving: Serving) => Promise<Option.Option<string>>;
+  readonly onClose: () => void;
 };
 
-const NewServingForm = ({ basis, values, onSave }: NewServingFormProps) => {
-  const insets = useSafeAreaInsets();
+const NewServingForm = ({ basis, values, onSave, onClose }: NewServingFormProps) => {
   const haptics = useHaptics();
   const [name, setName] = useState("");
   const [amountText, setAmountText] = useState("");
@@ -83,24 +74,45 @@ const NewServingForm = ({ basis, values, onSave }: NewServingFormProps) => {
   };
 
   return (
-    <View
-      className="gap-4 rounded-t-[30px] bg-surface-quiet px-5 pt-3"
-      style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-      testID="food-new-serving-sheet"
-    >
-      <View className="h-[5px] w-9 self-center rounded-full bg-ink-secondary opacity-30" />
-      <View className="gap-1">
-        <Text
-          className="font-serif text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
-          accessibilityRole="header"
-        >
-          {m.food_new_serving_title()}
-        </Text>
+    <Sheet
+      title={m.food_new_serving_title()}
+      subtitle={
         <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
           {m.food_new_serving_hint()}
         </Text>
-      </View>
-      <View className="rounded-[22px] bg-surface-card px-5">
+      }
+      closeLabel={m.food_add_close()}
+      onClose={onClose}
+      closeTestID="food-new-serving-close"
+      testID="food-new-serving-sheet"
+      footer={
+        <>
+          {invalid ? (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="food-new-serving-invalid"
+            >
+              {m.food_new_serving_invalid()}
+            </Text>
+          ) : undefined}
+          {failure === undefined ? undefined : (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="food-new-serving-failure"
+            >
+              {m.food_failed({ reason: failure })}
+            </Text>
+          )}
+          <PrimaryButton
+            label={saving ? m.food_new_serving_saving() : m.food_new_serving_save()}
+            onPress={submit}
+            disabled={saving}
+            testID="food-new-serving-save"
+          />
+        </>
+      }
+    >
+      <Card className="gap-0 px-5 py-1">
         <View className="flex-row items-center gap-4 py-3">
           <Text className="w-14 font-sans text-[13px] leading-[17px] text-ink-secondary">
             {m.food_new_serving_name()}
@@ -158,50 +170,17 @@ const NewServingForm = ({ basis, values, onSave }: NewServingFormProps) => {
             ),
           })}
         </View>
-      </View>
-      {invalid ? (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="food-new-serving-invalid"
-        >
-          {m.food_new_serving_invalid()}
-        </Text>
-      ) : undefined}
-      {failure === undefined ? undefined : (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="food-new-serving-failure"
-        >
-          {m.food_failed({ reason: failure })}
-        </Text>
-      )}
-      <PrimaryButton
-        label={saving ? m.food_new_serving_saving() : m.food_new_serving_save()}
-        onPress={submit}
-        disabled={saving}
-        testID="food-new-serving-save"
-      />
-    </View>
+      </Card>
+    </Sheet>
   );
 };
 
 type NewServingSheetProps = NewServingFormProps & {
   readonly open: boolean;
-  readonly onClose: () => void;
 };
 
-export const NewServingSheet = ({ open, onClose, ...form }: NewServingSheetProps) => (
-  <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-    <KeyboardAvoidingView className="flex-1 justify-end" behavior="padding">
-      <Pressable
-        className="absolute inset-0"
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={m.food_add_close()}
-        testID="food-new-serving-close"
-      />
-      {open ? <NewServingForm {...form} /> : undefined}
-    </KeyboardAvoidingView>
-  </Modal>
+export const NewServingSheet = ({ open, ...form }: NewServingSheetProps) => (
+  <SheetModal open={open} onClose={form.onClose}>
+    <NewServingForm {...form} />
+  </SheetModal>
 );

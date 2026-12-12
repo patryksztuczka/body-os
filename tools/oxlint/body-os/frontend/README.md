@@ -1,6 +1,6 @@
 # frontend
 
-Oxlint JS plugin with three rules for the client apps.
+Oxlint JS plugin with four rules for the client apps.
 
 ## feature-boundaries
 
@@ -47,3 +47,11 @@ Only elements imported from `react-native` are checked, by name, alias or namesp
 | a call of `.toSorted`, `.toReversed` or `.toSpliced` by name | `missing`  |
 
 The rule matches the method name, not the receiver's type, so it also flags a method of that name on something that is not an array; rename that method.
+
+## sheet-modal
+
+`@body-os/frontend/sheet-modal`, on for `apps/mobile/src`, refuses importing `Modal` from `react-native` outside `apps/mobile/src/shared/ui/sheet-modal.tsx`. Every mobile sheet goes through `SheetModal`, which presents as a native iOS `pageSheet` with `animationType="slide"` and `allowSwipeDismissal`.
+
+| Flags                                                                 | Message id |
+| --------------------------------------------------------------------- | ---------- |
+| importing `Modal` from `react-native`, or `<RN.Modal>` on a namespace | `rawModal` |

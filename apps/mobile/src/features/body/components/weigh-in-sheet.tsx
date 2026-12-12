@@ -5,8 +5,7 @@ import { cn } from "@body-os/ui/lib/utils";
 import { useAtom } from "@effect/atom-react";
 import { Cause, DateTime, Exit, Option, Schema } from "effect";
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { formatDecimal, parseDecimal } from "../../../shared/decimal.ts";
@@ -16,8 +15,7 @@ import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
-import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
-import { SheetKeyboardAvoidingView } from "../../../shared/ui/sheet-keyboard-avoiding-view.tsx";
+import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
   formatCapitalizedRelativeDay,
@@ -52,7 +50,6 @@ const WeighInSheetContent = ({
   readonly editing: WeighInRecord | undefined;
   readonly onClose: () => void;
 }) => {
-  const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const [logging, saveMeasurement] = useAtom(logBodyMeasurement, { mode: "promiseExit" });
   const [updating, saveWeighInUpdate] = useAtom(updateWeighIn, { mode: "promiseExit" });
@@ -159,249 +156,234 @@ const WeighInSheetContent = ({
   };
 
   return (
-    <SheetKeyboardAvoidingView className="flex-1 justify-end bg-[#141A4A66]">
-      <Pressable
-        className="flex-1"
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={m.body_sheet_close()}
-        testID="weigh-in-sheet-backdrop"
-      />
-      <View
-        className="gap-3.5 rounded-t-[30px] bg-[#F4F5FB] px-4 pt-2.5"
-        style={{ paddingBottom: Math.max(insets.bottom, 14) }}
-        testID="weigh-in-sheet"
-      >
-        <SheetHeader
-          title={
-            editing === undefined ? m.body_weight_sheet_title() : m.body_weight_sheet_edit_title()
-          }
-          closeLabel={m.body_sheet_close()}
-          onClose={onClose}
-          closeTestID="weigh-in-sheet-close"
-        />
+    <Sheet
+      title={editing === undefined ? m.body_weight_sheet_title() : m.body_weight_sheet_edit_title()}
+      closeLabel={m.body_sheet_close()}
+      onClose={onClose}
+      closeTestID="weigh-in-sheet-close"
+      testID="weigh-in-sheet"
+      footer={
+        <>
+          {error === undefined ? undefined : (
+            <Typography
+              variant="caption"
+              className="px-1 text-status-alert"
+              testID="body-weigh-in-status"
+            >
+              {error}
+            </Typography>
+          )}
 
-        <Card className="gap-0 px-5 pt-5 pb-1.5">
-          <View
-            className={cn(
-              "mb-2 h-[72px] flex-row items-center justify-center gap-1.5 rounded-[20px] bg-surface-quiet px-4",
-              focused ? "border-2 border-tint-primary" : "border-2 border-transparent",
-            )}
-          >
-            <TextInput
-              value={weight}
-              onChangeText={(text) => {
-                setWeight(text);
+          {editing !== undefined && confirmingDelete ? (
+            <View className="gap-2.5" testID="weigh-in-sheet-delete-confirm-box">
+              <Typography variant="body" className="text-center">
+                {m.body_weight_sheet_delete_confirm({
+                  date: formatFullDay(localDayOfUtc(editing.takenAt)),
+                })}
+              </Typography>
+              <View className="flex-row gap-2">
+                <View className="flex-1">
+                  <QuietButton
+                    label={m.body_circumferences_sheet_delete_cancel()}
+                    surface="card"
+                    onPress={() => setConfirmingDelete(false)}
+                    disabled={deleting.waiting}
+                    testID="weigh-in-sheet-delete-cancel"
+                  />
+                </View>
+                <Pressable
+                  onPress={handleDelete}
+                  disabled={deleting.waiting}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: deleting.waiting }}
+                  testID="weigh-in-sheet-delete-confirm"
+                  className="h-11 flex-1 items-center justify-center rounded-full bg-status-alert px-5 active:opacity-80 disabled:opacity-40"
+                >
+                  <Text className="font-sans-medium text-[15px] leading-5 text-ink-on-haze">
+                    {deleting.waiting
+                      ? m.body_deleting()
+                      : m.body_circumferences_sheet_delete_yes()}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View className="gap-1.5">
+              <PrimaryButton
+                label={
+                  saving
+                    ? m.body_saving()
+                    : editing === undefined
+                      ? m.body_weight_sheet_save()
+                      : m.body_weight_sheet_save_changes()
+                }
+                onPress={handleSave}
+                disabled={busy || weight.trim() === ""}
+                testID="weigh-in-sheet-save"
+              />
+              {editing === undefined ? undefined : (
+                <Pressable
+                  onPress={() => {
+                    haptics.selection();
+                    setConfirmingDelete(true);
+                  }}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: busy }}
+                  testID="weigh-in-sheet-delete"
+                  className="h-11 items-center justify-center rounded-full active:opacity-70"
+                >
+                  <Text className="font-sans-medium text-[15px] leading-5 text-status-alert">
+                    {m.body_weight_sheet_delete()}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+        </>
+      }
+    >
+      <Card className="gap-0 px-5 pt-5 pb-1.5">
+        <View
+          className={cn(
+            "mb-2 h-[72px] flex-row items-center justify-center gap-1.5 rounded-[20px] bg-surface-quiet px-4",
+            focused ? "border-2 border-tint-primary" : "border-2 border-transparent",
+          )}
+        >
+          <TextInput
+            value={weight}
+            onChangeText={(text) => {
+              setWeight(text);
 
-                if (error !== undefined) setError(undefined);
-              }}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              placeholder={latest === undefined ? "82,4" : formatDecimal(latest.weightKg, 1)}
-              placeholderTextColor={palette.inkSecondary}
-              keyboardType="decimal-pad"
-              autoFocus={editing === undefined}
-              accessibilityLabel={m.body_weigh_in_weight()}
-              testID="body-weigh-in-weight"
-              className="min-w-[96px] text-center font-serif-medium text-[40px] leading-[44px] text-ink-primary"
+              if (error !== undefined) setError(undefined);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={latest === undefined ? "82,4" : formatDecimal(latest.weightKg, 1)}
+            placeholderTextColor={palette.inkSecondary}
+            keyboardType="decimal-pad"
+            autoFocus={editing === undefined}
+            accessibilityLabel={m.body_weigh_in_weight()}
+            testID="body-weigh-in-weight"
+            className="min-w-[96px] text-center font-serif-medium text-[40px] leading-[44px] text-ink-primary"
+            style={styles.numeric}
+          />
+          <Text className="pt-3 font-serif-medium text-[22px] leading-[26px] text-ink-secondary">
+            kg
+          </Text>
+        </View>
+
+        {showLatestRow ? (
+          <View className="h-[52px] flex-row items-center justify-between">
+            <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+              {m.body_weight_sheet_last({
+                day: formatRelativeDay(localDayOfUtc(latest.takenAt), today),
+              })}
+            </Text>
+            <Text
+              className="font-sans-medium text-[15px] leading-5 text-ink-primary"
               style={styles.numeric}
-            />
-            <Text className="pt-3 font-serif-medium text-[22px] leading-[26px] text-ink-secondary">
-              kg
+            >
+              {m.body_kg({ value: formatDecimal(latest.weightKg, 1) })}
             </Text>
           </View>
+        ) : undefined}
 
-          {showLatestRow ? (
-            <View className="h-[52px] flex-row items-center justify-between">
-              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
-                {m.body_weight_sheet_last({
-                  day: formatRelativeDay(localDayOfUtc(latest.takenAt), today),
-                })}
-              </Text>
-              <Text
-                className="font-sans-medium text-[15px] leading-5 text-ink-primary"
-                style={styles.numeric}
-              >
-                {m.body_kg({ value: formatDecimal(latest.weightKg, 1) })}
-              </Text>
-            </View>
-          ) : undefined}
-
-          <View
-            className={cn(
-              "min-h-[52px] justify-center",
-              showLatestRow ? "border-t border-surface-divider" : undefined,
-            )}
+        <View
+          className={cn(
+            "min-h-[52px] justify-center",
+            showLatestRow ? "border-t border-surface-divider" : undefined,
+          )}
+        >
+          <Pressable
+            onPress={() => setPickingDay((open) => !open)}
+            accessibilityRole="button"
+            testID="weigh-in-sheet-day"
+            className="h-[52px] flex-row items-center justify-between active:opacity-70"
           >
-            <Pressable
-              onPress={() => setPickingDay((open) => !open)}
-              accessibilityRole="button"
-              testID="weigh-in-sheet-day"
-              className="h-[52px] flex-row items-center justify-between active:opacity-70"
-            >
-              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
-                {m.body_sheet_day()}
-              </Text>
-              <Text className="font-sans-medium text-[15px] leading-5 text-tint-primary">
+            <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+              {m.body_sheet_day()}
+            </Text>
+            <Text className="font-sans-medium text-[15px] leading-5 text-tint-primary">
+              {formatCapitalizedRelativeDay(pickedDay, today)}
+            </Text>
+          </Pressable>
+          {pickingDay ? (
+            <View className="flex-row items-center justify-between gap-2 pb-3">
+              <Pressable
+                onPress={() => setPickedDay((current) => shiftBodyDay(current, -1))}
+                accessibilityRole="button"
+                accessibilityLabel={m.body_sheet_day_previous()}
+                testID="weigh-in-day-prev"
+                className="size-11 items-center justify-center rounded-full bg-surface-quiet active:opacity-70"
+              >
+                <Icon name="back" color={palette.inkPrimary} size={16} />
+              </Pressable>
+              <Text className="font-sans-medium text-[14px] leading-5 text-ink-primary">
                 {formatCapitalizedRelativeDay(pickedDay, today)}
               </Text>
-            </Pressable>
-            {pickingDay ? (
-              <View className="flex-row items-center justify-between gap-2 pb-3">
-                <Pressable
-                  onPress={() => setPickedDay((current) => shiftBodyDay(current, -1))}
-                  accessibilityRole="button"
-                  accessibilityLabel={m.body_sheet_day_previous()}
-                  testID="weigh-in-day-prev"
-                  className="size-11 items-center justify-center rounded-full bg-surface-quiet active:opacity-70"
-                >
-                  <Icon name="back" color={palette.inkPrimary} size={16} />
-                </Pressable>
-                <Text className="font-sans-medium text-[14px] leading-5 text-ink-primary">
-                  {formatCapitalizedRelativeDay(pickedDay, today)}
-                </Text>
-                <Pressable
-                  onPress={() =>
-                    setPickedDay((current) =>
-                      current < today ? shiftBodyDay(current, 1) : current,
-                    )
-                  }
-                  disabled={pickedDay >= today}
-                  accessibilityRole="button"
-                  accessibilityLabel={m.body_sheet_day_next()}
-                  accessibilityState={{ disabled: pickedDay >= today }}
-                  testID="weigh-in-day-next"
-                  className="size-11 items-center justify-center rounded-full bg-surface-quiet active:opacity-70 disabled:opacity-40"
-                >
-                  <Icon name="forward" color={palette.inkPrimary} size={16} />
-                </Pressable>
-              </View>
-            ) : undefined}
-          </View>
-
-          <View className="min-h-[52px] justify-center border-t border-surface-divider">
-            <Pressable
-              onPress={() => setEditingClock((open) => !open)}
-              accessibilityRole="button"
-              testID="weigh-in-sheet-time"
-              className="h-[52px] flex-row items-center justify-between active:opacity-70"
-            >
-              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
-                {m.body_sheet_time()}
-              </Text>
-              <Text
-                className="font-sans-medium text-[15px] leading-5 text-tint-primary"
-                style={styles.numeric}
-              >
-                {clock}
-              </Text>
-            </Pressable>
-            {editingClock ? (
-              <View className="pb-3">
-                <TextInput
-                  value={clock}
-                  onChangeText={setClock}
-                  placeholder="07:42"
-                  placeholderTextColor={palette.inkSecondary}
-                  keyboardType="numbers-and-punctuation"
-                  accessibilityLabel={m.body_sheet_time()}
-                  testID="weigh-in-time-input"
-                  className="h-11 rounded-[14px] bg-surface-quiet px-3 font-sans-medium text-[15px] text-ink-primary"
-                  style={styles.numeric}
-                />
-              </View>
-            ) : undefined}
-          </View>
-        </Card>
-
-        {error === undefined ? undefined : (
-          <Typography
-            variant="caption"
-            className="px-1 text-status-alert"
-            testID="body-weigh-in-status"
-          >
-            {error}
-          </Typography>
-        )}
-
-        {editing !== undefined && confirmingDelete ? (
-          <View className="gap-2.5" testID="weigh-in-sheet-delete-confirm-box">
-            <Typography variant="body" className="text-center">
-              {m.body_weight_sheet_delete_confirm({
-                date: formatFullDay(localDayOfUtc(editing.takenAt)),
-              })}
-            </Typography>
-            <View className="flex-row gap-2">
-              <View className="flex-1">
-                <QuietButton
-                  label={m.body_circumferences_sheet_delete_cancel()}
-                  surface="card"
-                  onPress={() => setConfirmingDelete(false)}
-                  disabled={deleting.waiting}
-                  testID="weigh-in-sheet-delete-cancel"
-                />
-              </View>
               <Pressable
-                onPress={handleDelete}
-                disabled={deleting.waiting}
+                onPress={() =>
+                  setPickedDay((current) => (current < today ? shiftBodyDay(current, 1) : current))
+                }
+                disabled={pickedDay >= today}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: deleting.waiting }}
-                testID="weigh-in-sheet-delete-confirm"
-                className="h-11 flex-1 items-center justify-center rounded-full bg-status-alert px-5 active:opacity-80 disabled:opacity-40"
+                accessibilityLabel={m.body_sheet_day_next()}
+                accessibilityState={{ disabled: pickedDay >= today }}
+                testID="weigh-in-day-next"
+                className="size-11 items-center justify-center rounded-full bg-surface-quiet active:opacity-70 disabled:opacity-40"
               >
-                <Text className="font-sans-medium text-[15px] leading-5 text-ink-on-haze">
-                  {deleting.waiting ? m.body_deleting() : m.body_circumferences_sheet_delete_yes()}
-                </Text>
+                <Icon name="forward" color={palette.inkPrimary} size={16} />
               </Pressable>
             </View>
-          </View>
-        ) : (
-          <View className="gap-1.5">
-            <PrimaryButton
-              label={
-                saving
-                  ? m.body_saving()
-                  : editing === undefined
-                    ? m.body_weight_sheet_save()
-                    : m.body_weight_sheet_save_changes()
-              }
-              onPress={handleSave}
-              disabled={busy || weight.trim() === ""}
-              testID="weigh-in-sheet-save"
-            />
-            {editing === undefined ? undefined : (
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  setConfirmingDelete(true);
-                }}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy }}
-                testID="weigh-in-sheet-delete"
-                className="h-11 items-center justify-center rounded-full active:opacity-70"
-              >
-                <Text className="font-sans-medium text-[15px] leading-5 text-status-alert">
-                  {m.body_weight_sheet_delete()}
-                </Text>
-              </Pressable>
-            )}
-          </View>
-        )}
-      </View>
-    </SheetKeyboardAvoidingView>
+          ) : undefined}
+        </View>
+
+        <View className="min-h-[52px] justify-center border-t border-surface-divider">
+          <Pressable
+            onPress={() => setEditingClock((open) => !open)}
+            accessibilityRole="button"
+            testID="weigh-in-sheet-time"
+            className="h-[52px] flex-row items-center justify-between active:opacity-70"
+          >
+            <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+              {m.body_sheet_time()}
+            </Text>
+            <Text
+              className="font-sans-medium text-[15px] leading-5 text-tint-primary"
+              style={styles.numeric}
+            >
+              {clock}
+            </Text>
+          </Pressable>
+          {editingClock ? (
+            <View className="pb-3">
+              <TextInput
+                value={clock}
+                onChangeText={setClock}
+                placeholder="07:42"
+                placeholderTextColor={palette.inkSecondary}
+                keyboardType="numbers-and-punctuation"
+                accessibilityLabel={m.body_sheet_time()}
+                testID="weigh-in-time-input"
+                className="h-11 rounded-[14px] bg-surface-quiet px-3 font-sans-medium text-[15px] text-ink-primary"
+                style={styles.numeric}
+              />
+            </View>
+          ) : undefined}
+        </View>
+      </Card>
+    </Sheet>
   );
 };
 
 export const WeighInSheet = ({ visible, latest, editing, onClose }: WeighInSheetProps) => (
-  <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-    {visible ? (
-      <WeighInSheetContent
-        key={editing === undefined ? "new" : DateTime.formatIso(editing.takenAt)}
-        latest={latest}
-        editing={editing}
-        onClose={onClose}
-      />
-    ) : undefined}
-  </Modal>
+  <SheetModal open={visible} onClose={onClose}>
+    <WeighInSheetContent
+      key={editing === undefined ? "new" : DateTime.formatIso(editing.takenAt)}
+      latest={latest}
+      editing={editing}
+      onClose={onClose}
+    />
+  </SheetModal>
 );

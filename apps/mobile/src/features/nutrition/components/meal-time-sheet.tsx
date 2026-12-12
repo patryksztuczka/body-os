@@ -1,32 +1,24 @@
 import { MEALS } from "@body-os/domain/nutrition/meal";
 import type { Meal } from "@body-os/domain/nutrition/meal";
-import { cn } from "@body-os/ui/lib/utils";
 import { Option } from "effect";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
+import { Card } from "../../../shared/ui/card.tsx";
+import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { clockText, parseClock } from "../clock.ts";
 import type { Clock } from "../clock.ts";
 import { mealName } from "../labels.ts";
+import { SegmentedTabs } from "./segmented-tabs.tsx";
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(14, 19, 48, 0.45)" },
-  panel: { boxShadow: "0 -12px 40px -18px rgba(14, 19, 48, 0.5)" },
-  picked: { boxShadow: "0 2px 8px -3px rgba(28, 42, 110, 0.3)" },
   numeric: { fontVariant: ["tabular-nums"] },
 });
+
+const meals = MEALS.map((meal) => ({ key: meal, label: mealName[meal]() }));
 
 export type MealTime = { readonly meal: Meal; readonly clock: Clock };
 
@@ -37,6 +29,7 @@ type MealTimeFormProps = {
   readonly busy: boolean;
   readonly failure: string | undefined;
   readonly onDone: (picked: MealTime) => void;
+  readonly onClose: () => void;
 };
 
 const MealTimeForm = ({
@@ -46,8 +39,8 @@ const MealTimeForm = ({
   busy,
   failure,
   onDone,
+  onClose,
 }: MealTimeFormProps) => {
-  const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const [meal, setMeal] = useState(initial.meal);
   const [text, setText] = useState(clockText(initial.clock));
@@ -67,59 +60,48 @@ const MealTimeForm = ({
   };
 
   return (
-    <View
-      className="gap-4 rounded-t-[30px] bg-surface-card px-5 pt-3"
-      style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+    <Sheet
+      title={m.food_time_title()}
+      closeLabel={m.food_time_close()}
+      onClose={onClose}
+      closeTestID="food-time-close"
       testID="food-time-sheet"
+      footer={
+        <>
+          {invalid ? (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="food-time-invalid"
+            >
+              {m.food_time_invalid()}
+            </Text>
+          ) : undefined}
+          {failure === undefined ? undefined : (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="food-time-failure"
+            >
+              {failure}
+            </Text>
+          )}
+          <PrimaryButton
+            label={m.food_time_done()}
+            onPress={done}
+            disabled={busy}
+            testID="food-time-done"
+          />
+        </>
+      }
     >
-      <View className="h-[5px] w-9 self-center rounded-full bg-ink-secondary opacity-30" />
-      <Text
-        className="font-serif text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
-        accessibilityRole="header"
-      >
-        {m.food_time_title()}
-      </Text>
       {picksMeal ? (
-        <View
-          className="h-11 flex-row rounded-full bg-surface-quiet p-1"
-          accessibilityRole="tablist"
-        >
-          {MEALS.map((candidate) => {
-            const active = candidate === meal;
-
-            return (
-              <Pressable
-                key={candidate}
-                className={cn(
-                  "flex-1 items-center justify-center rounded-full",
-                  active ? "bg-surface-card" : undefined,
-                )}
-                style={active ? styles.picked : undefined}
-                onPress={() => {
-                  haptics.selection();
-                  setMeal(candidate);
-                }}
-                accessibilityRole="tab"
-                aria-selected={active}
-                testID={`food-time-meal-${candidate}`}
-              >
-                <Text
-                  className={cn(
-                    "text-[13px] leading-[17px]",
-                    active
-                      ? "font-sans-semibold text-ink-primary"
-                      : "font-sans-medium text-ink-secondary",
-                  )}
-                  numberOfLines={1}
-                >
-                  {mealName[candidate]()}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SegmentedTabs
+          segments={meals}
+          selected={meal}
+          onSelect={setMeal}
+          testID="food-time-meal"
+        />
       ) : undefined}
-      <View className="rounded-[22px] border border-surface-divider px-5">
+      <Card className="gap-0 px-5 py-1">
         <View className="flex-row items-center justify-between py-3.5">
           <Text className="font-sans text-[15px] leading-5 text-ink-primary">
             {m.food_time_day()}
@@ -152,33 +134,11 @@ const MealTimeForm = ({
             testID="food-time-clock"
           />
         </View>
-      </View>
-      {invalid ? (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="food-time-invalid"
-        >
-          {m.food_time_invalid()}
-        </Text>
-      ) : undefined}
-      {failure === undefined ? undefined : (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="food-time-failure"
-        >
-          {failure}
-        </Text>
-      )}
-      <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
+      </Card>
+      <Text className="px-1 font-sans text-[13px] leading-[17px] text-ink-secondary">
         {m.food_time_hint()}
       </Text>
-      <PrimaryButton
-        label={m.food_time_done()}
-        onPress={done}
-        disabled={busy}
-        testID="food-time-done"
-      />
-    </View>
+    </Sheet>
   );
 };
 
@@ -186,7 +146,6 @@ type MealTimeSheetProps = Omit<MealTimeFormProps, "busy" | "failure"> & {
   readonly open: boolean;
   readonly busy?: boolean;
   readonly failure?: string | undefined;
-  readonly onClose: () => void;
 };
 
 export const MealTimeSheet = ({
@@ -196,17 +155,7 @@ export const MealTimeSheet = ({
   onClose,
   ...form
 }: MealTimeSheetProps) => (
-  <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-    <KeyboardAvoidingView className="flex-1 justify-end" behavior="padding">
-      <Pressable
-        className="absolute inset-0"
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={m.food_time_close()}
-        testID="food-time-close"
-      />
-      {open ? <MealTimeForm {...form} busy={busy} failure={failure} /> : undefined}
-    </KeyboardAvoidingView>
-  </Modal>
+  <SheetModal open={open} onClose={onClose}>
+    <MealTimeForm {...form} busy={busy} failure={failure} onClose={onClose} />
+  </SheetModal>
 );

@@ -24,6 +24,7 @@ import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Skeleton } from "../../../shared/ui/skeleton.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { shiftDay } from "../calendar.ts";
@@ -34,7 +35,7 @@ import type { Status } from "./controls.tsx";
 import { Loaded } from "./loaded.tsx";
 import { failureReason, watchRefusalReason } from "./training-failure.ts";
 import type { TrainingFailure } from "./training-failure.ts";
-import { SheetModal, TrainingSheet } from "./training-sheet.tsx";
+import { TrainingSheet } from "./training-sheet.tsx";
 
 const TEST_ID = "training-sync";
 

@@ -10,6 +10,7 @@ import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { equipmentLabel, muscleGroupLabel } from "../labels.ts";
 import { Chip, Field, StatusLine } from "./controls.tsx";
@@ -17,7 +18,7 @@ import type { Status } from "./controls.tsx";
 import { EQUIPMENT } from "./exercise-browser.tsx";
 import { GarminExerciseSheet } from "./garmin-exercise-sheet.tsx";
 import { failureReason } from "./training-failure.ts";
-import { SheetModal, TrainingSheet } from "./training-sheet.tsx";
+import { TrainingSheet } from "./training-sheet.tsx";
 
 type ExercisePrefill = Pick<
   Exercise,

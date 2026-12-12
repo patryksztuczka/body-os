@@ -11,23 +11,15 @@ import { useAtomSet } from "@effect/atom-react";
 import { Exit, Option } from "effect";
 import type { DateTime } from "effect";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { localNow } from "../../../shared/local-now.ts";
+import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import {
   agoText,
   chipLabel,
@@ -43,9 +35,7 @@ import type { DrinkMoment } from "../drink-day-view.ts";
 import { drinkFailureReason } from "./drink-failure.ts";
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(14, 19, 48, 0.45)" },
-  panel: { boxShadow: "0 -12px 40px -18px rgba(14, 19, 48, 0.5)" },
-  list: { boxShadow: "0 0 0 1px rgba(27, 34, 54, 0.06)", maxHeight: 232 },
+  list: { boxShadow: "0 0 0 1px rgba(27, 34, 54, 0.06)" },
   primary: {
     boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 18px -8px rgba(67, 85, 199, 0.9)",
   },
@@ -263,7 +253,6 @@ type DrinkSheetFormProps = {
 };
 
 const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProps) => {
-  const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const remove = useAtomSet(deleteDrink, { mode: "promiseExit" });
   const [now] = useState(localNow);
@@ -316,28 +305,47 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
   };
 
   return (
-    <View
-      className="gap-4 rounded-t-[30px] bg-[#f4f5fb] px-5 pt-2.5"
-      style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-      testID="drinks-sheet"
-    >
-      <View className="h-[5px] w-[38px] self-center rounded-full bg-ink-primary opacity-15" />
-      <View className="gap-0.5 px-1">
-        <Text
-          className="font-serif-medium text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
-          accessibilityRole="header"
-        >
-          {copy.title()}
-        </Text>
+    <Sheet
+      title={copy.title()}
+      subtitle={
         <Text className="font-sans text-[13px] leading-[18px] text-ink-secondary">
           {copy.subtitle(drinkDay.waterGoal.glassMl)}
         </Text>
-      </View>
-      <ScrollView
-        className="grow-0 rounded-[24px] bg-surface-card px-[18px] py-1"
-        style={styles.list}
-        testID="drinks-sheet-list"
-      >
+      }
+      closeLabel={m.drinks_sheet_close()}
+      onClose={onClose}
+      closeTestID="drinks-sheet-close"
+      testID="drinks-sheet"
+      footer={
+        <>
+          {failure === undefined ? undefined : (
+            <Text
+              className="px-1 font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="drinks-sheet-failure"
+            >
+              {m.drinks_failed({ reason: failure })}
+            </Text>
+          )}
+          <Pressable
+            className="h-12 items-center justify-center rounded-full bg-tint-primary active:opacity-80 disabled:opacity-50"
+            style={styles.primary}
+            onPress={add}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            testID="drinks-sheet-add"
+          >
+            <Text
+              className="font-sans-semibold text-[16px] leading-5 text-ink-on-haze"
+              style={styles.numeric}
+            >
+              {copy.add(pickedTime)}
+            </Text>
+          </Pressable>
+        </>
+      }
+    >
+      <Card className="gap-0 px-[18px] py-1" testID="drinks-sheet-list">
         {drinks.length === 0 ? (
           <Text
             className="py-3 font-sans text-[14px] leading-[18px] text-ink-secondary"
@@ -356,9 +364,9 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
             />
           ))
         )}
-      </ScrollView>
-      <View className="gap-2.5">
-        <Text className="px-1 font-sans-medium text-[15px] leading-5 text-ink-primary">
+      </Card>
+      <Card className="gap-3">
+        <Text className="font-sans-medium text-[15px] leading-5 text-ink-primary">
           {copy.more()}
         </Text>
         <View className="flex-row flex-wrap gap-1.5">
@@ -373,7 +381,7 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
           ))}
         </View>
         {moment === "other" ? (
-          <View className="flex-row items-center justify-between rounded-[18px] bg-surface-card px-[18px] py-2.5">
+          <View className="flex-row items-center justify-between border-t border-surface-divider pt-3">
             <Text className="font-sans text-[15px] leading-5 text-ink-primary">
               {m.drinks_clock()}
             </Text>
@@ -398,39 +406,15 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
         ) : undefined}
         {invalid ? (
           <Text
-            className="px-1 font-sans text-[13px] leading-[17px] text-status-alert"
+            className="font-sans text-[13px] leading-[17px] text-status-alert"
             testID="drinks-sheet-invalid"
           >
             {m.drinks_clock_invalid()}
           </Text>
         ) : undefined}
-      </View>
-      <Pressable
-        className="h-12 items-center justify-center rounded-full bg-tint-primary active:opacity-80 disabled:opacity-50"
-        style={styles.primary}
-        onPress={add}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: busy }}
-        testID="drinks-sheet-add"
-      >
-        <Text
-          className="font-sans-semibold text-[16px] leading-5 text-ink-on-haze"
-          style={styles.numeric}
-        >
-          {copy.add(pickedTime)}
-        </Text>
-      </Pressable>
-      {failure === undefined ? undefined : (
-        <Text
-          className="px-1 font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="drinks-sheet-failure"
-        >
-          {m.drinks_failed({ reason: failure })}
-        </Text>
-      )}
+      </Card>
       {kind === "water" ? <WaterGoalSettings drinkDay={drinkDay} /> : undefined}
-    </View>
+    </Sheet>
   );
 };
 
@@ -439,17 +423,7 @@ type DrinkSheetProps = Omit<DrinkSheetFormProps, "kind"> & {
 };
 
 export const DrinkSheet = ({ kind, onClose, ...form }: DrinkSheetProps) => (
-  <Modal visible={kind !== undefined} transparent animationType="fade" onRequestClose={onClose}>
-    <KeyboardAvoidingView className="flex-1 justify-end" behavior="padding">
-      <Pressable
-        className="absolute inset-0"
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={m.drinks_sheet_close()}
-        testID="drinks-sheet-close"
-      />
-      {kind === undefined ? undefined : <DrinkSheetForm {...form} kind={kind} onClose={onClose} />}
-    </KeyboardAvoidingView>
-  </Modal>
+  <SheetModal open={kind !== undefined} onClose={onClose}>
+    {kind === undefined ? undefined : <DrinkSheetForm {...form} kind={kind} onClose={onClose} />}
+  </SheetModal>
 );

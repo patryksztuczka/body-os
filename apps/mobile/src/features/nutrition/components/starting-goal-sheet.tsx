@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
@@ -8,6 +7,7 @@ import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import type { IconName } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import {
   perKilogramText,
   PROTEIN_CHOICES,
@@ -18,8 +18,6 @@ import { formatTenths, formatWhole } from "../food-day-view.ts";
 import { CardSegments } from "./card-segments.tsx";
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(20, 26, 74, 0.4)" },
-  panel: { boxShadow: "0 -12px 40px -18px rgba(14, 19, 48, 0.5)" },
   card: {
     boxShadow: "0 22px 40px -22px rgba(28, 42, 110, 0.3), 0 0 0 1px rgba(27, 34, 54, 0.04)",
   },
@@ -96,7 +94,6 @@ const StartingGoalForm = ({
   onClose,
   onSave,
 }: StartingGoalFormProps) => {
-  const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const [calories, setCalories] = useState(() => stepCalories(initial.calories, 0));
   const [proteinPerKilogram, setProteinPerKilogram] = useState(initial.proteinPerKilogram);
@@ -107,35 +104,44 @@ const StartingGoalForm = ({
   };
 
   return (
-    <View
-      className="gap-4 rounded-t-[30px] bg-[#f4f5fb] px-5 pt-2.5"
-      style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+    <Sheet
+      title={m.starting_goal_title()}
+      subtitle={
+        <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
+          {m.starting_goal_subtitle()}
+        </Text>
+      }
+      closeLabel={m.starting_goal_close()}
+      onClose={onClose}
+      closeTestID="food-starting-goal-close"
       testID="food-starting-goal-sheet"
+      footer={
+        <>
+          {referenceWeight === null ? (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-ink-secondary"
+              testID="food-starting-goal-no-weight"
+            >
+              {m.expenditure_no_weight()}
+            </Text>
+          ) : undefined}
+          {failure === undefined ? undefined : (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="food-starting-goal-failure"
+            >
+              {m.expenditure_failed({ reason: failure })}
+            </Text>
+          )}
+          <PrimaryButton
+            label={saving ? m.starting_goal_saving() : m.starting_goal_save()}
+            onPress={() => onSave({ calories, proteinPerKilogram })}
+            disabled={saving || referenceWeight === null}
+            testID="food-starting-goal-save"
+          />
+        </>
+      }
     >
-      <View className="h-[5px] w-9.5 self-center rounded-[3px] bg-ink-primary/15" />
-      <View className="flex-row items-center justify-between">
-        <View className="gap-0.5">
-          <Text
-            className="font-serif-medium text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
-            accessibilityRole="header"
-          >
-            {m.starting_goal_title()}
-          </Text>
-          <Text className="font-sans text-[13px] leading-[17px] text-ink-secondary">
-            {m.starting_goal_subtitle()}
-          </Text>
-        </View>
-        <Pressable
-          onPress={onClose}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={m.starting_goal_close()}
-          testID="food-starting-goal-close"
-          className="size-9 items-center justify-center rounded-full bg-[#e6e8f3] active:opacity-70"
-        >
-          <Icon name="close" color={palette.inkPrimary} size={14} />
-        </Pressable>
-      </View>
       <View className="gap-3.5 rounded-[30px] bg-surface-card p-5" style={styles.card}>
         <Text className="font-sans-medium text-[13px] leading-[17px] text-ink-secondary">
           {m.starting_goal_calories()}
@@ -214,46 +220,14 @@ const StartingGoalForm = ({
           testID="food-starting-goal-protein-choices"
         />
       </View>
-      {referenceWeight === null ? (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-ink-secondary"
-          testID="food-starting-goal-no-weight"
-        >
-          {m.expenditure_no_weight()}
-        </Text>
-      ) : undefined}
-      {failure === undefined ? undefined : (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="food-starting-goal-failure"
-        >
-          {m.expenditure_failed({ reason: failure })}
-        </Text>
-      )}
-      <PrimaryButton
-        label={saving ? m.starting_goal_saving() : m.starting_goal_save()}
-        onPress={() => onSave({ calories, proteinPerKilogram })}
-        disabled={saving || referenceWeight === null}
-        testID="food-starting-goal-save"
-      />
-    </View>
+    </Sheet>
   );
 };
 
 type StartingGoalSheetProps = StartingGoalFormProps & { readonly open: boolean };
 
 export const StartingGoalSheet = ({ open, ...form }: StartingGoalSheetProps) => (
-  <Modal visible={open} transparent animationType="fade" onRequestClose={form.onClose}>
-    <View className="flex-1 justify-end">
-      <Pressable
-        className="absolute inset-0"
-        style={styles.backdrop}
-        onPress={form.onClose}
-        accessibilityRole="button"
-        accessibilityLabel={m.starting_goal_close()}
-        testID="food-starting-goal-backdrop"
-      />
-      {open ? <StartingGoalForm {...form} /> : undefined}
-    </View>
-  </Modal>
+  <SheetModal open={open} onClose={form.onClose}>
+    <StartingGoalForm {...form} />
+  </SheetModal>
 );

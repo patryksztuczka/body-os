@@ -174,6 +174,7 @@ const lint = {
           },
         ],
         "@body-os/frontend/accessible-controls": "error",
+        "@body-os/frontend/sheet-modal": "error",
       },
     },
     {

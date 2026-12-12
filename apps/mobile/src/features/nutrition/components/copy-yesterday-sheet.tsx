@@ -8,8 +8,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Array as Arr } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
@@ -18,6 +17,7 @@ import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { dayTitle, previousDay } from "../calendar.ts";
 import { formatWhole, mealOf } from "../food-day-view.ts";
 import type { MealFoodTarget } from "../food-target.ts";
@@ -26,8 +26,6 @@ import { SegmentedTabs } from "./segmented-tabs.tsx";
 import type { AddPicked } from "./use-add-picked.ts";
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(14, 19, 48, 0.45)" },
-  panel: { boxShadow: "0 -12px 40px -18px rgba(14, 19, 48, 0.5)" },
   numeric: { fontVariant: ["tabular-nums"] },
 });
 
@@ -96,7 +94,6 @@ type CopyFormProps = {
 };
 
 const CopyForm = ({ target, picked, onClose }: CopyFormProps) => {
-  const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const yesterday = previousDay(target.day);
   const result = useAtomValue(foodDayAtom(yesterday));
@@ -138,19 +135,9 @@ const CopyForm = ({ target, picked, onClose }: CopyFormProps) => {
   };
 
   return (
-    <View
-      className="gap-4 rounded-t-[30px] bg-surface-quiet px-5 pt-3"
-      style={[styles.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-      testID="food-copy-sheet"
-    >
-      <View className="h-[5px] w-9 self-center rounded-full bg-ink-secondary opacity-30" />
-      <View className="gap-1">
-        <Text
-          className="font-serif text-[26px] leading-[30px] tracking-[-0.4px] text-ink-primary"
-          accessibilityRole="header"
-        >
-          {m.food_yesterday_title()}
-        </Text>
+    <Sheet
+      title={m.food_yesterday_title()}
+      subtitle={
         <Text
           className="font-sans text-[13px] leading-[17px] text-ink-secondary"
           testID="food-copy-subtitle"
@@ -159,7 +146,30 @@ const CopyForm = ({ target, picked, onClose }: CopyFormProps) => {
             day: dayTitle(yesterday, dayOf(localNow())),
           })}
         </Text>
-      </View>
+      }
+      closeLabel={m.food_yesterday_close()}
+      onClose={onClose}
+      closeTestID="food-copy-close"
+      testID="food-copy-sheet"
+      footer={
+        <>
+          {picked.failure === undefined ? undefined : (
+            <Text
+              className="font-sans text-[13px] leading-[17px] text-status-alert"
+              testID="food-copy-failure"
+            >
+              {m.food_failed({ reason: picked.failure })}
+            </Text>
+          )}
+          <PrimaryButton
+            label={copyButtonLabel(chosen.length, formatWhole(kcal))}
+            onPress={copy}
+            disabled={chosen.length === 0 || picked.adding}
+            testID="food-copy-add"
+          />
+        </>
+      }
+    >
       <SegmentedTabs
         segments={meals}
         selected={source}
@@ -189,21 +199,7 @@ const CopyForm = ({ target, picked, onClose }: CopyFormProps) => {
           ))
         )}
       </Card>
-      {picked.failure === undefined ? undefined : (
-        <Text
-          className="font-sans text-[13px] leading-[17px] text-status-alert"
-          testID="food-copy-failure"
-        >
-          {m.food_failed({ reason: picked.failure })}
-        </Text>
-      )}
-      <PrimaryButton
-        label={copyButtonLabel(chosen.length, formatWhole(kcal))}
-        onPress={copy}
-        disabled={chosen.length === 0 || picked.adding}
-        testID="food-copy-add"
-      />
-    </View>
+    </Sheet>
   );
 };
 
@@ -211,17 +207,7 @@ export const CopyYesterdaySheet = ({
   open,
   ...form
 }: CopyFormProps & { readonly open: boolean }) => (
-  <Modal visible={open} transparent animationType="fade" onRequestClose={form.onClose}>
-    <View className="flex-1 justify-end">
-      <Pressable
-        className="absolute inset-0"
-        style={styles.backdrop}
-        onPress={form.onClose}
-        accessibilityRole="button"
-        accessibilityLabel={m.food_yesterday_close()}
-        testID="food-copy-close"
-      />
-      {open ? <CopyForm {...form} /> : undefined}
-    </View>
-  </Modal>
+  <SheetModal open={open} onClose={form.onClose}>
+    <CopyForm {...form} />
+  </SheetModal>
 );

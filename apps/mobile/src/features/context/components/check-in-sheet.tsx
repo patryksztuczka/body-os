@@ -6,13 +6,14 @@ import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
-import { KeyboardAvoidingView, Modal, ScrollView, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
   customTagFrom,
@@ -242,14 +243,7 @@ type CheckInSheetProps = {
 };
 
 export const CheckInSheet = ({ day, dayLabel, saved, open, onClose }: CheckInSheetProps) => (
-  <Modal
-    visible={open}
-    animationType="slide"
-    presentationStyle="pageSheet"
-    onRequestClose={onClose}
-  >
-    {open ? (
-      <CheckInForm day={day} dayLabel={dayLabel} saved={saved} onClose={onClose} />
-    ) : undefined}
-  </Modal>
+  <SheetModal open={open} onClose={onClose}>
+    <CheckInForm day={day} dayLabel={dayLabel} saved={saved} onClose={onClose} />
+  </SheetModal>
 );

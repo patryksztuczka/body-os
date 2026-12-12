@@ -8,21 +8,14 @@ import { cn } from "@body-os/ui/lib/utils";
 import { useAtom } from "@effect/atom-react";
 import { Exit, Result } from "effect";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { SheetHeader } from "../../../shared/ui/sheet-header.tsx";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { causeReasonOf, signalLabel } from "../../diagnostics/index.ts";
 import {
@@ -238,12 +231,7 @@ type StartExperimentSheetProps = {
 };
 
 export const StartExperimentSheet = ({ today, open, onClose }: StartExperimentSheetProps) => (
-  <Modal
-    visible={open}
-    animationType="slide"
-    presentationStyle="pageSheet"
-    onRequestClose={onClose}
-  >
-    {open ? <StartExperimentForm today={today} onClose={onClose} /> : undefined}
-  </Modal>
+  <SheetModal open={open} onClose={onClose}>
+    <StartExperimentForm today={today} onClose={onClose} />
+  </SheetModal>
 );

@@ -1,9 +1,9 @@
 import type { Exercise } from "@body-os/domain/training/exercise";
 
 import { m } from "../../../paraglide/messages.js";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { isOnWatch } from "../workout-plan.ts";
 import { ExerciseListSheet } from "./exercise-list-sheet.tsx";
-import { SheetModal } from "./training-sheet.tsx";
 
 const isGarminExercise = (exercise: Exercise) => exercise.builtIn && isOnWatch(exercise);
 

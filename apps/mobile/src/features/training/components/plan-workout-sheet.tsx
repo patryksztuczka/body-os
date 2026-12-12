@@ -13,6 +13,7 @@ import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { shiftDay } from "../calendar.ts";
 import { plansOf, targetsOf } from "../workout-plan.ts";
@@ -22,7 +23,7 @@ import type { Status } from "./controls.tsx";
 import { DayField } from "./day-field.tsx";
 import { ExercisePlanEditor } from "./exercise-plan-editor.tsx";
 import { failureReason } from "./training-failure.ts";
-import { SheetModal, TrainingSheet } from "./training-sheet.tsx";
+import { TrainingSheet } from "./training-sheet.tsx";
 import { WatchPreview } from "./watch-preview.tsx";
 
 const TEST_ID = "training-plan";
