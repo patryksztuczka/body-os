@@ -5,14 +5,16 @@ import { StyleSheet, View } from "react-native";
 
 const tones = {
   light: {
-    frame: "border-surface-glass-border",
+    frame: "border border-surface-glass-border",
     fill: "bg-surface-glass",
     blur: "light",
+    intensity: 28,
   },
   ink: {
-    frame: "border-surface-glass-ink-border",
+    frame: undefined,
     fill: "bg-surface-glass-ink",
     blur: "dark",
+    intensity: 48,
   },
 } as const;
 
@@ -27,10 +29,14 @@ type GlassProps = {
 
 export const Glass = ({ radius, tone = "light", className, children }: GlassProps) => (
   <View
-    className={cn("overflow-hidden border", tones[tone].frame, className)}
+    className={cn("overflow-hidden", tones[tone].frame, className)}
     style={{ borderRadius: radius }}
   >
-    <BlurView intensity={28} tint={tones[tone].blur} style={StyleSheet.absoluteFill} />
+    <BlurView
+      intensity={tones[tone].intensity}
+      tint={tones[tone].blur}
+      style={StyleSheet.absoluteFill}
+    />
     <View className={cn("absolute inset-0", tones[tone].fill)} />
     {children}
   </View>

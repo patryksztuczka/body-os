@@ -22,8 +22,12 @@ Aplikacja ma pomagać regulować układ nerwowy i podejmować spokojne decyzje, 
   --surface-divider: rgba(27, 34, 54, 0.085); /* Linie podziału wewnątrz kart */
   --surface-glass: rgba(255, 255, 255, 0.22); /* Pływające szkło na tle haze */
   --surface-glass-border: rgba(255, 255, 255, 0.36);
-  --surface-glass-ink: rgba(27, 34, 54, 0.62); /* Ciemne szkło chrome: tab bar, orb konta */
-  --surface-glass-ink-border: rgba(255, 255, 255, 0.14);
+  --surface-glass-ink: rgba(
+    22,
+    28,
+    46,
+    0.78
+  ); /* Przydymione ciemne szkło chrome: tab bar, orb konta */
   --surface-skeleton: #edeff8; /* Szkielet ładowania w białej karcie */
   --surface-skeleton-on-haze: rgba(255, 255, 255, 0.22); /* Szkielet ładowania na tle haze */
 
@@ -81,7 +85,7 @@ Para fontów prosto z referencji Gestalt (świetnie wspiera polskie znaki diakry
 | **Przycisk cichy (`.btn-quiet`)**              | `999px` (`h: 44px`) | Tło `--surface-quiet`, tekst `--ink-primary`, bez cienia                                                                                      |
 | **Pole tekstowe**                              | `14px` (`h: 44px`)  | Tło `--surface-quiet`                                                                                                                         |
 | **Szkło jasne (Day Strip, Segmented, banery)** | `20px` / `999px`    | `backdrop-filter: blur(20px)`, `--surface-glass` + obrys `--surface-glass-border`                                                             |
-| **Szkło ciemne (Tab Bar, orb konta)**          | `32px` / `999px`    | Ciemny blur, `--surface-glass-ink` + obrys `--surface-glass-ink-border`; czytelne także nad białą kartą                                       |
+| **Szkło ciemne (Tab Bar, orb konta)**          | `32px` / `999px`    | Ciemny blur (`48`), `--surface-glass-ink`, bez obrysu; czytelne także nad białą kartą                                                         |
 
 **Skala promieni:** `30` (karty), `20` (panele wewnątrz kart, szkło), `14` (pola, kafelki), `999` (przyciski, pigułki). Innych wartości nie używamy.
 
