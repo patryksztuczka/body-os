@@ -174,9 +174,9 @@ _Polski_: Wczoraj; Skopiuj z wczoraj
 ### Goal
 
 **Nutrition Goal**:
-The daily Calories and the Protein Target per kilogram the User aims for, with the Reference Weight and the Pace they were set at and the first Day they apply to. A new Nutrition Goal applies from the next Day, so past Days keep theirs (Nutrition ADR 0004).
+The daily Calories and the Protein Target per kilogram the User aims for, with the Reference Weight and the Pace they were set at and the first Day they apply to. A routine change applies from the next Day (Nutrition ADR 0004), while a revision from the account screen applies from today and clears any goal queued for a later Day; past Days always keep theirs (Nutrition ADR 0010).
 _Avoid_: Target (alone), plan, budget, TDEE (that is Energy Expenditure)
-_Polski_: Cel; Cel na dzień
+_Polski_: Cel; Cel na dzień; Zrewiduj cel
 
 **Starting Goal**:
 The first Nutrition Goal, which the User sets by hand before Diagnostics knows their Energy Expenditure. It applies from the Day it is set.

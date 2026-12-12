@@ -1,6 +1,6 @@
 # The Nutrition Goal stores Calories and protein per kilogram; the rest is derived
 
-**Status:** accepted, 2026-12-06.
+**Status:** accepted, 2026-12-06. Its effective-day rule is extended by Nutrition ADR 0010, 2026-12-12: an explicit revision applies from today and clears goals queued for later Days.
 
 A protein target in grams per kilogram needs a body weight, which Body owns. If Nutrition read the Weight Trend every time it showed a Day, Nutrition would depend on Body, a past Day's protein target would change with every Weigh-in, and the User would see last month's numbers drift. A goal that changed today would also rewrite today's Remaining halfway through the Day's meals.
 
