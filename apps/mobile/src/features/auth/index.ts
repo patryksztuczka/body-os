@@ -6,6 +6,6 @@ export {
   useSessionUserId,
 } from "./api/session.ts";
 
-export { AccountScreen } from "./components/account-screen.tsx";
+export { AccountProfileCard } from "./components/account-profile-card.tsx";
 
 export { SignInScreen } from "./components/sign-in-screen.tsx";

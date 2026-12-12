@@ -1,5 +1,6 @@
 import type { ClientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyClient } from "@body-os/client-runtime/body";
+import type { BodyClientApi } from "@body-os/client-runtime/body";
 import { CheckIns, Drinks } from "@body-os/client-runtime/context";
 import type { CheckInsApi, DrinksApi } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
@@ -90,9 +91,10 @@ export const clientsWith = (
   nutrition: Partial<NutritionClientApi> = nothingEaten,
   drinks: Partial<DrinksApi> = noDrinks,
   telemetry: Partial<TelemetryClientApi> = noTelemetry,
+  body: Partial<BodyClientApi> = { getBodyAndLabs: Effect.succeed(emptyBodyAndLabs) },
 ): ClientLayer =>
   Layer.mergeAll(
-    Layer.mock(BodyClient, { getBodyAndLabs: Effect.succeed(emptyBodyAndLabs) }),
+    Layer.mock(BodyClient, body),
     Layer.mock(CheckIns, checkIns),
     Layer.mock(Drinks, drinks),
     Layer.mock(DiagnosticsClient, diagnostics),

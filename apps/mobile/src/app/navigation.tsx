@@ -2,12 +2,7 @@ import { createStaticNavigation } from "@react-navigation/native";
 import type { StaticParamList } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-import {
-  AccountScreen,
-  SignInScreen,
-  useIsSignedIn,
-  useIsSignedOut,
-} from "../features/auth/index.ts";
+import { SignInScreen, useIsSignedIn, useIsSignedOut } from "../features/auth/index.ts";
 import { CircumferencesHistoryScreen } from "../features/body/index.ts";
 import {
   AddFoodStack,
@@ -23,6 +18,7 @@ import {
   StrengthSessionDetailScreen,
   WorkoutDraftReviewScreen,
 } from "../features/training/index.ts";
+import { AccountStack } from "./account-stack.tsx";
 import { SessionAtoms } from "./session-atoms.tsx";
 import { SignedInTabs } from "./signed-in-tabs.tsx";
 
@@ -46,7 +42,7 @@ export const RootStack = createNativeStackNavigator({
     },
     Account: {
       if: useIsSignedIn,
-      screen: AccountScreen,
+      screen: AccountStack,
       options: { headerShown: false, presentation: "modal" },
     },
     FoodMeal: {

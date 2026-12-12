@@ -112,7 +112,9 @@ Gdy dzień ma już wszystko, co zjadłeś, powiedz „to wszystko na dziś”. D
 
 Cel to kalorie na dzień i białko w g/kg razem z masą, przy której go ustawiasz. Z nich liczą się gramy białka, tłuszcz (0,9 g/kg), węglowodany z reszty kalorii i błonnik (30 g), każdy zaokrąglony do 5 g. Przy 2 350 kcal, 2,0 g/kg i 82 kg to 165 g białka, 75 g tłuszczu i 255 g węglowodanów.
 
-Pierwszy cel obowiązuje od dziś i tego samego dnia możesz go jeszcze poprawić. Każdy następny obowiązuje od jutra, więc dzisiejszy dzień i dni minione zachowują swój cel.
+Pierwszy cel obowiązuje od dziś i tego samego dnia możesz go jeszcze poprawić. Każdy następny ustawiony z ekranu **Wydatek i cel** obowiązuje od jutra, więc dzisiejszy dzień i dni minione zachowują swój cel.
+
+Jeśli ustawiłeś cel błędnie albo chcesz go od razu poprawić razem z wagą, otwórz **Konto** (ikona profilu w prawym górnym rogu) i stuknij **Zrewiduj cel**. Podasz tam wagę w kilogramach, kalorie na dzień (przyciskami − i + co 50 kcal albo wpisując liczbę), białko na kilogram masy oraz tempo, gdy aplikacja zna już Twój wydatek. Od razu widzisz przeliczone gramy białka, węglowodanów, tłuszczu i błonnika. Gdy zmienisz wagę, aplikacja zapisze też nowe ręczne ważenie w zakładce **Ciało**. Cel zapisany przez **Zrewiduj cel** zaczyna obowiązywać od dziś i zastępuje ewentualny cel zaplanowany na jutro; minione dni zachowują swój dotychczasowy cel.
 
 ## Wydatek i cel
 
