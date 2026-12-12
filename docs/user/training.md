@@ -23,7 +23,7 @@ Stuknij trening w **Ostatnie treningi**. Zobaczysz jego serie, czas trwania, RPE
 
 **Edytuj** pozwala zmienić serie, ćwiczenia, RPE i notatkę. Pod **···** przy serii możesz przenieść ją do innego ćwiczenia przez **Zmień ćwiczenie**. Kolejne karty tego samego ćwiczenia łączą się same. Gdy wychodzisz bez zapisania, aplikacja zapyta, czy odrzucić zmiany. **Usuń trening** usuwa go na stałe.
 
-Na górze zakładki widzisz sygnał regeneracji z dzisiejszych danych z zegarka. Gdy regeneracja jest obniżona, podpowiada, żeby utrzymać ciężar i zrobić o 25–30% mniej serii roboczych. Jeśli masz na dziś trening w planie, przycisk **Dostosuj dzisiejszy trening (-25% serii)** zrobi to za Ciebie.
+Na górze zakładki widzisz sygnał regeneracji z dzisiejszych danych z zegarka. Gdy wszystko jest w normie lub zegarek nie ma jeszcze danych, zajmuje jedną cichą linię pod nagłówkiem. Gdy regeneracja spada, rozwija się w pełny baner z podpowiedzią, żeby utrzymać ciężar i zrobić o 25–30% mniej serii roboczych. Jeśli masz na dziś trening w planie, przycisk **Dostosuj dzisiejszy trening (-25% serii)** zrobi to za Ciebie.
 
 ## Zapisz trening przez asystenta
 
@@ -31,9 +31,9 @@ Powiedz asystentowi, co zrobiłeś, na przykład: „Dziś przysiad: rozgrzewka 
 
 ## Zaplanuj trening
 
-**Kalendarz** pokazuje tydzień, a po stuknięciu **Miesiąc** cały miesiąc. Kropki pod dniem mówią, co w nim jest: trening zrobiony, szkic z zegarka, trening wysłany na zegarek albo tylko zaplanowany.
+**Kalendarz** pokazuje pasek tygodnia na tle ekranu, a po stuknięciu **Miesiąc** otwiera pełny miesiąc z legendą kropek. Kropki pod dniem mówią, co w nim jest: trening zrobiony, szkic z zegarka, trening wysłany na zegarek albo tylko zaplanowany. Po wybraniu dnia karta pod paskiem pokazuje jego plan, szkic z zegarka albo zapisany trening. W dzień bez planu przyciski **Trening bez planu** i **Zaplanuj** są w środku karty dnia, a puste sekcje objętości i ostatnich treningów nie wyświetlają pustych kart.
 
-1. Wybierz dzień i stuknij **Zaplanuj trening**.
+1. Wybierz dzień i stuknij **Zaplanuj** (albo **Zaplanuj kolejny**, gdy dzień ma już trening).
 2. Weź szablon albo zacznij **Od zera**. Nazwę i ćwiczenia możesz zmienić tylko dla tego treningu.
 3. Ustaw powtarzanie: co tydzień albo co 2 tygodnie, przez 4, 8 albo 12 tygodni lub do wybranego dnia, najwyżej przez rok.
 4. Stuknij **Zapisz w planie**.
@@ -48,11 +48,11 @@ Przycisk **Zegarek** otwiera synchronizację. Ustawisz tam, czy plan wysyła si�
 
 **Wyślij na zegarek** przy treningu wysyła od tego dnia wszystko, co jeszcze czeka na wysłanie w ustawionym okresie.
 
-Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tygodniu, dopóki go nie zatwierdzisz.
+Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tygodniu, dopóki go nie zatwierdzisz. Wszystkie niezatwierdzone szkice zbierają się w jednym pasku nad kalendarzem i przy przycisku **Zegarek** z licznikiem, a pojedynczy szkic otworzysz też po wybraniu jego dnia w kalendarzu.
 
-1. Stuknij szkic w zakładce **Trening**.
+1. Stuknij pasek szkiców z zegarka albo wybierz dzień ze szkicem i stuknij **Sprawdź szkic**. Jeśli czeka więcej niż jeden szkic, u góry ekranu widzisz pasek dni do przełączania się między nimi.
 2. Przejdź przez **Wymaga uwagi**. Wybierz ćwiczenie tam, gdzie zegarek go nie rozpoznał, i uzupełnij brakujące ciężary i powtórzenia. Jeśli zegarek połączył w jednym bloku serie z różnych ćwiczeń, rozwiń serię pod **···** i użyj **Zmień ćwiczenie**. Kolejne karty tego samego ćwiczenia łączą się same. Ćwiczenie z planu, którego zegarek nie zapisał, dodaj do treningu albo pomiń.
-3. Stuknij **Zatwierdź trening**. Zobaczysz szacowane 1RM każdego ćwiczenia, zmianę od ostatniego razu i ciężar na następny trening. Jeśli nie chcesz uzupełniać wszystkiego od razu, stuknij **Zapisz szkic na później** i wróć do szkicu kiedy indziej.
+3. Stuknij **Zatwierdź trening**. Zobaczysz szacowane 1RM każdego ćwiczenia, zmianę od ostatniego razu i ciężar na następny trening. Jeśli czekają kolejne szkice, przycisk **Następny szkic** przejdzie prosto do kolejnego. Jeśli nie chcesz uzupełniać wszystkiego od razu, stuknij **Zapisz szkic na później** i wróć do szkicu kiedy indziej.
 
 **Odrzuć szkic** usuwa go na stałe: ten trening z zegarka już nie wróci.
 
