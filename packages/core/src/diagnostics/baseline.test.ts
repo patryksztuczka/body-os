@@ -45,6 +45,11 @@ const defaultSecondaryMetrics: DailySecondaryMetrics = {
   bodyBatteryCharged: 70,
   bodyBatteryDrained: 65,
   sleepScore: 86,
+  activeKilocalories: null,
+  moderateIntensityMinutes: null,
+  vigorousIntensityMinutes: null,
+  highStressSeconds: null,
+  sleepAwakeCount: null,
 };
 
 const makeTelemetry = (

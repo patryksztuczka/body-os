@@ -7,6 +7,7 @@ import {
 import type { ActivityRecord, DailyTelemetryRecord } from "@body-os/core/telemetry";
 import { UserId } from "@body-os/domain/identity/user";
 import { Day, ExternalActivityId, TelemetryCoverage } from "@body-os/domain/telemetry/telemetry";
+import type { DailySecondaryMetrics } from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
@@ -50,6 +51,7 @@ const sampleDailyRecord = (
     readonly steps?: number | null;
     readonly syncedAt?: DateTime.Utc;
     readonly payloadHash?: string | null;
+    readonly secondaryMetrics?: Partial<DailySecondaryMetrics>;
   } = {},
 ): DailyTelemetryRecord => ({
   userId,
@@ -86,6 +88,12 @@ const sampleDailyRecord = (
     bodyBatteryCharged: 69,
     bodyBatteryDrained: 64,
     sleepScore: 88,
+    activeKilocalories: 620,
+    moderateIntensityMinutes: 40,
+    vigorousIntensityMinutes: 25,
+    highStressSeconds: 2400,
+    sleepAwakeCount: 2,
+    ...overrides.secondaryMetrics,
   },
 });
 
@@ -95,6 +103,14 @@ const sampleActivityRecord = (
   externalId: string,
   overrides: {
     readonly trainingLoad?: number | null;
+    readonly calories?: number | null;
+    readonly hrZone1Seconds?: number | null;
+    readonly hrZone2Seconds?: number | null;
+    readonly hrZone3Seconds?: number | null;
+    readonly hrZone4Seconds?: number | null;
+    readonly hrZone5Seconds?: number | null;
+    readonly elevationGainMeters?: number | null;
+    readonly averagePowerWatts?: number | null;
     readonly rawFitObjectKey?: string | null;
     readonly syncedAt?: DateTime.Utc;
   } = {},
@@ -114,6 +130,15 @@ const sampleActivityRecord = (
   trainingLoad: overrides.trainingLoad !== undefined ? overrides.trainingLoad : 84,
   aerobicTrainingEffect: 2.2,
   anaerobicTrainingEffect: 1.4,
+  calories: overrides.calories !== undefined ? overrides.calories : 480.5,
+  hrZone1Seconds: overrides.hrZone1Seconds !== undefined ? overrides.hrZone1Seconds : 300,
+  hrZone2Seconds: overrides.hrZone2Seconds !== undefined ? overrides.hrZone2Seconds : 900,
+  hrZone3Seconds: overrides.hrZone3Seconds !== undefined ? overrides.hrZone3Seconds : 1500,
+  hrZone4Seconds: overrides.hrZone4Seconds !== undefined ? overrides.hrZone4Seconds : 900,
+  hrZone5Seconds: overrides.hrZone5Seconds !== undefined ? overrides.hrZone5Seconds : 300,
+  elevationGainMeters:
+    overrides.elevationGainMeters !== undefined ? overrides.elevationGainMeters : 125.5,
+  averagePowerWatts: overrides.averagePowerWatts !== undefined ? overrides.averagePowerWatts : 285,
   rawFitObjectKey: overrides.rawFitObjectKey !== undefined ? overrides.rawFitObjectKey : null,
   syncedAt: overrides.syncedAt ?? syncedAtFirst,
 });
@@ -130,6 +155,13 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
             steps: 5200,
             syncedAt: syncedAtFirst,
             payloadHash: "hash-v1",
+            secondaryMetrics: {
+              activeKilocalories: 510,
+              moderateIntensityMinutes: 30,
+              vigorousIntensityMinutes: 15,
+              highStressSeconds: 1800,
+              sleepAwakeCount: 1,
+            },
           }),
         ]);
 
@@ -139,21 +171,64 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
             steps: 11400,
             syncedAt: syncedAtSecond,
             payloadHash: "hash-v2",
+            secondaryMetrics: {
+              activeKilocalories: 780,
+              moderateIntensityMinutes: 55,
+              vigorousIntensityMinutes: 35,
+              highStressSeconds: 4200,
+              sleepAwakeCount: 4,
+            },
           }),
         ]);
 
         assert.isDefined(first);
         assert.isDefined(second);
+        assert.strictEqual(first.secondaryMetrics.activeKilocalories, 510);
+        assert.strictEqual(first.secondaryMetrics.moderateIntensityMinutes, 30);
+        assert.strictEqual(first.secondaryMetrics.vigorousIntensityMinutes, 15);
+        assert.strictEqual(first.secondaryMetrics.highStressSeconds, 1800);
+        assert.strictEqual(first.secondaryMetrics.sleepAwakeCount, 1);
         assert.strictEqual(second.id, first.id);
         assert.strictEqual(second.coreMetrics.restingHeartRate, 46);
         assert.strictEqual(second.coreMetrics.steps, 11400);
         assert.strictEqual(second.coreMetrics.hrvSamples.length, 2);
         assert.strictEqual(second.secondaryMetrics.sleepScore, 88);
+        assert.strictEqual(second.secondaryMetrics.activeKilocalories, 780);
+        assert.strictEqual(second.secondaryMetrics.moderateIntensityMinutes, 55);
+        assert.strictEqual(second.secondaryMetrics.vigorousIntensityMinutes, 35);
+        assert.strictEqual(second.secondaryMetrics.highStressSeconds, 4200);
+        assert.strictEqual(second.secondaryMetrics.sleepAwakeCount, 4);
         assert.strictEqual(second.payloadHash, "hash-v2");
 
         const listed = yield* store.listDailyTelemetry(alice, { from: dayOne, to: dayOne });
 
         assert.strictEqual(listed.length, 1);
+        assert.strictEqual(listed[0]?.secondaryMetrics.activeKilocalories, 780);
+        assert.strictEqual(listed[0]?.secondaryMetrics.moderateIntensityMinutes, 55);
+        assert.strictEqual(listed[0]?.secondaryMetrics.vigorousIntensityMinutes, 35);
+        assert.strictEqual(listed[0]?.secondaryMetrics.highStressSeconds, 4200);
+        assert.strictEqual(listed[0]?.secondaryMetrics.sleepAwakeCount, 4);
+
+        const [cleared] = yield* store.upsertDailyTelemetry([
+          sampleDailyRecord(alice, dayOne, {
+            syncedAt: syncedAtSecond,
+            payloadHash: "hash-v3",
+            secondaryMetrics: {
+              activeKilocalories: null,
+              moderateIntensityMinutes: null,
+              vigorousIntensityMinutes: null,
+              highStressSeconds: null,
+              sleepAwakeCount: null,
+            },
+          }),
+        ]);
+
+        assert.isDefined(cleared);
+        assert.isNull(cleared.secondaryMetrics.activeKilocalories);
+        assert.isNull(cleared.secondaryMetrics.moderateIntensityMinutes);
+        assert.isNull(cleared.secondaryMetrics.vigorousIntensityMinutes);
+        assert.isNull(cleared.secondaryMetrics.highStressSeconds);
+        assert.isNull(cleared.secondaryMetrics.sleepAwakeCount);
       }),
     );
 
@@ -164,6 +239,14 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
         const [first] = yield* store.upsertActivities([
           sampleActivityRecord(alice, dayOne, "ext-101", {
             trainingLoad: 75,
+            calories: 410.5,
+            hrZone1Seconds: 120,
+            hrZone2Seconds: 480,
+            hrZone3Seconds: 900,
+            hrZone4Seconds: 360,
+            hrZone5Seconds: 60,
+            elevationGainMeters: 95.5,
+            averagePowerWatts: 255,
             rawFitObjectKey: "fit/alice/ext-101.fit",
             syncedAt: syncedAtFirst,
           }),
@@ -172,6 +255,14 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
         const [second] = yield* store.upsertActivities([
           sampleActivityRecord(alice, dayOne, "ext-101", {
             trainingLoad: 92,
+            calories: 640.25,
+            hrZone1Seconds: 180.5,
+            hrZone2Seconds: 620.5,
+            hrZone3Seconds: 1100,
+            hrZone4Seconds: 540,
+            hrZone5Seconds: 120,
+            elevationGainMeters: 184.2,
+            averagePowerWatts: 302.5,
             rawFitObjectKey: null,
             syncedAt: syncedAtSecond,
           }),
@@ -179,13 +270,61 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
 
         assert.isDefined(first);
         assert.isDefined(second);
+        assert.strictEqual(first.calories, 410.5);
+        assert.strictEqual(first.hrZone1Seconds, 120);
+        assert.strictEqual(first.hrZone2Seconds, 480);
+        assert.strictEqual(first.hrZone3Seconds, 900);
+        assert.strictEqual(first.hrZone4Seconds, 360);
+        assert.strictEqual(first.hrZone5Seconds, 60);
+        assert.strictEqual(first.elevationGainMeters, 95.5);
+        assert.strictEqual(first.averagePowerWatts, 255);
         assert.strictEqual(second.id, first.id);
         assert.strictEqual(second.trainingLoad, 92);
+        assert.strictEqual(second.calories, 640.25);
+        assert.strictEqual(second.hrZone1Seconds, 180.5);
+        assert.strictEqual(second.hrZone2Seconds, 620.5);
+        assert.strictEqual(second.hrZone3Seconds, 1100);
+        assert.strictEqual(second.hrZone4Seconds, 540);
+        assert.strictEqual(second.hrZone5Seconds, 120);
+        assert.strictEqual(second.elevationGainMeters, 184.2);
+        assert.strictEqual(second.averagePowerWatts, 302.5);
         assert.strictEqual(second.rawFitObjectKey, "fit/alice/ext-101.fit");
 
         const listed = yield* store.listActivities(alice, { from: dayOne, to: dayOne });
 
         assert.strictEqual(listed.length, 1);
+        assert.strictEqual(listed[0]?.calories, 640.25);
+        assert.strictEqual(listed[0]?.hrZone1Seconds, 180.5);
+        assert.strictEqual(listed[0]?.hrZone2Seconds, 620.5);
+        assert.strictEqual(listed[0]?.hrZone3Seconds, 1100);
+        assert.strictEqual(listed[0]?.hrZone4Seconds, 540);
+        assert.strictEqual(listed[0]?.hrZone5Seconds, 120);
+        assert.strictEqual(listed[0]?.elevationGainMeters, 184.2);
+        assert.strictEqual(listed[0]?.averagePowerWatts, 302.5);
+
+        const [cleared] = yield* store.upsertActivities([
+          sampleActivityRecord(alice, dayOne, "ext-101", {
+            calories: null,
+            hrZone1Seconds: null,
+            hrZone2Seconds: null,
+            hrZone3Seconds: null,
+            hrZone4Seconds: null,
+            hrZone5Seconds: null,
+            elevationGainMeters: null,
+            averagePowerWatts: null,
+            syncedAt: syncedAtSecond,
+          }),
+        ]);
+
+        assert.isDefined(cleared);
+        assert.isNull(cleared.calories);
+        assert.isNull(cleared.hrZone1Seconds);
+        assert.isNull(cleared.hrZone2Seconds);
+        assert.isNull(cleared.hrZone3Seconds);
+        assert.isNull(cleared.hrZone4Seconds);
+        assert.isNull(cleared.hrZone5Seconds);
+        assert.isNull(cleared.elevationGainMeters);
+        assert.isNull(cleared.averagePowerWatts);
       }),
     );
 
@@ -398,6 +537,14 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
                   trainingLoad: 112,
                   aerobicTrainingEffect: 3.4,
                   anaerobicTrainingEffect: 1.1,
+                  calories: 590,
+                  hrZone1Seconds: 120,
+                  hrZone2Seconds: 480,
+                  hrZone3Seconds: 840,
+                  hrZone4Seconds: 720,
+                  hrZone5Seconds: 240,
+                  elevationGainMeters: 110,
+                  averagePowerWatts: 295,
                   rawFitObjectKey: null,
                 },
               ],
@@ -417,7 +564,20 @@ describe("TelemetryRepository and ProviderConnectionRepository on Postgres", () 
         const storedActivities = yield* service.listActivities(bob, { from: dayOne, to: dayOne });
 
         assert.strictEqual(storedDays.length, 1);
+        assert.strictEqual(storedDays[0]?.secondaryMetrics.activeKilocalories, 620);
+        assert.strictEqual(storedDays[0]?.secondaryMetrics.moderateIntensityMinutes, 40);
+        assert.strictEqual(storedDays[0]?.secondaryMetrics.vigorousIntensityMinutes, 25);
+        assert.strictEqual(storedDays[0]?.secondaryMetrics.highStressSeconds, 2400);
+        assert.strictEqual(storedDays[0]?.secondaryMetrics.sleepAwakeCount, 2);
         assert.strictEqual(storedActivities.length, 1);
+        assert.strictEqual(storedActivities[0]?.calories, 590);
+        assert.strictEqual(storedActivities[0]?.hrZone1Seconds, 120);
+        assert.strictEqual(storedActivities[0]?.hrZone2Seconds, 480);
+        assert.strictEqual(storedActivities[0]?.hrZone3Seconds, 840);
+        assert.strictEqual(storedActivities[0]?.hrZone4Seconds, 720);
+        assert.strictEqual(storedActivities[0]?.hrZone5Seconds, 240);
+        assert.strictEqual(storedActivities[0]?.elevationGainMeters, 110);
+        assert.strictEqual(storedActivities[0]?.averagePowerWatts, 295);
       }),
     );
   });

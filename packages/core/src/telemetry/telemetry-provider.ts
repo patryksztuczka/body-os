@@ -33,6 +33,14 @@ export interface ProviderActivity {
   readonly trainingLoad: number | null;
   readonly aerobicTrainingEffect: number | null;
   readonly anaerobicTrainingEffect: number | null;
+  readonly calories: number | null;
+  readonly hrZone1Seconds: number | null;
+  readonly hrZone2Seconds: number | null;
+  readonly hrZone3Seconds: number | null;
+  readonly hrZone4Seconds: number | null;
+  readonly hrZone5Seconds: number | null;
+  readonly elevationGainMeters: number | null;
+  readonly averagePowerWatts: number | null;
   readonly rawFitObjectKey: string | null;
 }
 

@@ -27,6 +27,10 @@ describe("garmin-payloads", () => {
           bodyBatteryLowestValue: 31,
           bodyBatteryChargedValue: 64,
           bodyBatteryDrainedValue: 59,
+          activeKilocalories: 642.4,
+          moderateIntensityMinutes: 45,
+          vigorousIntensityMinutes: 22,
+          highStressDuration: 3600,
         });
 
         const sleep = yield* Schema.decodeEffect(GarminSleepDataPayload)({
@@ -38,6 +42,7 @@ describe("garmin-payloads", () => {
             lightSleepSeconds: 15800,
             remSleepSeconds: 6600,
             awakeSleepSeconds: 1200,
+            awakeCount: 3,
             avgSleepStress: 14,
             averageRespirationValue: 13.6,
             sleepScores: { overall: { value: 87 } },
@@ -87,6 +92,11 @@ describe("garmin-payloads", () => {
         assert.strictEqual(normalized.secondaryMetrics.deepSleepSeconds, 5200);
         assert.strictEqual(normalized.secondaryMetrics.bodyBatteryHigh, 95);
         assert.strictEqual(normalized.secondaryMetrics.sleepScore, 87);
+        assert.strictEqual(normalized.secondaryMetrics.activeKilocalories, 642);
+        assert.strictEqual(normalized.secondaryMetrics.moderateIntensityMinutes, 45);
+        assert.strictEqual(normalized.secondaryMetrics.vigorousIntensityMinutes, 22);
+        assert.strictEqual(normalized.secondaryMetrics.highStressSeconds, 3600);
+        assert.strictEqual(normalized.secondaryMetrics.sleepAwakeCount, 3);
       }),
   );
 
@@ -97,12 +107,22 @@ describe("garmin-payloads", () => {
         restingHeartRate: null,
         averageStressLevel: -1,
         bodyBatteryHighestValue: -2,
+        activeKilocalories: -10,
+        moderateIntensityMinutes: -1,
+        vigorousIntensityMinutes: null,
+        highStressDuration: -5,
+      });
+
+      const sleep = yield* Schema.decodeEffect(GarminSleepDataPayload)({
+        dailySleepDTO: {
+          awakeCount: -1,
+        },
       });
 
       const normalized = normalizeDailyTelemetry({
         day: Day.make("2026-11-11"),
         summary,
-        sleep: null,
+        sleep,
         hrv: null,
         dailyTrainingLoad: null,
         payloadHash: null,
@@ -116,6 +136,26 @@ describe("garmin-payloads", () => {
       assert.isNull(normalized.coreMetrics.skinTemperatureDeviationCelsius);
       assert.isNull(normalized.secondaryMetrics.bodyBatteryHigh);
       assert.isNull(normalized.secondaryMetrics.sleepScore);
+      assert.isNull(normalized.secondaryMetrics.activeKilocalories);
+      assert.isNull(normalized.secondaryMetrics.moderateIntensityMinutes);
+      assert.isNull(normalized.secondaryMetrics.vigorousIntensityMinutes);
+      assert.isNull(normalized.secondaryMetrics.highStressSeconds);
+      assert.isNull(normalized.secondaryMetrics.sleepAwakeCount);
+
+      const omitted = normalizeDailyTelemetry({
+        day: Day.make("2026-11-12"),
+        summary: null,
+        sleep: null,
+        hrv: null,
+        dailyTrainingLoad: null,
+        payloadHash: null,
+      });
+
+      assert.isNull(omitted.secondaryMetrics.activeKilocalories);
+      assert.isNull(omitted.secondaryMetrics.moderateIntensityMinutes);
+      assert.isNull(omitted.secondaryMetrics.vigorousIntensityMinutes);
+      assert.isNull(omitted.secondaryMetrics.highStressSeconds);
+      assert.isNull(omitted.secondaryMetrics.sleepAwakeCount);
     }),
   );
 
@@ -134,6 +174,14 @@ describe("garmin-payloads", () => {
         activityTrainingLoad: 158.4,
         aerobicTrainingEffect: 3.9,
         anaerobicTrainingEffect: 1.6,
+        calories: 785.5,
+        hrTimeInZone_1: 120.4,
+        hrTimeInZone_2: 540.2,
+        hrTimeInZone_3: 1100.8,
+        hrTimeInZone_4: 1500.6,
+        hrTimeInZone_5: 338,
+        elevationGain: 145.5,
+        avgPower: 312.5,
       });
 
       const activity = normalizeActivity(raw);
@@ -145,10 +193,66 @@ describe("garmin-payloads", () => {
       assert.strictEqual(activity.trainingLoad, 158.4);
       assert.strictEqual(activity.aerobicTrainingEffect, 3.9);
       assert.strictEqual(activity.anaerobicTrainingEffect, 1.6);
+      assert.strictEqual(activity.calories, 785.5);
+      assert.strictEqual(activity.hrZone1Seconds, 120.4);
+      assert.strictEqual(activity.hrZone2Seconds, 540.2);
+      assert.strictEqual(activity.hrZone3Seconds, 1100.8);
+      assert.strictEqual(activity.hrZone4Seconds, 1500.6);
+      assert.strictEqual(activity.hrZone5Seconds, 338);
+      assert.strictEqual(activity.elevationGainMeters, 145.5);
+      assert.strictEqual(activity.averagePowerWatts, 312.5);
       assert.isNotNull(activity.endedAt);
       assert.isTrue(
         DateTime.Equivalence(activity.endedAt, DateTime.makeUnsafe("2026-11-10T07:30:00.000Z")),
       );
+    }),
+  );
+
+  it.effect("normalizes omitted, negative, and zero-power activity metrics to null", () =>
+    Effect.gen(function* () {
+      const negativeRaw = yield* Schema.decodeEffect(GarminActivityPayload)({
+        activityId: 19876543211,
+        startTimeLocal: "2026-11-11 07:30:00",
+        startTimeGMT: "2026-11-11 06:30:00",
+        calories: -1,
+        hrTimeInZone_1: -5,
+        hrTimeInZone_2: 0,
+        hrTimeInZone_3: null,
+        hrTimeInZone_5: -2,
+        elevationGain: -10,
+        avgPower: 0,
+      });
+
+      const negativeActivity = normalizeActivity(negativeRaw);
+
+      assert.isNotNull(negativeActivity);
+      assert.isNull(negativeActivity.calories);
+      assert.isNull(negativeActivity.hrZone1Seconds);
+      assert.strictEqual(negativeActivity.hrZone2Seconds, 0);
+      assert.isNull(negativeActivity.hrZone3Seconds);
+      assert.isNull(negativeActivity.hrZone4Seconds);
+      assert.isNull(negativeActivity.hrZone5Seconds);
+      assert.isNull(negativeActivity.elevationGainMeters);
+      assert.isNull(negativeActivity.averagePowerWatts);
+
+      const omittedRaw = yield* Schema.decodeEffect(GarminActivityPayload)({
+        activityId: 19876543212,
+        startTimeLocal: "2026-11-12 07:30:00",
+        startTimeGMT: "2026-11-12 06:30:00",
+        avgPower: -25,
+      });
+
+      const omittedActivity = normalizeActivity(omittedRaw);
+
+      assert.isNotNull(omittedActivity);
+      assert.isNull(omittedActivity.calories);
+      assert.isNull(omittedActivity.hrZone1Seconds);
+      assert.isNull(omittedActivity.hrZone2Seconds);
+      assert.isNull(omittedActivity.hrZone3Seconds);
+      assert.isNull(omittedActivity.hrZone4Seconds);
+      assert.isNull(omittedActivity.hrZone5Seconds);
+      assert.isNull(omittedActivity.elevationGainMeters);
+      assert.isNull(omittedActivity.averagePowerWatts);
     }),
   );
 });

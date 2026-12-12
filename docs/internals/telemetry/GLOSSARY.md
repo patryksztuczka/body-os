@@ -62,7 +62,7 @@ A Metric Diagnostics may raise a Finding from: HRV, Resting Heart Rate, Night St
 _Avoid_: Primary metric, key metric, alert metric
 
 **Secondary Metric**:
-A Metric Telemetry keeps and the app shows as context, which never raises a Finding on its own: sleep stages, Garmin's Body Battery and Sleep Score.
+A Metric Telemetry keeps and the app shows as context, which never raises a Finding on its own: sleep stages, Garmin's Body Battery, Sleep Score, watch-estimated active kilocalories, moderate and vigorous intensity minutes, high stress duration and sleep awake count.
 _Avoid_: Auxiliary metric, extra, bonus data
 
 **HRV**:

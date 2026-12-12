@@ -87,6 +87,11 @@ export const DailySecondaryMetrics = Schema.Struct({
   bodyBatteryCharged: Schema.NullOr(Schema.Int),
   bodyBatteryDrained: Schema.NullOr(Schema.Int),
   sleepScore: Schema.NullOr(Schema.Int),
+  activeKilocalories: Schema.NullOr(Schema.Int),
+  moderateIntensityMinutes: Schema.NullOr(Schema.Int),
+  vigorousIntensityMinutes: Schema.NullOr(Schema.Int),
+  highStressSeconds: Schema.NullOr(Schema.Int),
+  sleepAwakeCount: Schema.NullOr(Schema.Int),
 });
 
 export type DailySecondaryMetrics = typeof DailySecondaryMetrics.Type;
@@ -122,6 +127,14 @@ export class Activity extends Schema.Class<Activity, { readonly brand: unique sy
     trainingLoad: Schema.NullOr(Schema.Finite),
     aerobicTrainingEffect: Schema.NullOr(Schema.Finite),
     anaerobicTrainingEffect: Schema.NullOr(Schema.Finite),
+    calories: Schema.NullOr(Schema.Finite),
+    hrZone1Seconds: Schema.NullOr(Schema.Finite),
+    hrZone2Seconds: Schema.NullOr(Schema.Finite),
+    hrZone3Seconds: Schema.NullOr(Schema.Finite),
+    hrZone4Seconds: Schema.NullOr(Schema.Finite),
+    hrZone5Seconds: Schema.NullOr(Schema.Finite),
+    elevationGainMeters: Schema.NullOr(Schema.Finite),
+    averagePowerWatts: Schema.NullOr(Schema.Finite),
     rawFitObjectKey: Schema.NullOr(Schema.NonEmptyString),
     syncedAt: Schema.DateTimeUtcFromString,
   },

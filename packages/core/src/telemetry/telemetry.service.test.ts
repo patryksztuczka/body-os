@@ -63,6 +63,11 @@ const sampleProviderDay = (day: Day): ProviderDailyTelemetry => ({
     bodyBatteryCharged: 68,
     bodyBatteryDrained: 62,
     sleepScore: 86,
+    activeKilocalories: 620,
+    moderateIntensityMinutes: 35,
+    vigorousIntensityMinutes: 20,
+    highStressSeconds: 1800,
+    sleepAwakeCount: 2,
   },
 });
 
@@ -80,10 +85,21 @@ const sampleProviderActivity = (day: Day, suffix: string): ProviderActivity => (
   trainingLoad: 120,
   aerobicTrainingEffect: 3.1,
   anaerobicTrainingEffect: 0.4,
+  calories: 540,
+  hrZone1Seconds: 300,
+  hrZone2Seconds: 1500,
+  hrZone3Seconds: 700,
+  hrZone4Seconds: 180,
+  hrZone5Seconds: 20,
+  elevationGainMeters: 85,
+  averagePowerWatts: 245,
   rawFitObjectKey: null,
 });
 
 const makeHappyLayer = (requestedRanges: Array<DayRange>) => {
+  let latestDays: ReadonlyArray<DailyTelemetry> = [];
+  let latestActivities: ReadonlyArray<Activity> = [];
+
   const MockProvider = Layer.mock(TelemetryProvider, {
     kind: "garmin",
     readRange: (_userId, range) => {
@@ -98,8 +114,8 @@ const makeHappyLayer = (requestedRanges: Array<DayRange>) => {
 
   const MockStore = Layer.mock(TelemetryStore, {
     upsertDailyTelemetry: (records) =>
-      Effect.succeed(
-        records.map(
+      Effect.sync(() => {
+        latestDays = records.map(
           (record, index) =>
             new DailyTelemetry({
               id: DailyTelemetryId.make(`00000000-0000-4000-8000-00000000000${index + 1}`),
@@ -111,11 +127,13 @@ const makeHappyLayer = (requestedRanges: Array<DayRange>) => {
               coreMetrics: record.coreMetrics,
               secondaryMetrics: record.secondaryMetrics,
             }),
-        ),
-      ),
+        );
+
+        return latestDays;
+      }),
     upsertActivities: (records) =>
-      Effect.succeed(
-        records.map(
+      Effect.sync(() => {
+        latestActivities = records.map(
           (record, index) =>
             new Activity({
               id: ActivityId.make(`00000000-0000-4000-8000-00000000010${index + 1}`),
@@ -134,14 +152,24 @@ const makeHappyLayer = (requestedRanges: Array<DayRange>) => {
               trainingLoad: record.trainingLoad,
               aerobicTrainingEffect: record.aerobicTrainingEffect,
               anaerobicTrainingEffect: record.anaerobicTrainingEffect,
+              calories: record.calories,
+              hrZone1Seconds: record.hrZone1Seconds,
+              hrZone2Seconds: record.hrZone2Seconds,
+              hrZone3Seconds: record.hrZone3Seconds,
+              hrZone4Seconds: record.hrZone4Seconds,
+              hrZone5Seconds: record.hrZone5Seconds,
+              elevationGainMeters: record.elevationGainMeters,
+              averagePowerWatts: record.averagePowerWatts,
               rawFitObjectKey: record.rawFitObjectKey,
               syncedAt: record.syncedAt,
             }),
-        ),
-      ),
+        );
+
+        return latestActivities;
+      }),
     findDailyTelemetryByDay: () => Effect.succeedNone,
-    listDailyTelemetry: () => Effect.succeed([]),
-    listActivities: () => Effect.succeed([]),
+    listDailyTelemetry: () => Effect.sync(() => latestDays),
+    listActivities: () => Effect.sync(() => latestActivities),
   });
 
   const MockConnections = Layer.mock(ProviderConnectionStore, {
@@ -184,6 +212,31 @@ describe("TelemetryService", () => {
         assert.isTrue(
           DateTime.Equivalence(summary.syncedAt, DateTime.makeUnsafe("2026-11-10T09:00:00.000Z")),
         );
+      }),
+    );
+
+    it.effect("passes extended secondary metrics and activity metrics through sync and reads", () =>
+      Effect.gen(function* () {
+        const service = yield* TelemetryService;
+
+        yield* service.sync(alice, { from: sampleDay, to: sampleDay });
+
+        const series = yield* service.getMetricSeries(alice, { from: sampleDay, to: sampleDay });
+        const activities = yield* service.listActivities(alice, { from: sampleDay, to: sampleDay });
+
+        assert.strictEqual(series.days[0]?.secondary.activeKilocalories, 620);
+        assert.strictEqual(series.days[0]?.secondary.moderateIntensityMinutes, 35);
+        assert.strictEqual(series.days[0]?.secondary.vigorousIntensityMinutes, 20);
+        assert.strictEqual(series.days[0]?.secondary.highStressSeconds, 1800);
+        assert.strictEqual(series.days[0]?.secondary.sleepAwakeCount, 2);
+        assert.strictEqual(activities[0]?.calories, 540);
+        assert.strictEqual(activities[0]?.hrZone1Seconds, 300);
+        assert.strictEqual(activities[0]?.hrZone2Seconds, 1500);
+        assert.strictEqual(activities[0]?.hrZone3Seconds, 700);
+        assert.strictEqual(activities[0]?.hrZone4Seconds, 180);
+        assert.strictEqual(activities[0]?.hrZone5Seconds, 20);
+        assert.strictEqual(activities[0]?.elevationGainMeters, 85);
+        assert.strictEqual(activities[0]?.averagePowerWatts, 245);
       }),
     );
 
@@ -468,6 +521,11 @@ describe("TelemetryService", () => {
         assert.strictEqual(series.days[0]?.core.hrvAverage, 64);
         assert.isFalse("hrvSamples" in (series.days[0]?.core ?? {}));
         assert.strictEqual(series.days[0]?.secondary.sleepScore, 86);
+        assert.strictEqual(series.days[0]?.secondary.activeKilocalories, 620);
+        assert.strictEqual(series.days[0]?.secondary.moderateIntensityMinutes, 35);
+        assert.strictEqual(series.days[0]?.secondary.vigorousIntensityMinutes, 20);
+        assert.strictEqual(series.days[0]?.secondary.highStressSeconds, 1800);
+        assert.strictEqual(series.days[0]?.secondary.sleepAwakeCount, 2);
       }),
     );
 

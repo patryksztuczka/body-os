@@ -63,6 +63,11 @@ const telemetry = (day: Day, overrides: Partial<DailyCoreMetrics> = {}): DailyTe
       bodyBatteryCharged: null,
       bodyBatteryDrained: null,
       sleepScore: null,
+      activeKilocalories: null,
+      moderateIntensityMinutes: null,
+      vigorousIntensityMinutes: null,
+      highStressSeconds: null,
+      sleepAwakeCount: null,
     },
   });
 

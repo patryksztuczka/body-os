@@ -295,6 +295,14 @@ describe("GarminTelemetryProvider", () => {
                     activityTrainingLoad: 95,
                     aerobicTrainingEffect: 3.1,
                     anaerobicTrainingEffect: 0.3,
+                    calories: 410.5,
+                    hrTimeInZone_1: 180,
+                    hrTimeInZone_2: 720,
+                    hrTimeInZone_3: 600,
+                    hrTimeInZone_4: 240,
+                    hrTimeInZone_5: 60,
+                    elevationGain: 82.5,
+                    avgPower: 268,
                   },
                 ]),
               );
@@ -308,6 +316,10 @@ describe("GarminTelemetryProvider", () => {
                   averageStressLevel: 23,
                   bodyBatteryHighestValue: 92,
                   bodyBatteryLowestValue: 34,
+                  activeKilocalories: 530,
+                  moderateIntensityMinutes: 35,
+                  vigorousIntensityMinutes: 18,
+                  highStressDuration: 1800,
                 }),
               );
             }
@@ -321,6 +333,7 @@ describe("GarminTelemetryProvider", () => {
                       .epochMilliseconds,
                     sleepEndTimestampGMT: DateTime.makeUnsafe("2026-11-10T06:20:00.000Z")
                       .epochMilliseconds,
+                    awakeCount: 2,
                     avgSleepStress: 12,
                     averageRespirationValue: 14.1,
                     sleepScores: { overall: { value: 84 } },
@@ -377,6 +390,19 @@ describe("GarminTelemetryProvider", () => {
         assert.strictEqual(batch.days[0]?.coreMetrics.trainingLoad, 95);
         assert.isNull(batch.days[0]?.coreMetrics.hrvAverage);
         assert.isNotNull(batch.days[0]?.payloadHash);
+        assert.strictEqual(batch.days[0]?.secondaryMetrics.activeKilocalories, 530);
+        assert.strictEqual(batch.days[0]?.secondaryMetrics.moderateIntensityMinutes, 35);
+        assert.strictEqual(batch.days[0]?.secondaryMetrics.vigorousIntensityMinutes, 18);
+        assert.strictEqual(batch.days[0]?.secondaryMetrics.highStressSeconds, 1800);
+        assert.strictEqual(batch.days[0]?.secondaryMetrics.sleepAwakeCount, 2);
+        assert.strictEqual(batch.activities[0]?.calories, 410.5);
+        assert.strictEqual(batch.activities[0]?.hrZone1Seconds, 180);
+        assert.strictEqual(batch.activities[0]?.hrZone2Seconds, 720);
+        assert.strictEqual(batch.activities[0]?.hrZone3Seconds, 600);
+        assert.strictEqual(batch.activities[0]?.hrZone4Seconds, 240);
+        assert.strictEqual(batch.activities[0]?.hrZone5Seconds, 60);
+        assert.strictEqual(batch.activities[0]?.elevationGainMeters, 82.5);
+        assert.strictEqual(batch.activities[0]?.averagePowerWatts, 268);
 
         const decrypted = yield* decryptGarminCredentials(
           storedConnection.encryptedCredentials,
@@ -506,6 +532,11 @@ describe("GarminTelemetryProvider", () => {
 
       assert.strictEqual(exchangeCalls, 1);
       assert.strictEqual(batch.days[0]?.coreMetrics.steps, 7500);
+      assert.isNull(batch.days[0]?.secondaryMetrics.activeKilocalories);
+      assert.isNull(batch.days[0]?.secondaryMetrics.moderateIntensityMinutes);
+      assert.isNull(batch.days[0]?.secondaryMetrics.vigorousIntensityMinutes);
+      assert.isNull(batch.days[0]?.secondaryMetrics.highStressSeconds);
+      assert.isNull(batch.days[0]?.secondaryMetrics.sleepAwakeCount);
     }),
   );
 

@@ -50,6 +50,11 @@ const defaultSecondary: DailySecondaryMetrics = {
   bodyBatteryCharged: 68,
   bodyBatteryDrained: 64,
   sleepScore: 86,
+  activeKilocalories: null,
+  moderateIntensityMinutes: null,
+  vigorousIntensityMinutes: null,
+  highStressSeconds: null,
+  sleepAwakeCount: null,
 };
 
 const makeTelemetry = (
@@ -136,6 +141,14 @@ const makeActivity = (day: Day, trainingLoad: number, durationSeconds: number): 
     trainingLoad,
     aerobicTrainingEffect: 2.5,
     anaerobicTrainingEffect: 1.8,
+    calories: null,
+    hrZone1Seconds: null,
+    hrZone2Seconds: null,
+    hrZone3Seconds: null,
+    hrZone4Seconds: null,
+    hrZone5Seconds: null,
+    elevationGainMeters: null,
+    averagePowerWatts: null,
     rawFitObjectKey: null,
     syncedAt: computedAt,
   });

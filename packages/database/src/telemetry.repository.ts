@@ -60,6 +60,11 @@ const DailyTelemetryRow = Schema.Struct({
   bodyBatteryCharged: Schema.NullOr(Schema.Int),
   bodyBatteryDrained: Schema.NullOr(Schema.Int),
   sleepScore: Schema.NullOr(Schema.Int),
+  activeKilocalories: Schema.NullOr(Schema.Int),
+  moderateIntensityMinutes: Schema.NullOr(Schema.Int),
+  vigorousIntensityMinutes: Schema.NullOr(Schema.Int),
+  highStressSeconds: Schema.NullOr(Schema.Int),
+  sleepAwakeCount: Schema.NullOr(Schema.Int),
 });
 
 const ActivityRow = Schema.Struct({
@@ -79,6 +84,14 @@ const ActivityRow = Schema.Struct({
   trainingLoad: Schema.NullOr(Schema.Finite),
   aerobicTrainingEffect: Schema.NullOr(Schema.Finite),
   anaerobicTrainingEffect: Schema.NullOr(Schema.Finite),
+  calories: Schema.NullOr(Schema.Finite),
+  hrZone1Seconds: Schema.NullOr(Schema.Finite),
+  hrZone2Seconds: Schema.NullOr(Schema.Finite),
+  hrZone3Seconds: Schema.NullOr(Schema.Finite),
+  hrZone4Seconds: Schema.NullOr(Schema.Finite),
+  hrZone5Seconds: Schema.NullOr(Schema.Finite),
+  elevationGainMeters: Schema.NullOr(Schema.Finite),
+  averagePowerWatts: Schema.NullOr(Schema.Finite),
   rawFitObjectKey: Schema.NullOr(Schema.NonEmptyString),
   syncedAt: Schema.DateTimeUtcFromDate,
 });
@@ -166,6 +179,11 @@ const UpsertDailyTelemetryRequest = Schema.Struct({
   bodyBatteryCharged: Schema.NullOr(Schema.Int),
   bodyBatteryDrained: Schema.NullOr(Schema.Int),
   sleepScore: Schema.NullOr(Schema.Int),
+  activeKilocalories: Schema.NullOr(Schema.Int),
+  moderateIntensityMinutes: Schema.NullOr(Schema.Int),
+  vigorousIntensityMinutes: Schema.NullOr(Schema.Int),
+  highStressSeconds: Schema.NullOr(Schema.Int),
+  sleepAwakeCount: Schema.NullOr(Schema.Int),
 });
 
 const UpsertActivityRequest = Schema.Struct({
@@ -184,6 +202,14 @@ const UpsertActivityRequest = Schema.Struct({
   trainingLoad: Schema.NullOr(Schema.Finite),
   aerobicTrainingEffect: Schema.NullOr(Schema.Finite),
   anaerobicTrainingEffect: Schema.NullOr(Schema.Finite),
+  calories: Schema.NullOr(Schema.Finite),
+  hrZone1Seconds: Schema.NullOr(Schema.Finite),
+  hrZone2Seconds: Schema.NullOr(Schema.Finite),
+  hrZone3Seconds: Schema.NullOr(Schema.Finite),
+  hrZone4Seconds: Schema.NullOr(Schema.Finite),
+  hrZone5Seconds: Schema.NullOr(Schema.Finite),
+  elevationGainMeters: Schema.NullOr(Schema.Finite),
+  averagePowerWatts: Schema.NullOr(Schema.Finite),
   rawFitObjectKey: Schema.NullOr(Schema.NonEmptyString),
   syncedAt: Schema.DateTimeUtcFromDate,
 });
@@ -233,6 +259,11 @@ const toDailyTelemetry = (row: typeof DailyTelemetryRow.Type): DailyTelemetry =>
       bodyBatteryCharged: row.bodyBatteryCharged,
       bodyBatteryDrained: row.bodyBatteryDrained,
       sleepScore: row.sleepScore,
+      activeKilocalories: row.activeKilocalories,
+      moderateIntensityMinutes: row.moderateIntensityMinutes,
+      vigorousIntensityMinutes: row.vigorousIntensityMinutes,
+      highStressSeconds: row.highStressSeconds,
+      sleepAwakeCount: row.sleepAwakeCount,
     },
   });
 
@@ -282,7 +313,12 @@ export const TelemetryRepository = {
         "body_battery_low" as "bodyBatteryLow",
         "body_battery_charged" as "bodyBatteryCharged",
         "body_battery_drained" as "bodyBatteryDrained",
-        "sleep_score" as "sleepScore"
+        "sleep_score" as "sleepScore",
+        "active_kilocalories" as "activeKilocalories",
+        "moderate_intensity_minutes" as "moderateIntensityMinutes",
+        "vigorous_intensity_minutes" as "vigorousIntensityMinutes",
+        "high_stress_seconds" as "highStressSeconds",
+        "sleep_awake_count" as "sleepAwakeCount"
       `);
 
       const activityColumns = sql.literal(`
@@ -302,6 +338,14 @@ export const TelemetryRepository = {
         "training_load" as "trainingLoad",
         "aerobic_training_effect" as "aerobicTrainingEffect",
         "anaerobic_training_effect" as "anaerobicTrainingEffect",
+        "calories",
+        "hr_zone_1_seconds" as "hrZone1Seconds",
+        "hr_zone_2_seconds" as "hrZone2Seconds",
+        "hr_zone_3_seconds" as "hrZone3Seconds",
+        "hr_zone_4_seconds" as "hrZone4Seconds",
+        "hr_zone_5_seconds" as "hrZone5Seconds",
+        "elevation_gain_meters" as "elevationGainMeters",
+        "average_power_watts" as "averagePowerWatts",
         "raw_fit_object_key" as "rawFitObjectKey",
         "synced_at" as "syncedAt"
       `);
@@ -338,7 +382,12 @@ export const TelemetryRepository = {
             "body_battery_low",
             "body_battery_charged",
             "body_battery_drained",
-            "sleep_score"
+            "sleep_score",
+            "active_kilocalories",
+            "moderate_intensity_minutes",
+            "vigorous_intensity_minutes",
+            "high_stress_seconds",
+            "sleep_awake_count"
           )
           values (
             ${record.userId},
@@ -368,7 +417,12 @@ export const TelemetryRepository = {
             ${record.bodyBatteryLow},
             ${record.bodyBatteryCharged},
             ${record.bodyBatteryDrained},
-            ${record.sleepScore}
+            ${record.sleepScore},
+            ${record.activeKilocalories},
+            ${record.moderateIntensityMinutes},
+            ${record.vigorousIntensityMinutes},
+            ${record.highStressSeconds},
+            ${record.sleepAwakeCount}
           )
           on conflict ("user_id", "day") do update set
             "source_provider" = excluded."source_provider",
@@ -396,7 +450,12 @@ export const TelemetryRepository = {
             "body_battery_low" = excluded."body_battery_low",
             "body_battery_charged" = excluded."body_battery_charged",
             "body_battery_drained" = excluded."body_battery_drained",
-            "sleep_score" = excluded."sleep_score"
+            "sleep_score" = excluded."sleep_score",
+            "active_kilocalories" = excluded."active_kilocalories",
+            "moderate_intensity_minutes" = excluded."moderate_intensity_minutes",
+            "vigorous_intensity_minutes" = excluded."vigorous_intensity_minutes",
+            "high_stress_seconds" = excluded."high_stress_seconds",
+            "sleep_awake_count" = excluded."sleep_awake_count"
           returning ${dailyColumns}
         `,
       });
@@ -421,6 +480,14 @@ export const TelemetryRepository = {
             "training_load",
             "aerobic_training_effect",
             "anaerobic_training_effect",
+            "calories",
+            "hr_zone_1_seconds",
+            "hr_zone_2_seconds",
+            "hr_zone_3_seconds",
+            "hr_zone_4_seconds",
+            "hr_zone_5_seconds",
+            "elevation_gain_meters",
+            "average_power_watts",
             "raw_fit_object_key",
             "synced_at"
           )
@@ -440,6 +507,14 @@ export const TelemetryRepository = {
             ${record.trainingLoad},
             ${record.aerobicTrainingEffect},
             ${record.anaerobicTrainingEffect},
+            ${record.calories},
+            ${record.hrZone1Seconds},
+            ${record.hrZone2Seconds},
+            ${record.hrZone3Seconds},
+            ${record.hrZone4Seconds},
+            ${record.hrZone5Seconds},
+            ${record.elevationGainMeters},
+            ${record.averagePowerWatts},
             ${record.rawFitObjectKey},
             ${record.syncedAt}
           )
@@ -456,6 +531,14 @@ export const TelemetryRepository = {
             "training_load" = excluded."training_load",
             "aerobic_training_effect" = excluded."aerobic_training_effect",
             "anaerobic_training_effect" = excluded."anaerobic_training_effect",
+            "calories" = excluded."calories",
+            "hr_zone_1_seconds" = excluded."hr_zone_1_seconds",
+            "hr_zone_2_seconds" = excluded."hr_zone_2_seconds",
+            "hr_zone_3_seconds" = excluded."hr_zone_3_seconds",
+            "hr_zone_4_seconds" = excluded."hr_zone_4_seconds",
+            "hr_zone_5_seconds" = excluded."hr_zone_5_seconds",
+            "elevation_gain_meters" = excluded."elevation_gain_meters",
+            "average_power_watts" = excluded."average_power_watts",
             "raw_fit_object_key" = coalesce(
               excluded."raw_fit_object_key",
               "telemetry_activities"."raw_fit_object_key"
@@ -546,6 +629,11 @@ export const TelemetryRepository = {
             bodyBatteryCharged: record.secondaryMetrics.bodyBatteryCharged,
             bodyBatteryDrained: record.secondaryMetrics.bodyBatteryDrained,
             sleepScore: record.secondaryMetrics.sleepScore,
+            activeKilocalories: record.secondaryMetrics.activeKilocalories,
+            moderateIntensityMinutes: record.secondaryMetrics.moderateIntensityMinutes,
+            vigorousIntensityMinutes: record.secondaryMetrics.vigorousIntensityMinutes,
+            highStressSeconds: record.secondaryMetrics.highStressSeconds,
+            sleepAwakeCount: record.secondaryMetrics.sleepAwakeCount,
           });
 
           return toDailyTelemetry(row);

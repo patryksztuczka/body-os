@@ -20,6 +20,10 @@ export const GarminDailySummaryPayload = Schema.Struct({
   bodyBatteryLowestValue: NullableFinite,
   bodyBatteryChargedValue: NullableFinite,
   bodyBatteryDrainedValue: NullableFinite,
+  activeKilocalories: NullableFinite,
+  moderateIntensityMinutes: NullableFinite,
+  vigorousIntensityMinutes: NullableFinite,
+  highStressDuration: NullableFinite,
 });
 
 export type GarminDailySummaryPayload = typeof GarminDailySummaryPayload.Type;
@@ -45,6 +49,7 @@ const GarminDailySleepDto = Schema.Struct({
   lightSleepSeconds: NullableFinite,
   remSleepSeconds: NullableFinite,
   awakeSleepSeconds: NullableFinite,
+  awakeCount: NullableFinite,
   avgSleepStress: NullableFinite,
   averageRespirationValue: NullableFinite,
   avgSkinTempDeviationC: NullableFinite,
@@ -99,6 +104,14 @@ export const GarminActivityPayload = Schema.Struct({
   activityTrainingLoad: NullableFinite,
   aerobicTrainingEffect: NullableFinite,
   anaerobicTrainingEffect: NullableFinite,
+  calories: NullableFinite,
+  hrTimeInZone_1: NullableFinite,
+  hrTimeInZone_2: NullableFinite,
+  hrTimeInZone_3: NullableFinite,
+  hrTimeInZone_4: NullableFinite,
+  hrTimeInZone_5: NullableFinite,
+  elevationGain: NullableFinite,
+  avgPower: NullableFinite,
 });
 
 export type GarminActivityPayload = typeof GarminActivityPayload.Type;
@@ -281,6 +294,11 @@ export const normalizeDailyTelemetry = (input: {
       bodyBatteryCharged: nonNegativeIntOrNull(input.summary?.bodyBatteryChargedValue),
       bodyBatteryDrained: nonNegativeIntOrNull(input.summary?.bodyBatteryDrainedValue),
       sleepScore: nonNegativeIntOrNull(dto?.sleepScores?.overall?.value),
+      activeKilocalories: nonNegativeIntOrNull(input.summary?.activeKilocalories),
+      moderateIntensityMinutes: nonNegativeIntOrNull(input.summary?.moderateIntensityMinutes),
+      vigorousIntensityMinutes: nonNegativeIntOrNull(input.summary?.vigorousIntensityMinutes),
+      highStressSeconds: nonNegativeIntOrNull(input.summary?.highStressDuration),
+      sleepAwakeCount: nonNegativeIntOrNull(dto?.awakeCount),
     },
   };
 };
@@ -331,6 +349,14 @@ export const normalizeActivity = (payload: GarminActivityPayload): ProviderActiv
     trainingLoad: nonNegativeOrNull(payload.activityTrainingLoad),
     aerobicTrainingEffect: nonNegativeOrNull(payload.aerobicTrainingEffect),
     anaerobicTrainingEffect: nonNegativeOrNull(payload.anaerobicTrainingEffect),
+    calories: nonNegativeOrNull(payload.calories),
+    hrZone1Seconds: nonNegativeOrNull(payload.hrTimeInZone_1),
+    hrZone2Seconds: nonNegativeOrNull(payload.hrTimeInZone_2),
+    hrZone3Seconds: nonNegativeOrNull(payload.hrTimeInZone_3),
+    hrZone4Seconds: nonNegativeOrNull(payload.hrTimeInZone_4),
+    hrZone5Seconds: nonNegativeOrNull(payload.hrTimeInZone_5),
+    elevationGainMeters: nonNegativeOrNull(payload.elevationGain),
+    averagePowerWatts: positiveOrNull(payload.avgPower),
     rawFitObjectKey: null,
   };
 };

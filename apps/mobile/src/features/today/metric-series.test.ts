@@ -20,6 +20,11 @@ const emptySecondary = {
   bodyBatteryCharged: null,
   bodyBatteryDrained: null,
   sleepScore: null,
+  activeKilocalories: null,
+  moderateIntensityMinutes: null,
+  vigorousIntensityMinutes: null,
+  highStressSeconds: null,
+  sleepAwakeCount: null,
 };
 
 const emptyCore = {

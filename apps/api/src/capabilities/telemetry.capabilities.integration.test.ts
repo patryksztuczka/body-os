@@ -50,6 +50,11 @@ const providerDay = (day: Day): ProviderDailyTelemetry => ({
     bodyBatteryCharged: 65,
     bodyBatteryDrained: 60,
     sleepScore: 84,
+    activeKilocalories: 580,
+    moderateIntensityMinutes: 32,
+    vigorousIntensityMinutes: 18,
+    highStressSeconds: 1_500,
+    sleepAwakeCount: 3,
   },
 });
 
@@ -75,6 +80,14 @@ const GarminFake = Layer.mock(TelemetryProvider)({
               trainingLoad: 95,
               aerobicTrainingEffect: 3,
               anaerobicTrainingEffect: 0.5,
+              calories: 490,
+              hrZone1Seconds: 240,
+              hrZone2Seconds: 1_320,
+              hrZone3Seconds: 600,
+              hrZone4Seconds: 180,
+              hrZone5Seconds: 60,
+              elevationGainMeters: 72,
+              averagePowerWatts: 235,
               rawFitObjectKey: null,
             },
           ],
@@ -104,6 +117,14 @@ const LiftingFake = Layer.mock(TelemetryProvider)({
           trainingLoad: 40,
           aerobicTrainingEffect: 1,
           anaerobicTrainingEffect: 1,
+          calories: null,
+          hrZone1Seconds: null,
+          hrZone2Seconds: null,
+          hrZone3Seconds: null,
+          hrZone4Seconds: null,
+          hrZone5Seconds: null,
+          elevationGainMeters: null,
+          averagePowerWatts: null,
           rawFitObjectKey: null,
         },
       ],
@@ -213,6 +234,11 @@ describe("Telemetry capabilities on Postgres", () => {
         assert.strictEqual(series.days[0]?.core.hrvAverage, 62);
         assert.strictEqual(series.days[0]?.core.nightStress, 14);
         assert.strictEqual(series.days[0]?.secondary.sleepScore, 84);
+        assert.strictEqual(series.days[0]?.secondary.activeKilocalories, 580);
+        assert.strictEqual(series.days[0]?.secondary.moderateIntensityMinutes, 32);
+        assert.strictEqual(series.days[0]?.secondary.vigorousIntensityMinutes, 18);
+        assert.strictEqual(series.days[0]?.secondary.highStressSeconds, 1_500);
+        assert.strictEqual(series.days[0]?.secondary.sleepAwakeCount, 3);
         assert.isFalse("hrvSamples" in (series.days[0]?.core ?? {}));
         assert.deepStrictEqual(forBob.days, []);
       }),
@@ -373,6 +399,17 @@ describe("Telemetry capabilities on Postgres", () => {
           [Day.make("2026-10-10"), Day.make("2026-10-11")],
         );
         assert.strictEqual(result.structuredContent.days[1]?.core.restingHeartRate, 48);
+        assert.strictEqual(result.structuredContent.days[1]?.secondary.activeKilocalories, 580);
+        assert.strictEqual(
+          result.structuredContent.days[1]?.secondary.moderateIntensityMinutes,
+          32,
+        );
+        assert.strictEqual(
+          result.structuredContent.days[1]?.secondary.vigorousIntensityMinutes,
+          18,
+        );
+        assert.strictEqual(result.structuredContent.days[1]?.secondary.highStressSeconds, 1_500);
+        assert.strictEqual(result.structuredContent.days[1]?.secondary.sleepAwakeCount, 3);
         assert.include(
           forBob.result.content[0]?.text ?? "",
           "TelemetryProviderConnectionNotFoundError",

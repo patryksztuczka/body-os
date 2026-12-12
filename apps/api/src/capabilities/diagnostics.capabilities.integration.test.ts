@@ -78,6 +78,11 @@ const providerDay = (day: Day): ProviderDailyTelemetry => {
       bodyBatteryCharged: null,
       bodyBatteryDrained: null,
       sleepScore: null,
+      activeKilocalories: null,
+      moderateIntensityMinutes: null,
+      vigorousIntensityMinutes: null,
+      highStressSeconds: null,
+      sleepAwakeCount: null,
     },
   };
 };

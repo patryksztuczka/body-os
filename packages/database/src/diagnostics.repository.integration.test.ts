@@ -111,6 +111,11 @@ const sampleTelemetryRecord = (
     bodyBatteryCharged: 68,
     bodyBatteryDrained: 64,
     sleepScore: 86,
+    activeKilocalories: 580,
+    moderateIntensityMinutes: 35,
+    vigorousIntensityMinutes: 20,
+    highStressSeconds: 1800,
+    sleepAwakeCount: 2,
   },
 });
 
