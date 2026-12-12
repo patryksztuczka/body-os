@@ -1,5 +1,6 @@
 import { BodyProfile } from "@body-os/domain/body/body-profile";
 import { Circumference } from "@body-os/domain/body/circumference";
+import type { BodySite } from "@body-os/domain/body/circumference";
 import { Day } from "@body-os/domain/body/day";
 import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { UserId } from "@body-os/domain/identity/user";
@@ -147,5 +148,186 @@ describe("BodyService.getBodyAndLabs", () => {
         }),
       ),
     ),
+  );
+});
+
+describe("BodyService.replaceCircumferencesForDay", () => {
+  it.effect("deduplicates entries by site and stamps the day when targetDay is omitted", () =>
+    Effect.gen(function* () {
+      const calls: Array<{
+        readonly day: Day;
+        readonly circumferences: ReadonlyArray<Circumference>;
+      }> = [];
+
+      const saved = yield* Effect.gen(function* () {
+        const body = yield* BodyService;
+
+        return yield* body.replaceCircumferencesForDay(
+          alice,
+          Day.make("2026-11-20"),
+          Option.none(),
+          [
+            { site: "waist", centimetres: 90 },
+            { site: "waist", centimetres: 88.5 },
+            { site: "neck", centimetres: 39 },
+          ],
+        );
+      }).pipe(
+        Effect.provide(
+          withStore({
+            replaceCircumferencesForDay: (_userId, day, circumferences) => {
+              calls.push({ day, circumferences });
+
+              return Effect.succeed(circumferences);
+            },
+          }),
+        ),
+      );
+
+      assert.deepStrictEqual(calls, [
+        {
+          day: Day.make("2026-11-20"),
+          circumferences: [
+            circumference("2026-11-20", "waist", 88.5),
+            circumference("2026-11-20", "neck", 39),
+          ],
+        },
+      ]);
+      assert.deepStrictEqual(saved, [
+        circumference("2026-11-20", "waist", 88.5),
+        circumference("2026-11-20", "neck", 39),
+      ]);
+    }),
+  );
+
+  it.effect("moves circumferences to targetDay while replacing the original day", () =>
+    Effect.gen(function* () {
+      const calls: Array<{
+        readonly day: Day;
+        readonly circumferences: ReadonlyArray<Circumference>;
+      }> = [];
+
+      const saved = yield* Effect.gen(function* () {
+        const body = yield* BodyService;
+
+        return yield* body.replaceCircumferencesForDay(
+          alice,
+          Day.make("2026-11-20"),
+          Option.some(Day.make("2026-11-22")),
+          [{ site: "waist", centimetres: 87 }],
+        );
+      }).pipe(
+        Effect.provide(
+          withStore({
+            replaceCircumferencesForDay: (_userId, day, circumferences) => {
+              calls.push({ day, circumferences });
+
+              return Effect.succeed(circumferences);
+            },
+          }),
+        ),
+      );
+
+      assert.deepStrictEqual(calls, [
+        {
+          day: Day.make("2026-11-20"),
+          circumferences: [circumference("2026-11-22", "waist", 87)],
+        },
+      ]);
+      assert.deepStrictEqual(saved, [circumference("2026-11-22", "waist", 87)]);
+    }),
+  );
+});
+
+describe("BodyService.deleteCircumference", () => {
+  it.effect("forwards deleting a single site or an entire day to the store", () =>
+    Effect.gen(function* () {
+      const calls: Array<{ readonly day: Day; readonly site: Option.Option<BodySite> }> = [];
+
+      yield* Effect.gen(function* () {
+        const body = yield* BodyService;
+
+        yield* body.deleteCircumference(alice, Day.make("2026-11-20"), Option.some("waist"));
+        yield* body.deleteCircumference(alice, Day.make("2026-11-20"), Option.none());
+      }).pipe(
+        Effect.provide(
+          withStore({
+            deleteCircumference: (_userId, day, site) => {
+              calls.push({ day, site });
+
+              return Effect.void;
+            },
+          }),
+        ),
+      );
+
+      assert.deepStrictEqual(calls, [
+        { day: Day.make("2026-11-20"), site: Option.some("waist") },
+        { day: Day.make("2026-11-20"), site: Option.none() },
+      ]);
+    }),
+  );
+});
+
+describe("BodyService.updateWeighIn", () => {
+  it.effect("forwards the original timestamp and updated Weigh-in to the store", () =>
+    Effect.gen(function* () {
+      const original = DateTime.makeUnsafe("2026-11-20T06:00:00.000Z");
+      const updated = weighIn("2026-11-21T07:00:00.000Z", 81.2);
+
+      const calls: Array<{ readonly originalTakenAt: DateTime.Utc; readonly weighIn: WeighIn }> =
+        [];
+
+      const saved = yield* Effect.gen(function* () {
+        const body = yield* BodyService;
+
+        return yield* body.updateWeighIn(alice, original, updated);
+      }).pipe(
+        Effect.provide(
+          withStore({
+            updateWeighIn: (_userId, originalTakenAt, next) => {
+              calls.push({ originalTakenAt, weighIn: next });
+
+              return Effect.succeed(next);
+            },
+          }),
+        ),
+      );
+
+      assert.strictEqual(calls.length, 1);
+      assert.isTrue(
+        DateTime.Equivalence(calls[0]?.originalTakenAt ?? DateTime.makeUnsafe(0), original),
+      );
+      assert.deepStrictEqual(calls[0]?.weighIn, updated);
+      assert.deepStrictEqual(saved, updated);
+    }),
+  );
+});
+
+describe("BodyService.deleteWeighIn", () => {
+  it.effect("forwards takenAt to the store", () =>
+    Effect.gen(function* () {
+      const takenAt = DateTime.makeUnsafe("2026-11-20T06:00:00.000Z");
+      const deleted: Array<DateTime.Utc> = [];
+
+      yield* Effect.gen(function* () {
+        const body = yield* BodyService;
+
+        yield* body.deleteWeighIn(alice, takenAt);
+      }).pipe(
+        Effect.provide(
+          withStore({
+            deleteWeighIn: (_userId, timestamp) => {
+              deleted.push(timestamp);
+
+              return Effect.void;
+            },
+          }),
+        ),
+      );
+
+      assert.strictEqual(deleted.length, 1);
+      assert.isTrue(DateTime.Equivalence(deleted[0] ?? DateTime.makeUnsafe(0), takenAt));
+    }),
   );
 });

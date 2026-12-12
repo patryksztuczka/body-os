@@ -4,7 +4,10 @@ import { WorkoutSyncProvider } from "@body-os/core/training";
 import { insertUser, PgTestLayer } from "@body-os/database/testing";
 import { BodyAndLabs } from "@body-os/domain/body/body-and-labs";
 import { BodyProfile } from "@body-os/domain/body/body-profile";
+import { Circumference } from "@body-os/domain/body/circumference";
+import { Day } from "@body-os/domain/body/day";
 import { AssessedLabPanel } from "@body-os/domain/body/lab-panel";
+import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { User } from "@body-os/domain/identity/user";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
@@ -87,7 +90,7 @@ const userNamed = (id: string) =>
     (userId) => new User({ id: userId, name: id, email: `${id}@example.com` }),
   );
 
-const http = (method: "GET" | "POST" | "PUT", path: string, body?: Json) =>
+const http = (method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: Json) =>
   new Request(`${ORIGIN}${path}`, {
     method,
     headers: { cookie: SESSION_COOKIE, "content-type": "application/json" },
@@ -233,6 +236,180 @@ describe("Body capabilities", () => {
         assert.deepStrictEqual(
           body.result.structuredContent.labPanels.map((each) => each.id),
           [panel.result.structuredContent.id],
+        );
+      }),
+    );
+
+    it.effect("edit and delete circumferences and weigh-ins over HttpApi", () =>
+      Effect.gen(function* () {
+        const handler = yield* serveFor(yield* userNamed("http-body-edit-owner"));
+
+        yield* readJson(
+          BodyProfile,
+          yield* send(handler, http("PUT", "/api/body/profile", { heightCm: 180, sex: "male" })),
+        );
+
+        yield* readJson(
+          LoggedMeasurements,
+          yield* send(
+            handler,
+            http("POST", "/api/body/measurements", { weighIns, circumferences }),
+          ),
+        );
+
+        const replacedSameDay = yield* readJson(
+          Schema.Array(Circumference),
+          yield* send(
+            handler,
+            http("PUT", "/api/body/circumferences/2026-11-30", {
+              circumferences: [{ site: "waist", centimetres: 86 }],
+            }),
+          ),
+        );
+
+        assert.deepStrictEqual(replacedSameDay, [
+          new Circumference({ day: Day.make("2026-11-30"), site: "waist", centimetres: 86 }),
+        ]);
+
+        const afterSameDayReplace = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.closeTo(Option.getOrThrow(afterSameDayReplace.circumferences.whtr), 86 / 180, 1e-9);
+        assert.isTrue(Option.isNone(afterSameDayReplace.circumferences.usNavyEstimatePercent));
+
+        const movedDay = yield* readJson(
+          Schema.Array(Circumference),
+          yield* send(
+            handler,
+            http("PUT", "/api/body/circumferences/2026-11-30", {
+              targetDay: "2026-11-29",
+              circumferences: [
+                { site: "waist", centimetres: 85 },
+                { site: "neck", centimetres: 39 },
+              ],
+            }),
+          ),
+        );
+
+        assert.deepStrictEqual(movedDay, [
+          new Circumference({ day: Day.make("2026-11-29"), site: "waist", centimetres: 85 }),
+          new Circumference({ day: Day.make("2026-11-29"), site: "neck", centimetres: 39 }),
+        ]);
+
+        const afterMove = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.deepStrictEqual(
+          afterMove.circumferences.history.map((each) => [each.day, each.site, each.centimetres]),
+          [
+            ["2026-11-29", "neck", 39],
+            ["2026-11-29", "waist", 85],
+          ],
+        );
+        assert.closeTo(Option.getOrThrow(afterMove.circumferences.whtr), 85 / 180, 1e-9);
+        assert.isTrue(Option.isSome(afterMove.circumferences.usNavyEstimatePercent));
+
+        const deleteSiteResponse = yield* send(
+          handler,
+          http("DELETE", "/api/body/circumferences/2026-11-29?site=neck"),
+        );
+
+        assert.strictEqual(deleteSiteResponse.status, 204);
+
+        const afterDeleteSite = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.deepStrictEqual(
+          afterDeleteSite.circumferences.history.map((each) => [
+            each.day,
+            each.site,
+            each.centimetres,
+          ]),
+          [["2026-11-29", "waist", 85]],
+        );
+        assert.isTrue(Option.isNone(afterDeleteSite.circumferences.usNavyEstimatePercent));
+
+        const deleteDayResponse = yield* send(
+          handler,
+          http("DELETE", "/api/body/circumferences/2026-11-29"),
+        );
+
+        assert.strictEqual(deleteDayResponse.status, 204);
+
+        const afterDeleteDay = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.deepStrictEqual(afterDeleteDay.circumferences.history, []);
+        assert.isTrue(Option.isNone(afterDeleteDay.circumferences.whtr));
+
+        const updatedWeighIn = yield* readJson(
+          WeighIn,
+          yield* send(
+            handler,
+            http("PUT", "/api/body/weigh-ins", {
+              originalTakenAt: "2026-11-30T06:00:00.000Z",
+              weighIn: {
+                takenAt: "2026-11-29T07:00:00.000Z",
+                weightKg: 81.0,
+                source: "manual",
+              },
+            }),
+          ),
+        );
+
+        assert.strictEqual(updatedWeighIn.weightKg, 81.0);
+        assert.isTrue(
+          DateTime.Equivalence(
+            updatedWeighIn.takenAt,
+            DateTime.makeUnsafe("2026-11-29T07:00:00.000Z"),
+          ),
+        );
+
+        const afterWeighInUpdate = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.deepStrictEqual(
+          afterWeighInUpdate.weight.weightTrend.map((point) => [
+            DateTime.formatIso(point.weighIn.takenAt),
+            point.weighIn.weightKg,
+          ]),
+          [
+            ["2026-11-25T06:00:00.000Z", 82.6],
+            ["2026-11-29T07:00:00.000Z", 81],
+          ],
+        );
+
+        const deleteWeighInResponse = yield* send(
+          handler,
+          http(
+            "DELETE",
+            `/api/body/weigh-ins?takenAt=${encodeURIComponent("2026-11-29T07:00:00.000Z")}`,
+          ),
+        );
+
+        assert.strictEqual(deleteWeighInResponse.status, 204);
+
+        const afterWeighInDelete = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.deepStrictEqual(
+          afterWeighInDelete.weight.weightTrend.map((point) => [
+            DateTime.formatIso(point.weighIn.takenAt),
+            point.weighIn.weightKg,
+          ]),
+          [["2026-11-25T06:00:00.000Z", 82.6]],
         );
       }),
     );

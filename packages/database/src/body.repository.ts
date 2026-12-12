@@ -13,7 +13,7 @@ import {
 } from "@body-os/domain/body/lab-panel";
 import { BiaReading, WeighIn, WeighInSource } from "@body-os/domain/body/weigh-in";
 import { UserId } from "@body-os/domain/identity/user";
-import { Effect, Layer, Option, Schema } from "effect";
+import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import type { Effect as EffectType } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -34,7 +34,9 @@ const WeighInRow = Schema.Struct({
   waterPercent: NullableNumber,
 });
 
-const UpsertWeighIns = Schema.Array(Schema.Struct({ userId: UserId, ...WeighInRow.fields }));
+const UpsertWeighIn = Schema.Struct({ userId: UserId, ...WeighInRow.fields });
+
+const UpsertWeighIns = Schema.Array(UpsertWeighIn);
 
 const CircumferenceRow = Schema.Struct({ day: Day, site: BodySite, centimetres: Schema.Finite });
 
@@ -161,6 +163,29 @@ const make = Effect.gen(function* () {
     `,
   });
 
+  const upsertWeighIn = SqlSchema.findOne({
+    Request: UpsertWeighIn,
+    Result: WeighInRow,
+    execute: (row) => sql`
+      insert into "weighIns" ${sql.insert(row)}
+      on conflict ("userId", "takenAt") do update set
+        "weightKg" = excluded."weightKg",
+        "source" = excluded."source",
+        "bodyFatPercent" = excluded."bodyFatPercent",
+        "muscleMassKg" = excluded."muscleMassKg",
+        "waterPercent" = excluded."waterPercent"
+      returning "takenAt", "weightKg", "source", "bodyFatPercent", "muscleMassKg", "waterPercent"
+    `,
+  });
+
+  const deleteWeighIn = SqlSchema.void({
+    Request: Schema.Struct({ userId: UserId, takenAt: Schema.DateTimeUtcFromDate }),
+    execute: ({ userId, takenAt }) => sql`
+      delete from "weighIns"
+      where "userId" = ${userId} and "takenAt" = ${takenAt}
+    `,
+  });
+
   const upsertWeighIns = SqlSchema.findAll({
     Request: UpsertWeighIns,
     Result: WeighInRow,
@@ -193,6 +218,16 @@ const make = Effect.gen(function* () {
       insert into "circumferences" ${sql.insert(rows)}
       on conflict ("userId", "day", "site") do update set "centimetres" = excluded."centimetres"
       returning "day"::text as "day", "site", "centimetres"
+    `,
+  });
+
+  const deleteCircumferences = SqlSchema.void({
+    Request: Schema.Struct({ userId: UserId, day: Day, site: Schema.NullOr(BodySite) }),
+    execute: ({ userId, day, site }) => sql`
+      delete from "circumferences"
+      where "userId" = ${userId}
+        and "day" = ${day}::date
+        and (${site}::text is null or "site" = ${site}::text)
     `,
   });
 
@@ -334,6 +369,40 @@ const make = Effect.gen(function* () {
       ),
     saveLabPanel: (userId, panel) => saveLabPanel(userId, panel).pipe(failsAs("saveLabPanel")),
     listLabPanels: (userId) => labPanels(userId, null).pipe(failsAs("listLabPanels")),
+    replaceCircumferencesForDay: (userId, day, circumferences) =>
+      Effect.gen(function* () {
+        yield* deleteCircumferences({ userId, day, site: null });
+
+        const saved =
+          circumferences.length === 0
+            ? []
+            : yield* upsertCircumferences(
+                circumferences.map((circumference) => ({
+                  userId,
+                  day: circumference.day,
+                  site: circumference.site,
+                  centimetres: circumference.centimetres,
+                })),
+              );
+
+        return saved.map(toCircumference);
+      }).pipe(sql.withTransaction, failsAs("replaceCircumferencesForDay")),
+    deleteCircumference: (userId, day, site) =>
+      deleteCircumferences({ userId, day, site: Option.getOrNull(site) }).pipe(
+        failsAs("deleteCircumference"),
+      ),
+    updateWeighIn: (userId, originalTakenAt, weighIn) =>
+      Effect.gen(function* () {
+        if (!DateTime.Equivalence(originalTakenAt, weighIn.takenAt)) {
+          yield* deleteWeighIn({ userId, takenAt: originalTakenAt });
+        }
+
+        const saved = yield* upsertWeighIn(toWeighInRow(userId)(weighIn));
+
+        return toWeighIn(saved);
+      }).pipe(sql.withTransaction, failsAs("updateWeighIn")),
+    deleteWeighIn: (userId, takenAt) =>
+      deleteWeighIn({ userId, takenAt }).pipe(failsAs("deleteWeighIn")),
   });
 });
 

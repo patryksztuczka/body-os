@@ -5,7 +5,7 @@ import { OpenApi } from "effect/http-api";
 import { HttpAuthentication } from "../identity/authentication.ts";
 import { BodyAndLabs } from "./body-and-labs.ts";
 import { BodyProfile } from "./body-profile.ts";
-import { Circumference } from "./circumference.ts";
+import { BodySite, Centimetres, Circumference } from "./circumference.ts";
 import { Day } from "./day.ts";
 import { AssessedLabPanel, KNOWN_BIOMARKERS, NewLabPanel } from "./lab-panel.ts";
 import { WeighIn } from "./weigh-in.ts";
@@ -59,11 +59,71 @@ export const GetBodyAndLabs = defineContract("getBodyAndLabs", {
   http: { method: "GET", path: "/" },
 });
 
+export const ReplaceCircumferencesForDay = defineContract("replaceCircumferencesForDay", {
+  title: "Replace circumferences for a day",
+  description:
+    "Replace the signed-in User's Circumferences recorded on day (YYYY-MM-DD) with the given list. Sites omitted from circumferences are removed from that day. Pass targetDay to move the measurement to another day; any existing Circumferences on day are deleted and the new ones are saved on targetDay. Idempotent. Returns what was saved.",
+  input: Schema.Struct({
+    day: Day,
+    targetDay: Schema.OptionFromOptionalKey(Day),
+    circumferences: Schema.Array(Schema.Struct({ site: BodySite, centimetres: Centimetres })),
+  }),
+  output: Schema.Array(Circumference),
+  failure: Schema.Never,
+  annotations: { idempotent: true },
+  http: { method: "PUT", path: "/circumferences/:day" },
+});
+
+export const DeleteCircumference = defineContract("deleteCircumference", {
+  title: "Delete circumferences",
+  description:
+    "Delete Circumferences for the signed-in User on day (YYYY-MM-DD). Pass site (waist, neck, hips, chest, arm or thigh) to remove only one Body Site; omit site to remove every Circumference recorded on that day. Idempotent.",
+  input: Schema.Struct({
+    day: Day,
+    site: Schema.OptionFromOptionalKey(BodySite),
+  }),
+  output: Schema.Void,
+  failure: Schema.Never,
+  annotations: { destructive: true, idempotent: true },
+  http: { method: "DELETE", path: "/circumferences/:day" },
+});
+
+export const UpdateWeighIn = defineContract("updateWeighIn", {
+  title: "Update a weigh-in",
+  description:
+    "Update an existing Weigh-in for the signed-in User identified by originalTakenAt (ISO timestamp), replacing it with weighIn. If takenAt changed, the entry at originalTakenAt is removed and the updated Weigh-in is saved at the new takenAt in one transaction. Idempotent. Returns the saved Weigh-in.",
+  input: Schema.Struct({
+    originalTakenAt: Schema.DateTimeUtcFromString,
+    weighIn: WeighIn,
+  }),
+  output: WeighIn,
+  failure: Schema.Never,
+  annotations: { idempotent: true },
+  http: { method: "PUT", path: "/weigh-ins" },
+});
+
+export const DeleteWeighIn = defineContract("deleteWeighIn", {
+  title: "Delete a weigh-in",
+  description:
+    "Delete the signed-in User's Weigh-in recorded at takenAt (ISO timestamp). Idempotent.",
+  input: Schema.Struct({
+    takenAt: Schema.DateTimeUtcFromString,
+  }),
+  output: Schema.Void,
+  failure: Schema.Never,
+  annotations: { destructive: true, idempotent: true },
+  http: { method: "DELETE", path: "/weigh-ins" },
+});
+
 export const BodyContracts = [
   SetBodyProfile,
   LogBodyMeasurement,
   LogLabResults,
   GetBodyAndLabs,
+  ReplaceCircumferencesForDay,
+  DeleteCircumference,
+  UpdateWeighIn,
+  DeleteWeighIn,
 ] as const;
 
 export class BodyHttpApi extends toHttpApiGroup("body", BodyContracts)

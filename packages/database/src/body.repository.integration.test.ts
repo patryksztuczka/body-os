@@ -197,5 +197,202 @@ describe("BodyRepository", () => {
         assert.deepStrictEqual(yield* store.listLabPanels(stranger), []);
       }),
     );
+
+    it.effect(
+      "replaces a day's Circumferences, removes omitted sites, and clears the day when empty",
+      () =>
+        Effect.gen(function* () {
+          const store = yield* BodyStore;
+          const userId = yield* insertUser("replace-tape-owner");
+
+          yield* store.saveMeasurements(userId, {
+            weighIns: [],
+            circumferences: [
+              circumference("2026-11-20", "waist", 90),
+              circumference("2026-11-20", "neck", 40),
+              circumference("2026-11-20", "chest", 104),
+              circumference("2026-11-21", "waist", 89.5),
+            ],
+          });
+
+          const replaced = yield* store.replaceCircumferencesForDay(
+            userId,
+            Day.make("2026-11-20"),
+            [circumference("2026-11-20", "waist", 88), circumference("2026-11-20", "hips", 96)],
+          );
+
+          assert.deepStrictEqual(replaced, [
+            circumference("2026-11-20", "waist", 88),
+            circumference("2026-11-20", "hips", 96),
+          ]);
+          assert.deepStrictEqual(yield* store.listCircumferences(userId), [
+            circumference("2026-11-20", "hips", 96),
+            circumference("2026-11-20", "waist", 88),
+            circumference("2026-11-21", "waist", 89.5),
+          ]);
+
+          const cleared = yield* store.replaceCircumferencesForDay(
+            userId,
+            Day.make("2026-11-20"),
+            [],
+          );
+
+          assert.deepStrictEqual(cleared, []);
+          assert.deepStrictEqual(yield* store.listCircumferences(userId), [
+            circumference("2026-11-21", "waist", 89.5),
+          ]);
+        }),
+    );
+
+    it.effect("moves a day's Circumferences to another day in one transaction", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("move-tape-owner");
+
+        yield* store.saveMeasurements(userId, {
+          weighIns: [],
+          circumferences: [
+            circumference("2026-11-20", "waist", 90),
+            circumference("2026-11-20", "neck", 40),
+          ],
+        });
+
+        const moved = yield* store.replaceCircumferencesForDay(userId, Day.make("2026-11-20"), [
+          circumference("2026-11-22", "waist", 88.5),
+        ]);
+
+        assert.deepStrictEqual(moved, [circumference("2026-11-22", "waist", 88.5)]);
+        assert.deepStrictEqual(yield* store.listCircumferences(userId), [
+          circumference("2026-11-22", "waist", 88.5),
+        ]);
+      }),
+    );
+
+    it.effect("deletes one Circumference site or an entire day idempotently", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("delete-tape-owner");
+
+        yield* store.saveMeasurements(userId, {
+          weighIns: [],
+          circumferences: [
+            circumference("2026-11-20", "waist", 90),
+            circumference("2026-11-20", "neck", 40),
+            circumference("2026-11-20", "chest", 104),
+            circumference("2026-11-21", "waist", 89.5),
+          ],
+        });
+
+        yield* store.deleteCircumference(userId, Day.make("2026-11-20"), Option.some("neck"));
+        yield* store.deleteCircumference(userId, Day.make("2026-11-20"), Option.some("neck"));
+
+        assert.deepStrictEqual(yield* store.listCircumferences(userId), [
+          circumference("2026-11-20", "chest", 104),
+          circumference("2026-11-20", "waist", 90),
+          circumference("2026-11-21", "waist", 89.5),
+        ]);
+
+        yield* store.deleteCircumference(userId, Day.make("2026-11-20"), Option.none());
+        yield* store.deleteCircumference(userId, Day.make("2026-11-20"), Option.none());
+
+        assert.deepStrictEqual(yield* store.listCircumferences(userId), [
+          circumference("2026-11-21", "waist", 89.5),
+        ]);
+      }),
+    );
+
+    it.effect("updates a Weigh-in in place and moves it to a new timestamp atomically", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("update-weigh-in-owner");
+
+        yield* store.saveMeasurements(userId, {
+          weighIns: [
+            weighIn("2026-11-20T06:00:00.000Z", 82.4),
+            weighIn("2026-11-21T06:00:00.000Z", 82.1),
+          ],
+          circumferences: [],
+        });
+
+        const bia = Option.some(
+          new BiaReading({
+            bodyFatPercent: Option.some(18.5),
+            muscleMassKg: Option.none(),
+            waterPercent: Option.none(),
+          }),
+        );
+
+        const updatedInPlace = yield* store.updateWeighIn(
+          userId,
+          DateTime.makeUnsafe("2026-11-20T06:00:00.000Z"),
+          weighIn("2026-11-20T06:00:00.000Z", 82.0, bia),
+        );
+
+        assert.deepStrictEqual(updatedInPlace, weighIn("2026-11-20T06:00:00.000Z", 82.0, bia));
+
+        const moved = yield* store.updateWeighIn(
+          userId,
+          DateTime.makeUnsafe("2026-11-20T06:00:00.000Z"),
+          weighIn("2026-11-19T07:30:00.000Z", 81.9),
+        );
+
+        assert.deepStrictEqual(moved, weighIn("2026-11-19T07:30:00.000Z", 81.9));
+        assert.deepStrictEqual(yield* store.listWeighIns(userId), [
+          weighIn("2026-11-19T07:30:00.000Z", 81.9),
+          weighIn("2026-11-21T06:00:00.000Z", 82.1),
+        ]);
+      }),
+    );
+
+    it.effect("deletes a Weigh-in idempotently", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("delete-weigh-in-owner");
+
+        yield* store.saveMeasurements(userId, {
+          weighIns: [
+            weighIn("2026-11-20T06:00:00.000Z", 82.4),
+            weighIn("2026-11-21T06:00:00.000Z", 82.1),
+          ],
+          circumferences: [],
+        });
+
+        yield* store.deleteWeighIn(userId, DateTime.makeUnsafe("2026-11-20T06:00:00.000Z"));
+        yield* store.deleteWeighIn(userId, DateTime.makeUnsafe("2026-11-20T06:00:00.000Z"));
+
+        assert.deepStrictEqual(yield* store.listWeighIns(userId), [
+          weighIn("2026-11-21T06:00:00.000Z", 82.1),
+        ]);
+      }),
+    );
+
+    it.effect("does not let another User edit or delete a User's measurements", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const owner = yield* insertUser("isolated-owner");
+        const stranger = yield* insertUser("isolated-stranger");
+
+        yield* store.saveMeasurements(owner, {
+          weighIns: [weighIn("2026-11-20T06:00:00.000Z", 80)],
+          circumferences: [circumference("2026-11-20", "waist", 85)],
+        });
+
+        yield* store.replaceCircumferencesForDay(stranger, Day.make("2026-11-20"), []);
+        yield* store.deleteCircumference(stranger, Day.make("2026-11-20"), Option.none());
+        yield* store.updateWeighIn(
+          stranger,
+          DateTime.makeUnsafe("2026-11-20T06:00:00.000Z"),
+          weighIn("2026-11-20T06:00:00.000Z", 99),
+        );
+        yield* store.deleteWeighIn(stranger, DateTime.makeUnsafe("2026-11-20T06:00:00.000Z"));
+
+        assert.deepStrictEqual(yield* store.listWeighIns(owner), [
+          weighIn("2026-11-20T06:00:00.000Z", 80),
+        ]);
+        assert.deepStrictEqual(yield* store.listCircumferences(owner), [
+          circumference("2026-11-20", "waist", 85),
+        ]);
+      }),
+    );
   });
 });
