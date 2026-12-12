@@ -4,7 +4,7 @@ body-os zapisuje Twoje treningi na siłowni: ćwiczenia, serie (`kg × powt @ RI
 
 ## Zapisz trening w aplikacji
 
-1. W zakładce **Trening** stuknij **Start na telefonie** przy zaplanowanym treningu, **Start** przy szablonie albo **Trening bez planu** i dodaj ćwiczenia przez **Dodaj ćwiczenie**.
+1. W zakładce **Trening** stuknij **Start na telefonie** przy zaplanowanym treningu, **Start** przy szablonie albo **Rozpocznij trening** w dniu bez planu (wybierzesz tam szablon albo **Trening bez planu** i dodasz ćwiczenia przez **Dodaj ćwiczenie**).
 2. Przy każdej serii wpisz ciężar i powtórzenia. Pod **···** wybierzesz RIR, czyli ile powtórzeń zostało Ci w zapasie, oznaczysz serię jako **Rozgrzewka** albo ją usuniesz. RIR jest opcjonalny: cel z planu widzisz obok jako podpowiedź, a zapisuje się tylko to, co wybierzesz.
 3. Stuknij kafelek z numerem serii, żeby ją potwierdzić. Puste pole bierze podpowiedź: poprzedni wynik tej serii albo ciężar z planu. Potwierdzoną serię możesz poprawić: zostaje potwierdzona, dopóki ciężar i powtórzenia są poprawne.
 4. Po potwierdzeniu serii rusza przerwa z planu. Ćwiczenie z ustawieniem **Bez timera** jej nie ma, a ćwiczenie dodane w trakcie treningu ma 90 sekund. Skrócisz ją lub wydłużysz o 15 sekund albo pominiesz przez **Pomiń**. Na otwartym ekranie treningu telefon zawibruje, gdy przerwa się skończy.
@@ -31,9 +31,9 @@ Powiedz asystentowi, co zrobiłeś, na przykład: „Dziś przysiad: rozgrzewka 
 
 ## Zaplanuj trening
 
-**Kalendarz** pokazuje pasek tygodnia na tle ekranu, a po stuknięciu **Miesiąc** otwiera pełny miesiąc z legendą kropek. Kropki pod dniem mówią, co w nim jest: trening zrobiony, szkic z zegarka, trening wysłany na zegarek albo tylko zaplanowany. Po wybraniu dnia karta pod paskiem pokazuje jego plan, szkic z zegarka albo zapisany trening. W dzień bez planu przyciski **Trening bez planu** i **Zaplanuj** są w środku karty dnia, a puste sekcje objętości i ostatnich treningów nie wyświetlają pustych kart.
+**Kalendarz** pokazuje pasek tygodnia na tle ekranu, a po stuknięciu **Miesiąc** otwiera pełny miesiąc z legendą kropek. Kropki pod dniem mówią, co w nim jest: trening zrobiony, szkic z zegarka, trening wysłany na zegarek albo tylko zaplanowany. Po wybraniu dnia karta pod paskiem pokazuje jego plan, szkic z zegarka albo zapisany trening. W dzień bez planu przyciski **Rozpocznij trening** i **Zaplanuj** są w środku karty dnia, a puste sekcje objętości i ostatnich treningów nie wyświetlają pustych kart.
 
-1. Wybierz dzień i stuknij **Zaplanuj** (albo **Zaplanuj kolejny**, gdy dzień ma już trening).
+1. Wybierz dzień i stuknij **Zaplanuj** (albo **+** w nagłówku tygodnia, gdy dzień ma już trening).
 2. Weź szablon albo zacznij **Od zera**. Nazwę i ćwiczenia możesz zmienić tylko dla tego treningu.
 3. Ustaw powtarzanie: co tydzień albo co 2 tygodnie, przez 4, 8 albo 12 tygodni lub do wybranego dnia, najwyżej przez rok.
 4. Stuknij **Zapisz w planie**.
@@ -60,11 +60,11 @@ Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tyg
 
 Szablon to zapisany plan treningu: ćwiczenia po kolei, a przy każdym serie, zakres powtórzeń, serie rozgrzewkowe, przerwa i ciężar. Ciężar może rosnąć sam (**Progresja**) albo zostać taki, jaki wpiszesz (**Stały ciężar**).
 
-W części **Szablony** założysz szablon przyciskiem **Nowy szablon**, a ołówkiem zmienisz istniejący. Na dole widzisz podgląd zegarka: ile kroków zajmie trening (zegarek mieści 50) i które ćwiczenia nie mają odpowiednika Garmina. Docelowy RIR nowych ćwiczeń to 2, inny ustawisz przez asystenta. Treningi zapisane wcześniej z usuniętego szablonu zostają.
+W zakładce **Szablony i ćwiczenia** założysz szablon przyciskiem **Nowy szablon**, a ołówkiem zmienisz istniejący. Na dole widzisz podgląd zegarka: ile kroków zajmie trening (zegarek mieści 50) i które ćwiczenia nie mają odpowiednika Garmina. Docelowy RIR nowych ćwiczeń to 2, inny ustawisz przez asystenta. Treningi zapisane wcześniej z usuniętego szablonu zostają.
 
 ## Katalog ćwiczeń
 
-W części **Ćwiczenia** szukasz po polskiej albo angielskiej nazwie, partii i sprzęcie. Gwiazdka dodaje ćwiczenie do ulubionych. Po stuknięciu ćwiczenia zobaczysz szacowane 1RM z 12 tygodni, najlepszą serię, ostatnie serie i nazwy, pod którymi zna je zegarek.
+Pod szablonami w zakładce **Szablony i ćwiczenia** szukasz ćwiczeń po polskiej albo angielskiej nazwie, partii i sprzęcie. Gwiazdka dodaje ćwiczenie do ulubionych. Po stuknięciu ćwiczenia zobaczysz szacowane 1RM z 12 tygodni, najlepszą serię, ostatnie serie i nazwy, pod którymi zna je zegarek.
 
 Własne ćwiczenie dodasz przyciskiem **Nowe**, z partią główną i partiami pomocniczymi. Żeby dało się je wysłać na zegarek, wybierz mu odpowiednik Garmina. Ćwiczenia z katalogu, którego Garmin nie ma, nie da się zmienić: otwórz je i stuknij **Utwórz własną kopię z dopasowaniem**. Dwa ćwiczenia nie mogą mieć tej samej nazwy, bez względu na wielkość liter.
 
