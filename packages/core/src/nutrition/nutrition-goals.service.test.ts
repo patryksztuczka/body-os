@@ -101,4 +101,40 @@ describe("NutritionGoalsService.set", () => {
       assert.strictEqual(yield* appliesFrom(withGoals([])), today);
     }),
   );
+
+  it.effect(
+    "applies from today when effective is 'today', even with earlier and queued goals, without reading history",
+    () =>
+      Effect.gen(function* () {
+        const scenario = withGoals([recorded("2026-11-20"), recorded("2026-12-07")]);
+        const goals = yield* NutritionGoalsService.pipe(Effect.provide(scenario.layer));
+
+        const set = yield* goals.set(alice, { ...goal, effective: "today" }, today);
+
+        assert.strictEqual(set.appliesFrom, today);
+        assert.deepStrictEqual(scenario.asked, []);
+        assert.deepStrictEqual(
+          scenario.saved.map(({ appliesFrom: from }) => from),
+          [today],
+        );
+      }),
+  );
+
+  it.effect(
+    "applies from tomorrow when effective is 'tomorrow', even with no earlier goal, without reading history",
+    () =>
+      Effect.gen(function* () {
+        const scenario = withGoals([]);
+        const goals = yield* NutritionGoalsService.pipe(Effect.provide(scenario.layer));
+
+        const set = yield* goals.set(alice, { ...goal, effective: "tomorrow" }, today);
+
+        assert.strictEqual(set.appliesFrom, "2026-12-07");
+        assert.deepStrictEqual(scenario.asked, []);
+        assert.deepStrictEqual(
+          scenario.saved.map(({ appliesFrom: from }) => from),
+          [Day.make("2026-12-07")],
+        );
+      }),
+  );
 });

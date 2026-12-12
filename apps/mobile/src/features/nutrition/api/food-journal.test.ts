@@ -13,7 +13,7 @@ import { loggedEntryOf, foodReferenceOf } from "@body-os/domain/nutrition/food";
 import { foodDayOf } from "@body-os/domain/nutrition/food-day";
 import { FoodEntry, FoodEntryId } from "@body-os/domain/nutrition/food-entry";
 import type { NewFoodEntry } from "@body-os/domain/nutrition/food-entry";
-import { NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
+import { derivedTargets, NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { FoodDayClosedError } from "@body-os/domain/nutrition/nutrition.errors";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
@@ -41,6 +41,19 @@ import { foodJournalStoreLayer } from "./food-journal-sqlite.ts";
 const today = Day.make("2026-12-07");
 
 const yesterday = Day.make("2026-12-06");
+
+const tomorrow = Day.make("2026-12-08");
+
+const goalOn = (appliesFrom: Day, calories: number) =>
+  new NutritionGoal({
+    calories,
+    proteinPerKilogram: 2,
+    referenceWeight: 82,
+    pace: -0.25,
+    appliesFrom,
+    setAt: DateTime.makeUnsafe(`${appliesFrom}T08:00:00.000Z`),
+    targets: derivedTargets({ calories, proteinPerKilogram: 2, referenceWeight: 82 }),
+  });
 
 const skyr = productOf({
   barcode: "5900820000165",
@@ -440,5 +453,86 @@ describe("the food journal on the phone", () => {
         assert.strictEqual((yield* store.goals).length, 1);
         assert.strictEqual((yield* store.pending).length, 1);
       }),
+  );
+
+  it.effect(
+    "updates cached today and tomorrow Food Days and removes queued goals when saving a revised goal from today",
+    () =>
+      Effect.gen(function* () {
+        const context = yield* Layer.build(foodJournalStoreLayer(Effect.sync(phoneDatabase)));
+        const store = Context.get(context, FoodJournalStore);
+        const savedAt = DateTime.makeUnsafe("2026-12-07T08:00:00.000Z");
+
+        const earlierGoal = goalOn(Day.make("2026-11-20"), 2450);
+        const queuedGoal = goalOn(tomorrow, 2350);
+        const revisedGoal = goalOn(today, 2200);
+
+        yield* store.saveFoodDay(
+          foodDayOf({ day: yesterday, entries: [], goal: earlierGoal, closedAt: null }),
+          savedAt,
+        );
+        yield* store.saveFoodDay(
+          foodDayOf({ day: today, entries: [], goal: earlierGoal, closedAt: null }),
+          savedAt,
+        );
+        yield* store.saveFoodDay(
+          foodDayOf({ day: tomorrow, entries: [], goal: queuedGoal, closedAt: null }),
+          savedAt,
+        );
+
+        yield* store.saveGoal(revisedGoal);
+
+        const yesterdayCached = yield* store.foodDay(yesterday);
+        const todayCached = yield* store.foodDay(today);
+        const tomorrowCached = yield* store.foodDay(tomorrow);
+        const goals = yield* store.goals;
+
+        assert.strictEqual(yesterdayCached.goal?.calories, 2450);
+        assert.strictEqual(todayCached.goal?.calories, 2200);
+        assert.strictEqual(tomorrowCached.goal?.calories, 2200);
+        assert.deepStrictEqual(
+          [...goals]
+            .sort((left, right) => left.appliesFrom.localeCompare(right.appliesFrom))
+            .map(({ appliesFrom, calories }) => [appliesFrom, calories]),
+          [
+            ["2026-11-20", 2450],
+            ["2026-12-07", 2200],
+          ],
+        );
+      }),
+  );
+
+  it.effect("keeps newer Nutrition Goals when saving a historical Food Day", () =>
+    Effect.gen(function* () {
+      const context = yield* Layer.build(foodJournalStoreLayer(Effect.sync(phoneDatabase)));
+      const store = Context.get(context, FoodJournalStore);
+      const savedAt = DateTime.makeUnsafe("2026-12-07T08:00:00.000Z");
+
+      const earlierGoal = goalOn(Day.make("2026-11-20"), 2450);
+      const todayGoal = goalOn(today, 2200);
+      const queuedGoal = goalOn(tomorrow, 2100);
+
+      yield* store.saveGoal(earlierGoal);
+      yield* store.saveGoal(todayGoal);
+      yield* store.saveGoal(queuedGoal);
+
+      yield* store.saveFoodDay(
+        foodDayOf({ day: yesterday, entries: [], goal: earlierGoal, closedAt: null }),
+        savedAt,
+      );
+
+      const goals = yield* store.goals;
+
+      assert.deepStrictEqual(
+        [...goals]
+          .sort((left, right) => left.appliesFrom.localeCompare(right.appliesFrom))
+          .map(({ appliesFrom, calories }) => [appliesFrom, calories]),
+        [
+          ["2026-11-20", 2450],
+          ["2026-12-07", 2200],
+          ["2026-12-08", 2100],
+        ],
+      );
+    }),
   );
 });

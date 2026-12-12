@@ -10,6 +10,7 @@ import { FoodReference } from "@body-os/domain/nutrition/food-reference";
 import { FoodSearch, FoodSearchSection } from "@body-os/domain/nutrition/food-search";
 import { NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { RecentFood } from "@body-os/domain/nutrition/recent-food";
+import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateTime, Effect, Layer, Schema, Stream } from "effect";
 
@@ -385,6 +386,72 @@ describe("Food Days on Postgres", () => {
           [2400 - 266, 20, 0.2],
         );
       }),
+    );
+
+    it.effect(
+      "revises today's Nutrition Goal with effective 'today', clears queued tomorrow goal, and leaves past days untouched",
+      () =>
+        Effect.gen(function* () {
+          const handler = yield* serve;
+          const base = { proteinPerKilogram: 1.8, referenceWeight: 82 };
+
+          yield* send(
+            handler,
+            write("session=alice", "PUT", "/nutrition-goal", {
+              day: "2026-12-01",
+              calories: 2450,
+              ...base,
+            }),
+          );
+
+          const queued = yield* json(
+            NutritionGoal,
+            yield* send(
+              handler,
+              write("session=alice", "PUT", "/nutrition-goal", {
+                day: "2026-12-02",
+                calories: 2350,
+                ...base,
+              }),
+            ),
+          );
+
+          const revised = yield* json(
+            NutritionGoal,
+            yield* send(
+              handler,
+              write("session=alice", "PUT", "/nutrition-goal", {
+                day: "2026-12-02",
+                calories: 2200,
+                proteinPerKilogram: 2,
+                referenceWeight: 82,
+                pace: -0.5,
+                effective: "today",
+              }),
+            ),
+          );
+
+          const days = yield* json(
+            FoodDays,
+            yield* send(handler, get("session=alice", "/food-days?from=2026-12-01&to=2026-12-03")),
+          );
+
+          const todayDay = yield* foodDay("session=alice", "2026-12-02");
+          const tomorrowDay = yield* foodDay("session=alice", "2026-12-03");
+
+          assert.strictEqual(queued.appliesFrom, "2026-12-03");
+          assert.strictEqual(revised.appliesFrom, "2026-12-02");
+          assert.deepStrictEqual(
+            days.days.map(({ day, goal: inForce }) => [day, inForce?.calories ?? null]),
+            [
+              [Day.make("2026-12-01"), 2450],
+              [Day.make("2026-12-02"), 2200],
+              [Day.make("2026-12-03"), 2200],
+            ],
+          );
+          assert.strictEqual(todayDay.goal?.calories, 2200);
+          assert.strictEqual(tomorrowDay.goal?.calories, 2200);
+        }),
     );
 
     it.effect(

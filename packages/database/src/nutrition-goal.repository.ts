@@ -32,6 +32,14 @@ export const NutritionGoalRepository = {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
 
+      const removeQueuedAfter = SqlSchema.void({
+        Request: UserDay,
+        execute: ({ userId, day }) => sql`
+          delete from "nutritionGoals"
+          where "userId" = ${userId} and "appliesFrom" > ${day}
+        `,
+      });
+
       const saveGoal = SqlSchema.void({
         Request: SaveGoal,
         execute: (goal) => sql`
@@ -64,7 +72,11 @@ export const NutritionGoalRepository = {
 
       return NutritionGoalStore.of({
         save: (userId, goal) =>
-          saveGoal({ userId, ...goal }).pipe(Effect.mapError(storageError("save"))),
+          removeQueuedAfter({ userId, day: goal.appliesFrom }).pipe(
+            Effect.andThen(saveGoal({ userId, ...goal })),
+            sql.withTransaction,
+            Effect.mapError(storageError("save")),
+          ),
         listUpTo: (userId, day) =>
           findGoals({ userId, day }).pipe(Effect.mapError(storageError("listUpTo"))),
       });

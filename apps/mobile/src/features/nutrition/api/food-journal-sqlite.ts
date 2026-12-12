@@ -141,7 +141,7 @@ export const foodJournalStoreLayer = (
           { discard: true },
         );
 
-      const saveGoal = (operation: string, goal: NutritionGoal) =>
+      const upsertGoal = (operation: string, goal: NutritionGoal) =>
         Effect.flatMap(json(operation, NutritionGoal, goal), (encoded) =>
           run(
             operation,
@@ -242,7 +242,7 @@ export const foodJournalStoreLayer = (
               yield* run(operation, "DELETE FROM food_entries WHERE day = ?", [foodDay.day]);
               yield* upsertEntries(operation, entriesOf(foodDay));
 
-              if (foodDay.goal !== null) yield* saveGoal(operation, foodDay.goal);
+              if (foodDay.goal !== null) yield* upsertGoal(operation, foodDay.goal);
             }),
           ),
         foodDay: (day: Day) =>
@@ -278,7 +278,27 @@ export const foodJournalStoreLayer = (
             (found) => found.map(({ goal }) => goal),
           ),
         ),
-        saveGoal: (goal) => serialized(saveGoal("save a Nutrition Goal", goal)),
+        saveGoal: (goal) =>
+          transaction(
+            "save a Nutrition Goal",
+            Effect.gen(function* () {
+              const operation = "save a Nutrition Goal";
+              const encoded = yield* json(operation, NutritionGoal, goal);
+
+              yield* run(operation, "DELETE FROM nutrition_goals WHERE applies_from > ?", [
+                goal.appliesFrom,
+              ]);
+              yield* run(
+                operation,
+                "INSERT INTO nutrition_goals (applies_from, goal) VALUES (?, ?) ON CONFLICT (applies_from) DO UPDATE SET goal = excluded.goal",
+                [goal.appliesFrom, encoded],
+              );
+              yield* run(operation, "UPDATE food_days SET goal = ? WHERE day >= ?", [
+                encoded,
+                goal.appliesFrom,
+              ]);
+            }),
+          ),
         entry: (id) =>
           serialized(
             Effect.map(

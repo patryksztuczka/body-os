@@ -358,5 +358,67 @@ describe("FoodEntryStore, DayClosureStore and NutritionGoalStore on Postgres", (
         assert.lengthOf(yield* goals.listUpTo(userId, Day.make("2026-12-06")), 1);
       }),
     );
+
+    it.effect(
+      "deletes queued Nutrition Goals after the saved Day while keeping earlier ones and staying idempotent",
+      () =>
+        Effect.gen(function* () {
+          const alice = yield* insertUser("user-revises-goal");
+          const bob = yield* insertUser("user-keeps-queued-goal");
+          const goals = yield* NutritionGoalStore;
+
+          const base = {
+            calories: 2450,
+            proteinPerKilogram: 1.8,
+            referenceWeight: 82.4,
+            pace: null,
+            setAt: loggedAt,
+          };
+
+          yield* goals.save(alice, { ...base, appliesFrom: Day.make("2026-11-20") });
+          yield* goals.save(alice, {
+            ...base,
+            appliesFrom: Day.make("2026-12-06"),
+            calories: 2400,
+          });
+          yield* goals.save(alice, {
+            ...base,
+            appliesFrom: Day.make("2026-12-07"),
+            calories: 2350,
+          });
+          yield* goals.save(alice, {
+            ...base,
+            appliesFrom: Day.make("2026-12-10"),
+            calories: 2300,
+          });
+          yield* goals.save(bob, { ...base, appliesFrom: Day.make("2026-12-07"), calories: 2600 });
+
+          const revised = {
+            ...base,
+            appliesFrom: Day.make("2026-12-06"),
+            calories: 2200,
+            pace: -0.5 as const,
+          };
+
+          yield* goals.save(alice, revised);
+          yield* goals.save(alice, revised);
+
+          assert.deepStrictEqual(
+            (yield* goals.listUpTo(alice, Day.make("2026-12-31"))).map(
+              ({ appliesFrom, calories, pace }) => [appliesFrom, calories, pace],
+            ),
+            [
+              ["2026-11-20", 2450, null],
+              ["2026-12-06", 2200, -0.5],
+            ],
+          );
+          assert.deepStrictEqual(
+            (yield* goals.listUpTo(bob, Day.make("2026-12-31"))).map(
+              ({ appliesFrom, calories }) => [appliesFrom, calories],
+            ),
+            [["2026-12-07", 2600]],
+          );
+        }),
+    );
   });
 });

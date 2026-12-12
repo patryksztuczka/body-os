@@ -37,6 +37,10 @@ export const Pace = Schema.Literals([0, -0.25, -0.5]);
 
 export type Pace = typeof Pace.Type;
 
+export const GoalEffective = Schema.Literals(["today", "tomorrow"]);
+
+export type GoalEffective = typeof GoalEffective.Type;
+
 export class DerivedTargets extends Schema.Class<DerivedTargets, { readonly brand: unique symbol }>(
   "DerivedTargets",
 )({
@@ -51,6 +55,7 @@ export const NewNutritionGoal = Schema.Struct({
   proteinPerKilogram: ProteinPerKilogram,
   referenceWeight: ReferenceWeight,
   pace: Schema.optional(Schema.NullOr(Pace)),
+  effective: Schema.optional(GoalEffective),
 });
 
 export type NewNutritionGoal = typeof NewNutritionGoal.Type;

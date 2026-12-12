@@ -31,6 +31,22 @@ export class NutritionGoalsService extends Context.Service<
   make: Effect.gen(function* () {
     const store = yield* NutritionGoalStore;
 
+    const resolveAppliesFrom = (
+      userId: UserId,
+      effective: NewNutritionGoal["effective"],
+      day: Day,
+    ) => {
+      const tomorrow = addDays(day, 1);
+
+      if (effective === "today") return Effect.succeed(day);
+
+      if (effective === "tomorrow") return Effect.succeed(tomorrow);
+
+      return Effect.map(store.listUpTo(userId, tomorrow), (earlier) =>
+        earlier.some(({ appliesFrom }) => appliesFrom < day) ? tomorrow : day,
+      );
+    };
+
     const set = Effect.fn("NutritionGoalsService.set")(function* (
       userId: UserId,
       goal: NewNutritionGoal,
@@ -38,15 +54,14 @@ export class NutritionGoalsService extends Context.Service<
     ) {
       const setAt = yield* DateTime.now;
       const day = today ?? dayOf(setAt);
-      const tomorrow = addDays(day, 1);
-      const earlier = yield* store.listUpTo(userId, tomorrow);
+      const appliesFrom = yield* resolveAppliesFrom(userId, goal.effective, day);
 
       const record: NutritionGoalRecord = {
         calories: goal.calories,
         proteinPerKilogram: goal.proteinPerKilogram,
         referenceWeight: goal.referenceWeight,
         pace: goal.pace ?? null,
-        appliesFrom: earlier.some(({ appliesFrom }) => appliesFrom < day) ? tomorrow : day,
+        appliesFrom,
         setAt,
       };
 
