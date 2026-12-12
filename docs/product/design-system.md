@@ -84,7 +84,7 @@ Para fontów prosto z referencji Gestalt (świetnie wspiera polskie znaki diakry
 | **Przycisk główny (`.btn-primary`)**           | `999px` (`h: 44px`) | Tło `--tint-primary`, tekst `#fff`, bez cienia                                                                                                |
 | **Przycisk cichy (`.btn-quiet`)**              | `999px` (`h: 44px`) | Tło `--surface-quiet`, tekst `--ink-primary`, bez cienia                                                                                      |
 | **Pole tekstowe**                              | `14px` (`h: 44px`)  | Tło `--surface-quiet`                                                                                                                         |
-| **Szkło jasne (Day Strip, Segmented, banery)** | `20px` / `999px`    | `backdrop-filter: blur(20px)`, `--surface-glass` + obrys `--surface-glass-border`                                                             |
+| **Szkło jasne (Day Strip, Segmented, banery)** | `20px` / `999px`    | `backdrop-filter: blur(20px)`, `--surface-glass` + wewnętrzny obrys `0.5px` `--surface-glass-border`                                          |
 | **Szkło ciemne (Tab Bar, orb konta)**          | `32px` / `999px`    | Ciemny blur (`48`), `--surface-glass-ink`, bez obrysu; czytelne także nad białą kartą                                                         |
 
 **Skala promieni:** `30` (karty), `20` (panele wewnątrz kart, szkło), `14` (pola, kafelki), `999` (przyciski, pigułki). Innych wartości nie używamy.
