@@ -1,4 +1,4 @@
-import { exercises, templates } from "@body-os/client-runtime/training";
+import { exercises, templates, workoutDrafts } from "@body-os/client-runtime/training";
 import type { Day } from "@body-os/domain/telemetry/day";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import type { Template } from "@body-os/domain/training/template";
@@ -7,7 +7,7 @@ import { useNavigation } from "@react-navigation/native";
 import { DateTime, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
@@ -26,7 +26,7 @@ import { CalendarTab } from "./calendar-tab.tsx";
 import { ExercisesTab } from "./exercises-tab.tsx";
 import { GarminSyncSheet } from "./garmin-sync-sheet.tsx";
 import { Loaded } from "./loaded.tsx";
-import { ActiveWorkoutBanner, DraftsNotice, SavedPlanNote, UploadNotices } from "./notices.tsx";
+import { ActiveWorkoutBanner, SavedPlanNote, UploadNotices } from "./notices.tsx";
 import { PlanWorkoutSheet } from "./plan-workout-sheet.tsx";
 import { RecoveryBanner } from "./recovery-banner.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
@@ -41,6 +41,10 @@ type Planning = {
 };
 
 const noTemplates: ReadonlyArray<Template> = [];
+
+const styles = StyleSheet.create({
+  numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
+});
 
 type TrainingHomeProps = {
   readonly today: Day;
@@ -92,6 +96,7 @@ const TrainingHome = ({ today, catalog, onStart }: TrainingHomeProps) => {
           onStart={onStart}
           onPlan={(day) => plan(day, Option.none())}
           onOpenSession={(sessionId) => navigation.navigate("StrengthSessionDetail", { sessionId })}
+          onOpenDraft={(draftId) => navigation.navigate("WorkoutDraftReview", { draftId })}
         />
       ) : undefined}
       {tab === "templates" ? (
@@ -131,23 +136,38 @@ const TrainingHome = ({ today, catalog, onStart }: TrainingHomeProps) => {
   );
 };
 
-const WatchButton = ({ onPress }: { readonly onPress: () => void }) => (
-  <Pressable
-    className="active:opacity-70"
-    onPress={onPress}
-    hitSlop={4}
-    accessibilityRole="button"
-    accessibilityLabel={m.training_sync_open()}
-    testID="training-sync-open"
-  >
-    <Glass radius={999} className="h-11 flex-row items-center gap-2 px-4">
-      <Icon name="wristwatch" color={palette.inkOnHaze} size={18} />
-      <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">
-        {m.training_watch()}
-      </Text>
-    </Glass>
-  </Pressable>
-);
+const WatchButton = ({ onPress }: { readonly onPress: () => void }) => {
+  const count = Option.getOrUndefined(AsyncResult.value(useAtomValue(workoutDrafts)))?.length ?? 0;
+
+  return (
+    <Pressable
+      className="active:opacity-70"
+      onPress={onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={m.training_sync_open()}
+      testID="training-sync-open"
+    >
+      <Glass radius={999} className="h-11 flex-row items-center gap-2 px-4">
+        <Icon name="wristwatch" color={palette.inkOnHaze} size={18} />
+        <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">
+          {m.training_watch()}
+        </Text>
+        {count > 0 ? (
+          <View className="rounded-full bg-status-watch-bg px-1.5 py-0.5">
+            <Text
+              className="font-sans-semibold text-[12px] leading-4 text-status-watch"
+              style={styles.numeric}
+              testID="training-sync-draft-count"
+            >
+              {count}
+            </Text>
+          </View>
+        ) : undefined}
+      </Glass>
+    </Pressable>
+  );
+};
 
 export const TrainingScreen = () => {
   const navigation = useNavigation();
@@ -185,6 +205,7 @@ export const TrainingScreen = () => {
           <WatchButton onPress={() => setSyncing(true)} />
         </View>
       </View>
+      <RecoveryBanner today={today} adjustable={Option.isNone(active)} />
       {Option.match(active, {
         onNone: () => undefined,
         onSome: (draft) => (
@@ -195,10 +216,6 @@ export const TrainingScreen = () => {
         ),
       })}
       <UploadNotices saved={Option.getOrUndefined(finished)} />
-      <RecoveryBanner today={today} adjustable={Option.isNone(active)} />
-      <DraftsNotice
-        onOpenDraft={(draftId) => navigation.navigate("WorkoutDraftReview", { draftId })}
-      />
       <SavedPlanNote />
       <Loaded result={catalog} onRetry={retryCatalog} placeholder={<TrainingSkeleton />}>
         {(list) => <TrainingHome today={today} catalog={list} onStart={start} />}

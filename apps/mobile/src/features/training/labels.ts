@@ -156,6 +156,19 @@ export const setCountText = (count: number): string =>
     many: m.training_sets_many,
   });
 
+export const draftIssuesLabel = (count: number): string =>
+  plural(count, {
+    one: m.training_draft_to_check_one,
+    few: m.training_draft_to_check_many,
+    many: m.training_draft_to_check_many,
+  });
+
+export const workingSetsOf = (session: StrengthSession): number =>
+  session.exercises.reduce(
+    (sum, exercise) => sum + exercise.sets.filter((set) => set.kind === "working").length,
+    0,
+  );
+
 const SECONDS_PER_MINUTE = 60;
 
 const MINUTES_PER_HOUR = 60;

@@ -20,7 +20,8 @@ import {
   removePendingSession,
   showsSavedPlan,
 } from "../api/training-storage.atoms.ts";
-import { dayLabel, plural, weekdayLabel } from "../labels.ts";
+import { sortDraftsNewestFirst } from "../calendar.ts";
+import { dayLabel, draftIssuesLabel, plural, weekdayLabel } from "../labels.ts";
 import { doneSetCount } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
 import { askToConfirm } from "./ask-to-confirm.ts";
@@ -76,16 +77,32 @@ export const ActiveWorkoutBanner = ({
   );
 };
 
-const draftText = ({ draftReview }: StrengthSession) => {
-  const issues = draftReview?.issues.length ?? 0;
+const SHOWN_DRAFT_DATES = 3;
 
-  return issues === 0
-    ? m.training_draft_ready()
-    : plural(issues, {
-        one: m.training_draft_issues_one,
-        few: m.training_draft_issues_few,
-        many: m.training_draft_issues_many,
-      });
+const inboxSubtitleOf = (sorted: ReadonlyArray<StrengthSession>) => {
+  const [first] = sorted;
+
+  if (first === undefined) return "";
+
+  if (sorted.length === 1) {
+    const issues = first.draftReview?.issues.length ?? 0;
+
+    return m.training_drafts_inbox_single({
+      day: weekdayLabel(first.day),
+      status: issues === 0 ? m.training_drafts_inbox_ready() : draftIssuesLabel(issues),
+    });
+  }
+
+  const shown = sorted
+    .slice(0, SHOWN_DRAFT_DATES)
+    .map(({ day }) => dayLabel(day))
+    .join(", ");
+
+  const rest = sorted.length - SHOWN_DRAFT_DATES;
+
+  return m.training_drafts_inbox_many_dates({
+    dates: rest > 0 ? `${shown} +${rest}` : shown,
+  });
 };
 
 export const DraftsNotice = ({
@@ -94,37 +111,56 @@ export const DraftsNotice = ({
   readonly onOpenDraft: (id: StrengthSessionId) => void;
 }) => {
   const drafts = Option.getOrUndefined(AsyncResult.value(useAtomValue(workoutDrafts))) ?? [];
+  const sorted = sortDraftsNewestFirst(drafts);
+  const [first] = sorted;
 
-  if (drafts.length === 0) return undefined;
+  if (first === undefined) return undefined;
+
+  const title = plural(sorted.length, {
+    one: m.training_drafts_inbox_one,
+    few: m.training_drafts_inbox_few,
+    many: m.training_drafts_inbox_many,
+  });
+
+  const subtitle = inboxSubtitleOf(sorted);
 
   return (
-    <Glass radius={20} className="px-4 py-1.5">
-      {drafts.map((draft) => (
-        <Pressable
-          key={draft.id}
-          className="min-h-12 flex-row items-center gap-3 active:opacity-70"
-          onPress={() => onOpenDraft(draft.id)}
-          accessibilityRole="button"
-          accessibilityLabel={`${draftText(draft)}, ${weekdayLabel(draft.day)}`}
-          testID={`training-draft-${draft.id}`}
+    <Pressable
+      className="active:opacity-75"
+      onPress={() => onOpenDraft(first.id)}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${subtitle}`}
+      testID="training-drafts-inbox"
+    >
+      <Glass radius={20} className="min-h-14 flex-row items-center gap-3 px-3.5 py-2.5">
+        <View
+          className="size-9 items-center justify-center rounded-[14px]"
+          style={{ backgroundColor: "rgba(251, 191, 36, 0.24)" }}
         >
-          <Icon name="wristwatch" color={palette.inkOnHaze} size={20} />
-          <View className="flex-1">
-            <Typography
-              variant="label"
-              className="text-ink-on-haze"
-              testID={`training-draft-${draft.id}-title`}
-            >
-              {draftText(draft)}
-            </Typography>
-            <Typography variant="caption" numeric className="text-ink-on-haze opacity-90">
-              {weekdayLabel(draft.day)}
-            </Typography>
-          </View>
-          <Icon name="forward" color={palette.inkOnHaze} size={14} />
-        </Pressable>
-      ))}
-    </Glass>
+          <Icon name="wristwatch" color={palette.inkOnHaze} size={18} />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Typography
+            variant="label"
+            numeric
+            className="text-ink-on-haze"
+            testID="training-drafts-inbox-title"
+          >
+            {title}
+          </Typography>
+          <Typography
+            variant="caption"
+            numeric
+            className="text-ink-on-haze opacity-90"
+            numberOfLines={1}
+            testID="training-drafts-inbox-subtitle"
+          >
+            {subtitle}
+          </Typography>
+        </View>
+        <Icon name="forward" color={palette.inkOnHaze} size={14} />
+      </Glass>
+    </Pressable>
   );
 };
 

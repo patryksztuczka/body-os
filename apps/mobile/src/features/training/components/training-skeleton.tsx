@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -6,6 +7,8 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { Skeleton } from "../../../shared/ui/skeleton.tsx";
 
 const PILL = 999;
+
+const DAYS_PER_WEEK = 7;
 
 const Loading = ({
   testID,
@@ -27,11 +30,19 @@ const TitleWithCaption = () => (
 );
 
 const CalendarCardSkeleton = () => (
-  <Card className="gap-2 px-4 pt-4 pb-3">
-    <Skeleton height={44} width="100%" radius={PILL} />
-    <Skeleton height={16} width="100%" />
-    <Skeleton height={52} width="100%" radius={14} />
-  </Card>
+  <View className="gap-2.5">
+    <View className="h-11 flex-row items-center justify-between">
+      <Skeleton height={20} width={140} tone="haze" />
+      <Skeleton height={32} width={88} radius={PILL} tone="haze" />
+    </View>
+    <View className="flex-row items-center gap-1.5">
+      {Arr.makeBy(DAYS_PER_WEEK, (index) => (
+        <View key={index} className="flex-1">
+          <Skeleton height={72} width="100%" radius={20} tone="haze" />
+        </View>
+      ))}
+    </View>
+  </View>
 );
 
 const PlannedWorkoutCardSkeleton = () => (
@@ -45,16 +56,7 @@ const PlannedWorkoutCardSkeleton = () => (
 );
 
 const WeeklyVolumeCardSkeleton = () => (
-  <View className="gap-4">
-    <Card>
-      <TitleWithCaption />
-      <Skeleton height={17} width="75%" />
-    </Card>
-    <Card className="gap-2">
-      <Skeleton height={26} width="50%" />
-      <Skeleton height={17} width="70%" />
-    </Card>
-  </View>
+  <Skeleton height={48} width="100%" radius={20} tone="haze" />
 );
 
 const TemplateCardSkeleton = () => (

@@ -13,16 +13,17 @@ import { useNavigation } from "@react-navigation/native";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card, HeroCard } from "../../../shared/ui/card.tsx";
+import { Glass } from "../../../shared/ui/glass.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { longDayLabel } from "../calendar.ts";
-import { exerciseNameOf, plural, sessionTitle } from "../labels.ts";
+import { longDayLabel, sortDraftsNewestFirst } from "../calendar.ts";
+import { draftIssuesLabel, exerciseNameOf, sessionTitle, weekdayLabel } from "../labels.ts";
 import { sessionNoteOf } from "../session-draft.ts";
 import {
   addEditedExercise,
@@ -34,6 +35,7 @@ import {
   skippedExercisesOf,
 } from "../session-edit.ts";
 import type { EditedExercise } from "../session-edit.ts";
+import { askToDiscardChanges } from "./ask-to-confirm.ts";
 import { ConfirmAction } from "./confirm-action.tsx";
 import { ConfirmationSummary } from "./confirmation-summary.tsx";
 import { Badge } from "./controls.tsx";
@@ -49,10 +51,71 @@ import { useUnsavedGuard } from "./use-unsaved-guard.ts";
 
 const TEST_ID = "training-draft-review";
 
+const styles = StyleSheet.create({
+  numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
+  queue: { gap: 8 },
+});
+
 const SectionTitle = ({ children }: { readonly children: string }) => (
   <Typography variant="title" accessibilityRole="header" className="pt-1 text-ink-on-haze">
     {children}
   </Typography>
+);
+
+const DraftQueue = ({
+  drafts,
+  activeId,
+  onSelect,
+}: {
+  readonly drafts: ReadonlyArray<StrengthSession>;
+  readonly activeId: StrengthSessionId;
+  readonly onSelect: (draft: StrengthSession) => void;
+}) => (
+  <ScrollView
+    horizontal
+    showsHorizontalScrollIndicator={false}
+    contentContainerStyle={styles.queue}
+    accessibilityRole="tablist"
+    accessibilityLabel={m.training_draft_queue_label()}
+    testID="training-draft-queue"
+  >
+    {drafts.map((item) => {
+      const active = item.id === activeId;
+      const label = weekdayLabel(item.day);
+
+      return (
+        <Pressable
+          key={item.id}
+          className="min-h-11 justify-center active:opacity-80"
+          onPress={() => onSelect(item)}
+          accessibilityRole="tab"
+          accessibilityLabel={label}
+          aria-selected={active}
+          testID={`training-draft-queue-${item.id}`}
+        >
+          {active ? (
+            <View className="h-9 items-center justify-center rounded-full bg-surface-card px-3.5">
+              <Text
+                className="font-sans-medium text-[13px] leading-4 text-ink-primary"
+                style={styles.numeric}
+              >
+                {label}
+              </Text>
+            </View>
+          ) : (
+            <Glass radius={999} className="h-9 items-center justify-center px-3.5">
+              <Text
+                className="font-sans-medium text-[13px] leading-4 text-ink-on-haze"
+                style={styles.numeric}
+              >
+                {label}
+              </Text>
+            </Glass>
+          )}
+        </Pressable>
+      );
+    })}
+  </ScrollView>
 );
 
 const SummaryCard = ({
@@ -75,15 +138,7 @@ const SummaryCard = ({
       <View className="flex-row flex-wrap gap-1.5">
         <Badge tone="quiet" label={m.training_draft_from_watch()} testID={`${TEST_ID}-source`} />
         {issues === 0 ? undefined : (
-          <Badge
-            tone="watch"
-            label={plural(issues, {
-              one: m.training_draft_to_check_one,
-              few: m.training_draft_to_check_many,
-              many: m.training_draft_to_check_many,
-            })}
-            testID={`${TEST_ID}-issues`}
-          />
+          <Badge tone="watch" label={draftIssuesLabel(issues)} testID={`${TEST_ID}-issues`} />
         )}
       </View>
       {issues === 0 ? (
@@ -132,13 +187,21 @@ type DraftReviewProps = {
   readonly draft: StrengthSession;
   readonly catalog: ReadonlyArray<Exercise>;
   readonly onConfirmed: (confirmation: WorkoutConfirmation) => void;
+  readonly onDiscarded: (leave: () => void) => void;
+  readonly onUnsavedChange: (unsaved: boolean) => void;
 };
 
 type DraftPicking =
   | { readonly kind: "exercise"; readonly key: number }
   | { readonly kind: "set"; readonly exerciseKey: number; readonly setKey: number };
 
-const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
+const DraftReview = ({
+  draft,
+  catalog,
+  onConfirmed,
+  onDiscarded,
+  onUnsavedChange,
+}: DraftReviewProps) => {
   const haptics = useHaptics();
   const [confirming, confirm] = useAtom(confirmWorkoutDraft, { mode: "promiseExit" });
   const [savingDraft, saveDraft] = useAtom(updateWorkoutDraft, { mode: "promiseExit" });
@@ -150,10 +213,15 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
 
   const [skippedAtFirst] = useState(() => skippedExercisesOf(draft));
   const [skipped, setSkipped] = useState(skippedAtFirst);
-  const { leave } = useUnsavedGuard(isChanged || skipped.length < skippedAtFirst.length);
+  const unsaved = isChanged || skipped.length < skippedAtFirst.length;
+  const { leave } = useUnsavedGuard(unsaved);
   const [picking, setPicking] = useState<DraftPicking | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const busy = confirming.waiting || savingDraft.waiting || discarding.waiting;
+
+  useEffect(() => {
+    onUnsavedChange(unsaved);
+  }, [onUnsavedChange, unsaved]);
 
   const issues = edit.exercises.reduce(
     (count, exercise) => count + exerciseIssueCount(exercise),
@@ -232,7 +300,7 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
     }
 
     haptics.success();
-    leave();
+    onDiscarded(leave);
   };
 
   const cardOf = (exercise: EditedExercise) => {
@@ -376,18 +444,51 @@ type WorkoutDraftReviewScreenProps = StaticScreenProps<{ readonly draftId: Stren
 
 export const WorkoutDraftReviewScreen = ({ route }: WorkoutDraftReviewScreenProps) => {
   const navigation = useNavigation();
+  const haptics = useHaptics();
   const catalog = useAtomValue(exercises);
   const retryCatalog = useAtomRefresh(exercises);
   const drafts = useAtomValue(workoutDrafts);
   const retryDrafts = useAtomRefresh(workoutDrafts);
+  const [activeId, setActiveId] = useState<StrengthSessionId>(route.params.draftId);
   const [opened, setOpened] = useState<StrengthSession | undefined>(undefined);
   const [confirmation, setConfirmation] = useState<WorkoutConfirmation | undefined>(undefined);
+  const [hasUnsaved, setHasUnsaved] = useState(false);
 
-  const listed = Option.getOrUndefined(AsyncResult.value(drafts))?.find(
-    ({ id }) => id === route.params.draftId,
+  const sortedDrafts = sortDraftsNewestFirst(
+    Option.getOrUndefined(AsyncResult.value(drafts)) ?? [],
   );
 
-  if (opened === undefined && listed !== undefined) setOpened(listed);
+  const listed = sortedDrafts.find(({ id }) => id === activeId);
+
+  if (opened?.id !== activeId && listed !== undefined) setOpened(listed);
+
+  const openDraft = (next: StrengthSession) => {
+    setConfirmation(undefined);
+    setHasUnsaved(false);
+    setActiveId(next.id);
+    setOpened(next);
+  };
+
+  const switchTo = (next: StrengthSession) => {
+    if (next.id === activeId) return;
+
+    haptics.selection();
+
+    if (hasUnsaved) {
+      askToDiscardChanges(() => openDraft(next));
+
+      return;
+    }
+
+    openDraft(next);
+  };
+
+  const remaining =
+    confirmation === undefined
+      ? []
+      : sortedDrafts.filter(({ id }) => id !== confirmation.strengthSession.id);
+
+  const [nextDraft] = remaining;
 
   return (
     <DetailLayout testID={TEST_ID}>
@@ -398,6 +499,9 @@ export const WorkoutDraftReviewScreen = ({ route }: WorkoutDraftReviewScreenProp
       >
         {confirmation === undefined ? m.training_draft_title() : m.training_confirmation_title()}
       </Typography>
+      {confirmation === undefined && sortedDrafts.length > 1 ? (
+        <DraftQueue drafts={sortedDrafts} activeId={activeId} onSelect={switchTo} />
+      ) : undefined}
       <Loaded result={catalog} onRetry={retryCatalog} placeholder={<PlannedWorkoutSkeleton />}>
         {(known) =>
           confirmation === undefined ? (
@@ -405,7 +509,22 @@ export const WorkoutDraftReviewScreen = ({ route }: WorkoutDraftReviewScreenProp
               {() => {
                 if (opened !== undefined) {
                   return (
-                    <DraftReview draft={opened} catalog={known} onConfirmed={setConfirmation} />
+                    <DraftReview
+                      key={opened.id}
+                      draft={opened}
+                      catalog={known}
+                      onConfirmed={(result) => {
+                        setHasUnsaved(false);
+                        setConfirmation(result);
+                      }}
+                      onDiscarded={(leave) => {
+                        const next = sortedDrafts.find(({ id }) => id !== opened.id);
+
+                        if (next !== undefined) openDraft(next);
+                        else leave();
+                      }}
+                      onUnsavedChange={setHasUnsaved}
+                    />
                   );
                 }
 
@@ -422,6 +541,8 @@ export const WorkoutDraftReviewScreen = ({ route }: WorkoutDraftReviewScreenProp
             <ConfirmationSummary
               confirmation={confirmation}
               catalog={known}
+              remainingDrafts={remaining.length}
+              onNextDraft={nextDraft === undefined ? undefined : () => openDraft(nextDraft)}
               onDone={() => navigation.goBack()}
             />
           )

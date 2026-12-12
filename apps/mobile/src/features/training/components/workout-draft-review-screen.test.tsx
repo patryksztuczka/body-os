@@ -69,7 +69,7 @@ const open = async (memory: Pick<ReturnType<typeof trainingInMemory>, "training"
   const { felt, haptics } = recordingHaptics();
 
   renderWithHaptics(<Training />, clientsWith({}, noDiagnostics, memory.training), haptics);
-  await tap(`training-draft-${draft.id}`);
+  await tap("training-drafts-inbox");
   await screen.findByTestId(`${ID}-title`);
 
   return felt;
@@ -188,7 +188,7 @@ describe("WorkoutDraftReviewScreen", () => {
 
     await tap("training-confirmation-done");
     await waitFor(() => expect(screen.queryByTestId("training-confirmation")).toBeNull());
-    expect(screen.queryByTestId(`training-draft-${draft.id}`)).toBeNull();
+    expect(screen.queryByTestId("training-drafts-inbox")).toBeNull();
   });
 
   it("clears the Perceived Exertion and removes a Set before confirming", async () => {
@@ -287,7 +287,7 @@ describe("WorkoutDraftReviewScreen", () => {
     await tap(`${ID}-discard-confirm`);
     expect(memory.removedSessions).toStrictEqual([draft.id]);
     await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
-    expect(screen.queryByTestId(`training-draft-${draft.id}`)).toBeNull();
+    expect(screen.queryByTestId("training-drafts-inbox")).toBeNull();
   });
 
   it("asks before Back drops the corrections, but not before they are made", async () => {
@@ -299,7 +299,7 @@ describe("WorkoutDraftReviewScreen", () => {
     await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
     expect(alerts.titles()).toStrictEqual([]);
 
-    await tap(`training-draft-${draft.id}`);
+    await tap("training-drafts-inbox");
     await tap(`${ID}-skipped-${squat.id}-ignore`);
     await tap(`${ID}-back`);
     await alerts.press("Edytuj dalej");
@@ -368,11 +368,136 @@ describe("WorkoutDraftReviewScreen", () => {
       },
     });
 
-    await tap(`training-draft-${draft.id}`);
+    await tap("training-drafts-inbox");
     await screen.findByTestId(`${ID}-title`);
     expect(textOf(`${ID}-issues`)).toBe("1 rzecz do sprawdzenia");
     expect(screen.getByTestId(`${ID}-exercise-2-set-2-load`)).toHaveProperty("value", "62,5");
     expect(screen.getByTestId(`${ID}-exercise-2-set-2-reps`)).toHaveProperty("value", "");
     expect(screen.queryByTestId(`${ID}-skipped-${squat.id}`)).toBeNull();
+  });
+
+  it("switches between queued drafts with the queue pills and asks before dropping unsaved edits", async () => {
+    const olderReady = strengthSessionOf("00000000-0000-4000-a000-000000000032", {
+      day: Day.make("2026-12-03"),
+      exercises: [{ exerciseId: bench.id, sets: benchOnWatch.sets }],
+      status: "draft",
+      source: "garmin",
+      titleSnapshot: WorkoutTitle.make("Nogi"),
+      draftReview: { detectedExercises: [benchOnWatch], issues: [] },
+    });
+
+    const alerts = recordingAlerts();
+
+    await open(trainingInMemory({ drafts: [olderReady, draft] }));
+
+    expect(textOf(`${ID}-title`)).toBe("Z planu: Góra A");
+    expect(
+      screen.getByTestId(`training-draft-queue-${draft.id}`).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(
+      screen.getByTestId(`training-draft-queue-${olderReady.id}`).getAttribute("aria-selected"),
+    ).toBe("false");
+
+    await tap(`training-draft-queue-${olderReady.id}`);
+    expect(textOf(`${ID}-title`)).toBe("Nogi");
+    expect(alerts.titles()).toStrictEqual([]);
+    expect(
+      screen.getByTestId(`training-draft-queue-${olderReady.id}`).getAttribute("aria-selected"),
+    ).toBe("true");
+
+    await tap(`${ID}-rpe-9`);
+    await tap(`training-draft-queue-${draft.id}`);
+    expect(alerts.titles()).toStrictEqual(["Odrzucić zmiany?"]);
+    await alerts.press("Edytuj dalej");
+    expect(textOf(`${ID}-title`)).toBe("Nogi");
+    expect(screen.getByTestId(`${ID}-rpe-9`).getAttribute("aria-checked")).toBe("true");
+
+    await tap(`training-draft-queue-${draft.id}`);
+    await alerts.press("Odrzuć zmiany");
+    expect(textOf(`${ID}-title`)).toBe("Z planu: Góra A");
+  });
+
+  it("advances to the next draft from the confirmation summary and finishes on the last draft", async () => {
+    const newerReady = strengthSessionOf("00000000-0000-4000-a000-000000000033", {
+      day: Day.make("2026-12-06"),
+      exercises: [{ exerciseId: bench.id, sets: benchOnWatch.sets }],
+      status: "draft",
+      source: "garmin",
+      titleSnapshot: WorkoutTitle.make("Góra A"),
+      draftReview: { detectedExercises: [benchOnWatch], issues: [] },
+    });
+
+    const olderReady = strengthSessionOf("00000000-0000-4000-a000-000000000034", {
+      day: Day.make("2026-12-04"),
+      exercises: [{ exerciseId: bench.id, sets: benchOnWatch.sets }],
+      status: "draft",
+      source: "garmin",
+      titleSnapshot: WorkoutTitle.make("Nogi"),
+      draftReview: { detectedExercises: [benchOnWatch], issues: [] },
+    });
+
+    const memory = trainingInMemory({ drafts: [olderReady, newerReady] });
+
+    await open(memory);
+    expect(textOf(`${ID}-title`)).toBe("Góra A");
+    await tap(`${ID}-confirm`);
+
+    expect(await screen.findByTestId("training-confirmation")).toBeTruthy();
+    expect(textOf("training-confirmation-next-draft")).toBe("Następny szkic (został 1)");
+    expect(screen.getByTestId("training-confirmation-done")).toBeTruthy();
+
+    await tap("training-confirmation-next-draft");
+    expect((await screen.findByTestId(`${ID}-title`)).textContent).toBe("Nogi");
+    expect(screen.queryByTestId("training-draft-queue")).toBeNull();
+
+    await tap(`${ID}-confirm`);
+    expect(await screen.findByTestId("training-confirmation")).toBeTruthy();
+    expect(screen.queryByTestId("training-confirmation-next-draft")).toBeNull();
+
+    await tap("training-confirmation-done");
+    await waitFor(() => expect(screen.queryByTestId("training-confirmation")).toBeNull());
+    expect(screen.queryByTestId("training-drafts-inbox")).toBeNull();
+    expect(memory.confirmed.map(({ id }) => id)).toStrictEqual([newerReady.id, olderReady.id]);
+  });
+
+  it("advances to the next draft on discard without firing unsaved alert and goes back on the last draft", async () => {
+    const newerReady = strengthSessionOf("00000000-0000-4000-a000-000000000035", {
+      day: Day.make("2026-12-06"),
+      exercises: [{ exerciseId: bench.id, sets: benchOnWatch.sets }],
+      status: "draft",
+      source: "garmin",
+      titleSnapshot: WorkoutTitle.make("Góra A"),
+      draftReview: { detectedExercises: [benchOnWatch], issues: [] },
+    });
+
+    const olderReady = strengthSessionOf("00000000-0000-4000-a000-000000000036", {
+      day: Day.make("2026-12-04"),
+      exercises: [{ exerciseId: bench.id, sets: benchOnWatch.sets }],
+      status: "draft",
+      source: "garmin",
+      titleSnapshot: WorkoutTitle.make("Nogi"),
+      draftReview: { detectedExercises: [benchOnWatch], issues: [] },
+    });
+
+    const memory = trainingInMemory({ drafts: [olderReady, newerReady] });
+    const alerts = recordingAlerts();
+
+    await open(memory);
+    expect(textOf(`${ID}-title`)).toBe("Góra A");
+    await tap(`${ID}-rpe-4`);
+    await tap(`${ID}-discard`);
+    await tap(`${ID}-discard-confirm`);
+
+    expect((await screen.findByTestId(`${ID}-title`)).textContent).toBe("Nogi");
+    expect(alerts.titles()).toStrictEqual([]);
+
+    await tap(`${ID}-rpe-5`);
+    await tap(`${ID}-discard`);
+    await tap(`${ID}-discard-confirm`);
+
+    await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
+    expect(screen.queryByTestId("training-drafts-inbox")).toBeNull();
+    expect(memory.removedSessions).toStrictEqual([newerReady.id, olderReady.id]);
+    expect(alerts.titles()).toStrictEqual([]);
   });
 });

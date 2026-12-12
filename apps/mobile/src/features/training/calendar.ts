@@ -2,7 +2,7 @@ import { Day } from "@body-os/domain/telemetry/day";
 import type { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import type { StrengthSession } from "@body-os/domain/training/strength-session";
 import type { TrainingLoad } from "@body-os/domain/training/training-load";
-import { Array as Arr, DateTime } from "effect";
+import { Array as Arr, DateTime, Order } from "effect";
 
 const LOCALE = "pl-PL";
 
@@ -58,6 +58,22 @@ export const monthRangeOf = (day: Day) => {
 };
 
 export const weekdayInitials = (day: Day): string => formatted(day, { weekday: "short" });
+
+export const weekdayShort = (day: Day): string => weekdayInitials(day).replace(/\.$/, "");
+
+const byDraftNewestFirst = Order.combineAll<StrengthSession>([
+  Order.flip(Order.mapInput(Order.String, ({ day }: StrengthSession) => day)),
+  Order.flip(
+    Order.mapInput(Order.Number, ({ loggedAt }: StrengthSession) =>
+      DateTime.toEpochMillis(loggedAt),
+    ),
+  ),
+  Order.flip(Order.mapInput(Order.String, ({ id }: StrengthSession) => id)),
+]);
+
+export const sortDraftsNewestFirst = (
+  drafts: ReadonlyArray<StrengthSession>,
+): ReadonlyArray<StrengthSession> => Arr.sort(drafts, byDraftNewestFirst);
 
 export const longDayLabel = (day: Day): string =>
   capitalised(formatted(day, { weekday: "long", day: "numeric", month: "long" }));

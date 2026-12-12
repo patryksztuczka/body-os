@@ -7,18 +7,12 @@ import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
-import { sessionTitle, weekdayLabel } from "../labels.ts";
+import { sessionTitle, weekdayLabel, workingSetsOf } from "../labels.ts";
 import { Badge } from "./controls.tsx";
 
 const RECENT_SESSIONS = 5;
 
 export type OpenSession = (id: StrengthSessionId) => void;
-
-const workingSetsOf = (session: StrengthSession) =>
-  session.exercises.reduce(
-    (sum, exercise) => sum + exercise.sets.filter((set) => set.kind === "working").length,
-    0,
-  );
 
 const SessionSummary = ({
   session,

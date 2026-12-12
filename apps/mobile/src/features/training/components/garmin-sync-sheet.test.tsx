@@ -86,7 +86,8 @@ describe("GarminSyncSheet", () => {
     await tap("training-sync-pull");
     expect(memory.pulled).toStrictEqual([{ day: today }]);
     expect(textOf("training-sync-notice")).toBe("Pobrano 1 szkic z zegarka");
-    expect(await screen.findByTestId(`training-draft-${draft.id}`)).toBeTruthy();
+    expect(await screen.findByTestId("training-drafts-inbox")).toBeTruthy();
+    expect(textOf("training-sync-draft-count")).toBe("1");
   });
 
   it("tells an empty plan from a plan that is already on the watch", async () => {

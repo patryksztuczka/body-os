@@ -1,8 +1,9 @@
-import { RecurrenceGroupId } from "@body-os/domain/training/planned-workout";
+import { RecurrenceGroupId, WorkoutTitle } from "@body-os/domain/training/planned-workout";
 import type { PlannedWorkout } from "@body-os/domain/training/planned-workout";
+import { DraftIssue } from "@body-os/domain/training/strength-session";
 import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { WorkoutSyncAuthError } from "@body-os/domain/training/training.errors";
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -346,5 +347,141 @@ describe("CalendarTab", () => {
     await tap("training-day-actions-submit");
     expect(memory.removed).toStrictEqual([{ id: workout.id, scope: "single" }]);
     expect(await screen.findByTestId("training-day-empty")).toBeTruthy();
+  });
+
+  it("shows a DayDraftCard on a day with a watch draft and opens WorkoutDraftReview", async () => {
+    const yesterday = shiftDay(today, -1);
+
+    const draftToday = strengthSessionOf("00000000-0000-4000-a000-000000000051", {
+      day: today,
+      exercises: [],
+      status: "draft",
+      source: "garmin",
+      titleSnapshot: WorkoutTitle.make("Góra A"),
+      draftReview: {
+        detectedExercises: [
+          {
+            position: 0,
+            garminCategory: null,
+            garminExerciseName: null,
+            exerciseId: bench.id,
+            sets: [
+              { kind: "working", load: 80, reps: 8, rir: null },
+              { kind: "working", load: 0, reps: 8, rir: null },
+            ],
+          },
+        ],
+        issues: [DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: 2 })],
+      },
+    });
+
+    const draftReady = strengthSessionOf("00000000-0000-4000-a000-000000000052", {
+      day: yesterday,
+      exercises: [],
+      status: "draft",
+      source: "garmin",
+      draftReview: {
+        detectedExercises: [
+          {
+            position: 0,
+            garminCategory: null,
+            garminExerciseName: null,
+            exerciseId: squat.id,
+            sets: [{ kind: "working", load: 100, reps: 5, rir: null }],
+          },
+        ],
+        issues: [],
+      },
+    });
+
+    renderCalendar(trainingInMemory({ drafts: [draftToday, draftReady] }));
+
+    const draftCard = await screen.findByTestId(`training-day-draft-${draftToday.id}`);
+
+    expect(screen.queryByTestId("training-day-empty")).toBeNull();
+    expect(textOf(`training-day-draft-${draftToday.id}-title`)).toBe("Góra A");
+    expect(within(draftCard).getByText("1 rzecz do sprawdzenia")).toBeTruthy();
+    expect(within(draftCard).getByText("Ćwiczenia: 1 · Serie: 2")).toBeTruthy();
+    expect(screen.getByTestId(`training-day-${today}-draft`)).toBeTruthy();
+
+    await tap(`training-day-draft-${draftToday.id}-open`);
+    expect((await screen.findByTestId("training-draft-review-title")).textContent).toBe("Góra A");
+    await tap("training-draft-review-back");
+
+    await tap(`training-day-${yesterday}`);
+
+    const readyCard = await screen.findByTestId(`training-day-draft-${draftReady.id}`);
+
+    expect(within(readyCard).getByText("Gotowy do potwierdzenia")).toBeTruthy();
+  });
+
+  it("shows a DaySessionCard for a confirmed session, avoids duplicating linked planned workouts, and opens detail", async () => {
+    const linked = strengthSessionOf("00000000-0000-4000-a000-000000000061", {
+      day: today,
+      titleSnapshot: WorkoutTitle.make("Góra A"),
+      plannedWorkoutId: workout.id,
+      exercises: [{ exerciseId: bench.id, sets: [{ kind: "working", load: 80, reps: 8, rir: 2 }] }],
+    });
+
+    const completed = plannedWorkoutOf(workout.id, {
+      day: today,
+      title: "Góra A",
+      status: "completed",
+      exercises: [{ ...benchTarget, suggestedLoadKg: 82.5 }],
+    });
+
+    renderCalendar(trainingInMemory({ plannedWorkouts: [completed], sessions: [linked] }));
+
+    expect(await screen.findByTestId(`training-planned-${completed.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`training-day-session-${linked.id}`)).toBeNull();
+    cleanup();
+
+    renderCalendar(trainingInMemory({ sessions: [benchAt80] }));
+
+    const sessionCard = await screen.findByTestId(`training-day-session-${benchAt80.id}`);
+
+    expect(screen.queryByTestId("training-day-empty")).toBeNull();
+    expect(textOf(`training-day-session-${benchAt80.id}-title`)).toBe("Góra A");
+    expect(within(sessionCard).getByText("Zrobiony")).toBeTruthy();
+    expect(within(sessionCard).getByText("RPE 8")).toBeTruthy();
+    expect(within(sessionCard).getByText("Ćwiczenia: 1 · Serie robocze: 1")).toBeTruthy();
+
+    await tap(`training-day-session-${benchAt80.id}-open`);
+    expect((await screen.findByTestId("training-session-detail-title")).textContent).toBe("Góra A");
+  });
+
+  it("hides RecentSessionsCard on an empty week and links the empty volume strip to pending drafts", async () => {
+    renderCalendar(trainingInMemory());
+
+    expect((await screen.findByTestId("training-volume-empty")).textContent).toBe(
+      "W tym tygodniu nie ma jeszcze serii roboczych.",
+    );
+    expect(screen.queryByTestId("training-recent")).toBeNull();
+    expect(screen.queryByTestId("training-week-empty-drafts")).toBeNull();
+    cleanup();
+
+    const older = strengthSessionOf("00000000-0000-4000-a000-000000000071", {
+      day: shiftDay(today, -3),
+      exercises: [],
+      status: "draft",
+      titleSnapshot: WorkoutTitle.make("Nogi"),
+    });
+
+    const newer = strengthSessionOf("00000000-0000-4000-a000-000000000072", {
+      day: shiftDay(today, -1),
+      exercises: [],
+      status: "draft",
+      titleSnapshot: WorkoutTitle.make("Góra B"),
+    });
+
+    renderCalendar(trainingInMemory({ drafts: [older, newer] }));
+
+    expect((await screen.findByTestId("training-volume-empty")).textContent).toBe(
+      "Ten tydzień: 0 potwierdzonych serii · czekają 2 szkice",
+    );
+    expect(screen.queryByTestId("training-recent")).toBeNull();
+
+    await tap("training-week-empty-drafts");
+    expect((await screen.findByTestId("training-draft-review-title")).textContent).toBe("Góra B");
   });
 });

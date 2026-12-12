@@ -8,7 +8,7 @@ import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
@@ -19,11 +19,9 @@ import { Typography } from "../../../shared/ui/typography.tsx";
 import { RecoverySignal, recoverySignalOf } from "../recovery.ts";
 import { failureReason } from "./training-failure.ts";
 
-type Tone = "quiet" | "ok" | "watch" | "alert";
+type DepressedTone = "watch" | "alert";
 
-const dotClassName: Record<Tone, string> = {
-  quiet: "bg-ink-on-haze opacity-60",
-  ok: "bg-status-ok",
+const dotClassName: Record<DepressedTone, string> = {
   watch: "bg-status-watch",
   alert: "bg-status-alert",
 };
@@ -34,7 +32,7 @@ const Banner = ({
   lines,
   children,
 }: {
-  readonly tone: Tone;
+  readonly tone: DepressedTone;
   readonly title: string;
   readonly lines: ReadonlyArray<string>;
   readonly children?: ReactNode;
@@ -57,21 +55,33 @@ const Banner = ({
   </Glass>
 );
 
+const QuietSignal = ({
+  dotClass,
+  testID,
+  children,
+}: {
+  readonly dotClass: string;
+  readonly testID: string;
+  readonly children: ReactNode;
+}) => (
+  <View className="-mt-2 flex-row items-start gap-2" testID={testID}>
+    <View className={cn("mt-1.5 size-2 rounded-full", dotClass)} />
+    <Typography variant="caption" className="flex-1 text-ink-on-haze opacity-90" numberOfLines={2}>
+      {children}
+    </Typography>
+  </View>
+);
+
 const BannerPlaceholder = () => (
-  <Glass radius={20} className="px-4 py-3">
-    <View
-      className="flex-row items-start gap-3"
-      accessible
-      accessibilityLabel={m.training_loading()}
-      testID="training-recovery-loading"
-    >
-      <Skeleton height={10} width={10} radius={999} tone="haze" className="mt-1.5" />
-      <View className="flex-1 gap-0.5">
-        <Skeleton height={20} width="55%" tone="haze" />
-        <Skeleton height={17} width="85%" tone="haze" />
-      </View>
-    </View>
-  </Glass>
+  <View
+    className="-mt-2 flex-row items-center gap-2"
+    accessible
+    accessibilityLabel={m.training_loading()}
+    testID="training-recovery-loading"
+  >
+    <Skeleton height={8} width={8} radius={999} tone="haze" />
+    <Skeleton height={17} width="65%" tone="haze" />
+  </View>
 );
 
 const PlanAdjustment = ({ today }: { readonly today: Day }) => {
@@ -138,13 +148,18 @@ export const RecoveryBanner = ({ today, adjustable }: RecoveryBannerProps) => {
     onSome: (cockpit) =>
       RecoverySignal.$match(recoverySignalOf(cockpit), {
         NoTelemetry: () => (
-          <Banner
-            tone="quiet"
-            title={m.training_recovery_label()}
-            lines={[m.training_recovery_no_telemetry()]}
-          />
+          <QuietSignal dotClass="bg-ink-on-haze opacity-60" testID="training-recovery-quiet">
+            {m.training_recovery_no_telemetry()}
+          </QuietSignal>
         ),
-        Normal: ({ headline, verdict }) => <Banner tone="ok" title={headline} lines={[verdict]} />,
+        Normal: ({ headline, verdict }) => (
+          <QuietSignal dotClass="bg-status-ok" testID="training-recovery-ok">
+            <Text className="font-sans-medium text-ink-on-haze" testID="training-recovery-title">
+              {headline}
+            </Text>
+            {` · ${verdict}`}
+          </QuietSignal>
+        ),
         Depressed: ({ severity, headline, recommendation }) => (
           <Banner
             tone={severity}

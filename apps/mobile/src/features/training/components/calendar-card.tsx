@@ -6,6 +6,9 @@ import { Pressable, Text, View } from "react-native";
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { Glass } from "../../../shared/ui/glass.tsx";
+import { Icon } from "../../../shared/ui/icon.tsx";
+import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
   dayNumber,
@@ -16,6 +19,7 @@ import {
   shiftDay,
   shiftMonth,
   weekdayInitials,
+  weekdayShort,
   weekOf,
 } from "../calendar.ts";
 import type { DayMark } from "../calendar.ts";
@@ -33,6 +37,13 @@ const markColor: Record<DayMark, string> = {
   waiting: "bg-ink-secondary",
 };
 
+const hazeMarkColor: Record<DayMark, string> = {
+  confirmed: "#6ee7b7",
+  draft: "#fbbf24",
+  synced: "#93c5fd",
+  waiting: "rgba(255, 255, 255, 0.78)",
+};
+
 const markLabel: Record<DayMark, () => string> = {
   confirmed: m.training_mark_confirmed,
   draft: m.training_mark_draft,
@@ -41,6 +52,8 @@ const markLabel: Record<DayMark, () => string> = {
 };
 
 const nothing: ReadonlySet<DayMark> = new Set();
+
+const selectedTileShadow = { boxShadow: "0 12px 24px -14px rgba(28, 42, 110, 0.5)" };
 
 type DayCellProps = {
   readonly day: Day;
@@ -96,6 +109,87 @@ const DayCell = ({ day, today, selected, dimmed, marks, onSelect }: DayCellProps
   );
 };
 
+type WeekTileProps = {
+  readonly day: Day;
+  readonly today: Day;
+  readonly selected: boolean;
+  readonly marks: ReadonlySet<DayMark>;
+  readonly onSelect: () => void;
+};
+
+const WeekTileFace = ({
+  day,
+  isToday,
+  selected,
+  shown,
+}: {
+  readonly day: Day;
+  readonly isToday: boolean;
+  readonly selected: boolean;
+  readonly shown: ReadonlyArray<DayMark>;
+}) => (
+  <View className="flex-1 items-center justify-between px-0.5 pt-2 pb-2.5">
+    <Typography
+      variant="caption"
+      numberOfLines={1}
+      className={cn(
+        "text-[11px] leading-4",
+        selected ? "text-ink-secondary" : "text-ink-on-haze opacity-85",
+      )}
+    >
+      {weekdayShort(day)}
+    </Typography>
+    <Typography
+      variant="title"
+      numeric
+      className={
+        selected
+          ? "text-[20px] leading-6"
+          : cn("text-[18px] leading-6 text-ink-on-haze", isToday ? "font-serif-medium" : undefined)
+      }
+    >
+      {dayNumber(day)}
+    </Typography>
+    <View className="h-1.5 flex-row items-center justify-center gap-1">
+      {shown.map((mark) => (
+        <View
+          key={mark}
+          className={cn("size-1.5 rounded-full", selected ? markColor[mark] : undefined)}
+          style={selected ? undefined : { backgroundColor: hazeMarkColor[mark] }}
+          testID={`training-day-${day}-${mark}`}
+        />
+      ))}
+    </View>
+  </View>
+);
+
+const WeekTile = ({ day, today, selected, marks, onSelect }: WeekTileProps) => {
+  const shown = MARKS.filter((mark) => marks.has(mark));
+  const isToday = day === today;
+  const face = <WeekTileFace day={day} isToday={isToday} selected={selected} shown={shown} />;
+
+  return (
+    <Pressable
+      className="flex-1 active:opacity-80"
+      onPress={onSelect}
+      accessibilityRole="button"
+      accessibilityLabel={[longDayLabel(day), ...shown.map((mark) => markLabel[mark]())].join(", ")}
+      aria-selected={selected}
+      testID={`training-day-${day}`}
+    >
+      {selected ? (
+        <View className="h-[72px] rounded-[20px] bg-surface-card" style={selectedTileShadow}>
+          {face}
+        </View>
+      ) : (
+        <Glass radius={20} className="h-[72px]">
+          {face}
+        </Glass>
+      )}
+    </Pressable>
+  );
+};
+
 type CalendarCardProps = {
   readonly today: Day;
   readonly selected: Day;
@@ -107,7 +201,6 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
   const haptics = useHaptics();
   const [expanded, setExpanded] = useState(false);
   const week = weekOf(selected);
-  const weeks = expanded ? monthOf(selected) : [week];
 
   const select = (day: Day) => {
     haptics.selection();
@@ -119,12 +212,95 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
       expanded ? shiftMonth(selected, direction) : shiftDay(selected, direction * DAYS_PER_WEEK),
     );
 
-  const title = expanded
-    ? monthTitle(selected)
-    : m.training_volume_week({
-        from: dayLabel(week[0] ?? selected),
-        to: dayLabel(week.at(-1) ?? selected),
-      });
+  const toggleExpanded = () => {
+    haptics.selection();
+    setExpanded((current) => !current);
+  };
+
+  if (!expanded) {
+    const title = m.training_volume_week({
+      from: dayLabel(week[0] ?? selected),
+      to: dayLabel(week.at(-1) ?? selected),
+    });
+
+    return (
+      <View className="gap-2.5" testID="training-calendar">
+        <View className="flex-row items-center gap-1">
+          <Pressable
+            className="-ml-2.5 size-11 items-center justify-center active:opacity-70"
+            onPress={() => shift(-1)}
+            accessibilityRole="button"
+            accessibilityLabel={m.training_calendar_previous_week()}
+            testID="training-calendar-previous"
+          >
+            <Icon name="back" color={palette.inkOnHaze} size={16} />
+          </Pressable>
+          <Typography
+            variant="label"
+            numeric
+            className="text-ink-on-haze"
+            testID="training-calendar-title"
+          >
+            {title}
+          </Typography>
+          <Pressable
+            className="size-11 items-center justify-center active:opacity-70"
+            onPress={() => shift(1)}
+            accessibilityRole="button"
+            accessibilityLabel={m.training_calendar_next_week()}
+            testID="training-calendar-next"
+          >
+            <Icon name="forward" color={palette.inkOnHaze} size={16} />
+          </Pressable>
+          <View className="flex-1" />
+          {selected === today ? undefined : (
+            <Pressable
+              className="min-h-11 justify-center active:opacity-75"
+              onPress={() => select(today)}
+              accessibilityRole="button"
+              accessibilityLabel={m.training_calendar_today()}
+              testID="training-calendar-today"
+            >
+              <Glass radius={999} className="h-8 items-center justify-center px-3">
+                <Text className="font-sans-medium text-[13px] leading-4 text-ink-on-haze">
+                  {m.training_calendar_today()}
+                </Text>
+              </Glass>
+            </Pressable>
+          )}
+          <Pressable
+            className="min-h-11 justify-center active:opacity-75"
+            onPress={toggleExpanded}
+            accessibilityRole="checkbox"
+            aria-checked={false}
+            accessibilityLabel={m.training_calendar_month()}
+            testID="training-calendar-month"
+          >
+            <Glass radius={999} className="h-8 flex-row items-center justify-center gap-1 px-3">
+              <Text className="font-sans-medium text-[13px] leading-4 text-ink-on-haze">
+                {m.training_calendar_month()}
+              </Text>
+              <Icon name="down" color={palette.inkOnHaze} size={12} />
+            </Glass>
+          </Pressable>
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          {week.map((day) => (
+            <WeekTile
+              key={day}
+              day={day}
+              today={today}
+              selected={day === selected}
+              marks={marks.get(day) ?? nothing}
+              onSelect={() => select(day)}
+            />
+          ))}
+        </View>
+      </View>
+    );
+  }
+
+  const weeks = monthOf(selected);
 
   return (
     <Card className="gap-2 px-4 pt-4 pb-3" testID="training-calendar">
@@ -133,9 +309,7 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
           <IconButton
             icon="back"
             onPress={() => shift(-1)}
-            accessibilityLabel={
-              expanded ? m.training_calendar_previous_month() : m.training_calendar_previous_week()
-            }
+            accessibilityLabel={m.training_calendar_previous_month()}
             tone="plain"
             testID="training-calendar-previous"
           />
@@ -146,14 +320,12 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
           className="flex-1 text-center"
           testID="training-calendar-title"
         >
-          {title}
+          {monthTitle(selected)}
         </Typography>
         <IconButton
           icon="forward"
           onPress={() => shift(1)}
-          accessibilityLabel={
-            expanded ? m.training_calendar_next_month() : m.training_calendar_next_week()
-          }
+          accessibilityLabel={m.training_calendar_next_month()}
           tone="plain"
           testID="training-calendar-next"
         />
@@ -162,7 +334,7 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
             <Chip
               label={m.training_calendar_today()}
               picked={false}
-              onPress={() => onSelect(today)}
+              onPress={() => select(today)}
               role="button"
               compact
               testID="training-calendar-today"
@@ -171,8 +343,8 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
         )}
         <Chip
           label={m.training_calendar_month()}
-          picked={expanded}
-          onPress={() => setExpanded(!expanded)}
+          picked
+          onPress={() => setExpanded(false)}
           role="checkbox"
           compact
           testID="training-calendar-month"
@@ -197,7 +369,7 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
                 day={day}
                 today={today}
                 selected={day === selected}
-                dimmed={expanded && !isSameMonth(day, selected)}
+                dimmed={!isSameMonth(day, selected)}
                 marks={marks.get(day) ?? nothing}
                 onSelect={() => select(day)}
               />
@@ -205,19 +377,17 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
           </View>
         ))}
       </View>
-      {expanded ? (
-        <View
-          className="flex-row flex-wrap gap-x-4 gap-y-1 px-1 pt-1"
-          testID="training-calendar-legend"
-        >
-          {MARKS.map((mark) => (
-            <View key={mark} className="flex-row items-center gap-1.5">
-              <View className={cn("size-1.5 rounded-full", markColor[mark])} />
-              <Typography variant="caption">{markLabel[mark]()}</Typography>
-            </View>
-          ))}
-        </View>
-      ) : undefined}
+      <View
+        className="flex-row flex-wrap gap-x-4 gap-y-1 px-1 pt-1"
+        testID="training-calendar-legend"
+      >
+        {MARKS.map((mark) => (
+          <View key={mark} className="flex-row items-center gap-1.5">
+            <View className={cn("size-1.5 rounded-full", markColor[mark])} />
+            <Typography variant="caption">{markLabel[mark]()}</Typography>
+          </View>
+        ))}
+      </View>
     </Card>
   );
 };

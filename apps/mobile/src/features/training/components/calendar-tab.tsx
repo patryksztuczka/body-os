@@ -2,25 +2,29 @@ import { plannedWorkouts, weekTrainingLoad, workoutDrafts } from "@body-os/clien
 import type { Day } from "@body-os/domain/telemetry/day";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import type { PlannedWorkout, PlannedWorkoutId } from "@body-os/domain/training/planned-workout";
-import type { StrengthSession } from "@body-os/domain/training/strength-session";
+import type { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import type { Template } from "@body-os/domain/training/template";
+import type { TrainingLoad } from "@body-os/domain/training/training-load";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { m } from "../../../paraglide/messages.js";
-import { QuietButton } from "../../../shared/ui/buttons.tsx";
-import { Card } from "../../../shared/ui/card.tsx";
-import { Typography } from "../../../shared/ui/typography.tsx";
-import { dayMarksOf, longDayLabel, monthRangeOf, weekStartOf } from "../calendar.ts";
-import { sessionFromPlannedWorkout } from "../session-draft.ts";
+import { dayMarksOf, monthRangeOf, sortDraftsNewestFirst, weekStartOf } from "../calendar.ts";
+import { adHocSession, sessionFromPlannedWorkout } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
-import { AdHocStart } from "./ad-hoc-start.tsx";
 import { CalendarCard } from "./calendar-card.tsx";
 import { DayActionsSheet } from "./day-actions-sheet.tsx";
+import {
+  DayDraftCard,
+  DaySecondaryActions,
+  DaySessionCard,
+  EmptyDayCard,
+  WeekEmptyNotice,
+} from "./day-cards.tsx";
 import { Loaded } from "./loaded.tsx";
+import { DraftsNotice } from "./notices.tsx";
 import { PlannedWorkoutCard } from "./planned-workout-card.tsx";
 import { RecentSessionsCard } from "./recent-sessions-card.tsx";
 import type { OpenSession } from "./recent-sessions-card.tsx";
@@ -32,6 +36,33 @@ const noWorkouts: ReadonlyArray<PlannedWorkout> = [];
 
 const noSessions: ReadonlyArray<StrengthSession> = [];
 
+const sessionsForDay = (
+  weekLoad: TrainingLoad | undefined,
+  monthLoad: TrainingLoad | undefined,
+  selectedDay: Day,
+  plannedOfDay: ReadonlyArray<PlannedWorkout>,
+): ReadonlyArray<StrengthSession> => {
+  const plannedIds = new Set(plannedOfDay.map(({ id }) => id));
+  const seen = new Set<StrengthSessionId>();
+  const result: Array<StrengthSession> = [];
+
+  for (const session of [
+    ...(weekLoad?.recentSessions ?? noSessions),
+    ...(monthLoad?.recentSessions ?? noSessions),
+  ]) {
+    if (session.status !== "confirmed" || session.day !== selectedDay) continue;
+
+    if (seen.has(session.id)) continue;
+
+    if (session.plannedWorkoutId !== null && plannedIds.has(session.plannedWorkoutId)) continue;
+
+    seen.add(session.id);
+    result.push(session);
+  }
+
+  return result;
+};
+
 type CalendarTabProps = {
   readonly today: Day;
   readonly selectedDay: Day;
@@ -41,6 +72,7 @@ type CalendarTabProps = {
   readonly onStart: (draft: SessionDraft) => void;
   readonly onPlan: (day: Day) => void;
   readonly onOpenSession: OpenSession;
+  readonly onOpenDraft: (draftId: StrengthSessionId) => void;
 };
 
 export const CalendarTab = ({
@@ -52,6 +84,7 @@ export const CalendarTab = ({
   onStart,
   onPlan,
   onOpenSession,
+  onOpenDraft,
 }: CalendarTabProps) => {
   const { from, to } = monthRangeOf(selectedDay);
   const range = plannedWorkouts(`${from}:${to}`);
@@ -60,18 +93,25 @@ export const CalendarTab = ({
   const monthLoad = useLastLoaded(useAtomValue(weekTrainingLoad(weekStartOf(to)))).value;
   const weekLoadAtom = weekTrainingLoad(weekStartOf(selectedDay));
   const weekLoad = useAtomValue(weekLoadAtom);
+  const knownWeekLoad = useLastLoaded(weekLoad).value;
   const retryLoad = useAtomRefresh(weekLoadAtom);
   const drafts = AsyncResult.getOrElse(useAtomValue(workoutDrafts), () => noSessions);
+  const sortedDrafts = sortDraftsNewestFirst(drafts);
   const known = useLastLoaded(planned).value ?? noWorkouts;
-  const hasPlan = known.some(({ day }) => day === selectedDay);
   const [acting, setActing] = useState<PlannedWorkoutId | undefined>(undefined);
+
+  const plannedUnavailable =
+    AsyncResult.isFailure(planned) && !planned.waiting && Option.isNone(AsyncResult.value(planned));
+
+  const startAdHoc = () => onStart(adHocSession(DateTime.nowUnsafe()));
 
   return (
     <View className="gap-4" testID="training-calendar-tab">
+      <DraftsNotice onOpenDraft={onOpenDraft} />
       <CalendarCard
         today={today}
         selected={selectedDay}
-        marks={dayMarksOf({ planned: known, load: monthLoad, drafts })}
+        marks={dayMarksOf({ planned: known, load: monthLoad ?? knownWeekLoad, drafts })}
         onSelect={onSelectDay}
       />
       <Loaded
@@ -81,11 +121,26 @@ export const CalendarTab = ({
         placeholder={<PlannedWorkoutSkeleton />}
       >
         {(workouts) => {
-          const ofDay = workouts.filter(({ day }) => day === selectedDay);
+          const plannedOfDay = workouts.filter(({ day }) => day === selectedDay);
+          const draftsOfDay = sortedDrafts.filter(({ day }) => day === selectedDay);
+          const sessionsOfDay = sessionsForDay(knownWeekLoad, monthLoad, selectedDay, plannedOfDay);
+
+          const isDayEmpty =
+            plannedOfDay.length === 0 && draftsOfDay.length === 0 && sessionsOfDay.length === 0;
+
+          if (isDayEmpty) {
+            return (
+              <EmptyDayCard
+                day={selectedDay}
+                onStart={startAdHoc}
+                onPlan={() => onPlan(selectedDay)}
+              />
+            );
+          }
 
           return (
             <>
-              {ofDay.map((workout) => (
+              {plannedOfDay.map((workout) => (
                 <PlannedWorkoutCard
                   key={workout.id}
                   workout={workout}
@@ -98,42 +153,55 @@ export const CalendarTab = ({
                   onOptions={() => setActing(workout.id)}
                 />
               ))}
-              {ofDay.length === 0 ? (
-                <Card className="gap-0.5" testID="training-day-empty">
-                  <Typography variant="title">{m.training_day_empty_title()}</Typography>
-                  <Typography variant="caption" numeric>
-                    {longDayLabel(selectedDay)}
-                  </Typography>
-                </Card>
-              ) : undefined}
+              {draftsOfDay.map((draft) => (
+                <DayDraftCard key={draft.id} draft={draft} onOpen={() => onOpenDraft(draft.id)} />
+              ))}
+              {sessionsOfDay.map((session) => (
+                <DaySessionCard
+                  key={session.id}
+                  session={session}
+                  templates={templates}
+                  onOpen={() => onOpenSession(session.id)}
+                />
+              ))}
+              <DaySecondaryActions
+                hasPlan={plannedOfDay.length > 0}
+                onPlan={() => onPlan(selectedDay)}
+                onStart={startAdHoc}
+              />
             </>
           );
         }}
       </Loaded>
-      <View className="flex-row gap-2" testID="training-day-actions">
-        <View className="flex-1">
-          <QuietButton
-            label={hasPlan ? m.training_day_plan_another() : m.training_day_plan()}
-            surface="card"
-            onPress={() => onPlan(selectedDay)}
-            testID="training-day-plan"
-          />
-        </View>
-        <View className="flex-1">
-          <AdHocStart onStart={onStart} />
-        </View>
-      </View>
+      {plannedUnavailable ? (
+        <DaySecondaryActions
+          hasPlan={false}
+          onPlan={() => onPlan(selectedDay)}
+          onStart={startAdHoc}
+        />
+      ) : undefined}
       <Loaded result={weekLoad} onRetry={retryLoad} placeholder={<WeeklyVolumeSkeleton />}>
-        {(load) => (
-          <>
-            <WeeklyVolumeCard load={load} />
-            <RecentSessionsCard
-              sessions={load.recentSessions}
-              templates={templates}
-              onOpenSession={onOpenSession}
-            />
-          </>
-        )}
+        {(load) => {
+          const hasVolume = load.weeklyVolume.some((entry) => entry.workingSets > 0);
+          const hasRecent = load.recentSessions.length > 0;
+
+          return (
+            <>
+              {hasVolume ? (
+                <WeeklyVolumeCard load={load} />
+              ) : (
+                <WeekEmptyNotice drafts={sortedDrafts} onOpenDraft={onOpenDraft} />
+              )}
+              {hasRecent ? (
+                <RecentSessionsCard
+                  sessions={load.recentSessions}
+                  templates={templates}
+                  onOpenSession={onOpenSession}
+                />
+              ) : undefined}
+            </>
+          );
+        }}
       </Loaded>
       <DayActionsSheet
         workout={known.find(({ id }) => id === acting)}

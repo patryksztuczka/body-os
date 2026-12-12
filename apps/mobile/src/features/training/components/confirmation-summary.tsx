@@ -6,7 +6,7 @@ import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { decimalText, formatDecimal, formatSignedDecimal } from "../../../shared/decimal.ts";
-import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
+import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card, HeroCard } from "../../../shared/ui/card.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { longDayLabel } from "../calendar.ts";
@@ -68,12 +68,16 @@ const ProgressRow = ({
 type ConfirmationSummaryProps = {
   readonly confirmation: WorkoutConfirmation;
   readonly catalog: ReadonlyArray<Exercise>;
+  readonly remainingDrafts?: number;
+  readonly onNextDraft?: (() => void) | undefined;
   readonly onDone: () => void;
 };
 
 export const ConfirmationSummary = ({
   confirmation: { strengthSession, progress, stalePlannedWorkouts },
   catalog,
+  remainingDrafts = 0,
+  onNextDraft,
   onDone,
 }: ConfirmationSummaryProps) => (
   <>
@@ -104,10 +108,30 @@ export const ConfirmationSummary = ({
         />
       ))}
     </Card>
-    <PrimaryButton
-      label={m.training_confirmation_done()}
-      onPress={onDone}
-      testID={`${TEST_ID}-done`}
-    />
+    {onNextDraft !== undefined && remainingDrafts > 0 ? (
+      <View className="gap-2">
+        <PrimaryButton
+          label={plural(remainingDrafts, {
+            one: m.training_confirmation_next_draft_one,
+            few: m.training_confirmation_next_draft_few,
+            many: m.training_confirmation_next_draft_many,
+          })}
+          onPress={onNextDraft}
+          testID={`${TEST_ID}-next-draft`}
+        />
+        <QuietButton
+          surface="card"
+          label={m.training_confirmation_done()}
+          onPress={onDone}
+          testID={`${TEST_ID}-done`}
+        />
+      </View>
+    ) : (
+      <PrimaryButton
+        label={m.training_confirmation_done()}
+        onPress={onDone}
+        testID={`${TEST_ID}-done`}
+      />
+    )}
   </>
 );

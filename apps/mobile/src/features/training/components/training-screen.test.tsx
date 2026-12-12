@@ -6,7 +6,7 @@ import { DraftIssue, StrengthSessionId } from "@body-os/domain/training/strength
 import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { PreviousPerformance } from "@body-os/domain/training/training-load";
 import { useAtomMount } from "@effect/atom-react";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { DateTime, Effect, Layer, Stream, SubscriptionRef } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -100,6 +100,8 @@ describe("TrainingScreen", () => {
     expect(screen.getByText("Połóż się dziś wcześniej.")).toBeTruthy();
     expect(await screen.findByTestId("training-day-empty")).toBeTruthy();
     expect(await screen.findByTestId("training-volume-empty")).toBeTruthy();
+    expect(screen.queryByTestId("training-recent")).toBeNull();
+    expect(screen.queryByTestId("training-sync-draft-count")).toBeNull();
     expect(screen.queryByTestId("training-recovery-adjust")).toBeNull();
 
     await tap("training-tabs-templates");
@@ -248,7 +250,9 @@ describe("TrainingScreen", () => {
     expect(screen.queryByTestId("training-resume")).toBeNull();
     await tap("training-tabs-calendar");
     expect((await screen.findByTestId("training-volume-chest-sets")).textContent).toBe("2");
-    expect(screen.getByText("Ćwiczenia: 1 · Serie robocze: 2")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("training-recent")).getByText("Ćwiczenia: 1 · Serie robocze: 2"),
+    ).toBeTruthy();
   });
 
   it("says a Strength Session waits on the phone when the api cannot be reached", async () => {
@@ -404,11 +408,13 @@ describe("TrainingScreen", () => {
     );
 
     expect(await screen.findByTestId("training-recovery-ok")).toBeTruthy();
+    expect(textOf("training-recovery-title")).toBe("Organizm w normie");
+    expect(textOf("training-recovery-ok")).toContain("Sygnały są blisko Twojej normy.");
     expect(await screen.findByText("Góra A")).toBeTruthy();
     expect(screen.queryByTestId("training-recovery-adjust")).toBeNull();
   });
 
-  it("opens a Workout Draft from its banner", async () => {
+  it("opens a Workout Draft from the compact inbox", async () => {
     const draft = strengthSessionOf("00000000-0000-4000-a000-000000000031", {
       day: Day.make("2026-12-05"),
       exercises: [],
@@ -432,14 +438,67 @@ describe("TrainingScreen", () => {
 
     renderTraining(trainingInMemory({ drafts: [draft] }));
 
-    expect((await screen.findByTestId(`training-draft-${draft.id}-title`)).textContent).toBe(
-      "Szkic z zegarka · 2 rzeczy do sprawdzenia",
+    expect((await screen.findByTestId("training-drafts-inbox-title")).textContent).toBe(
+      "1 szkic z zegarka do sprawdzenia",
     );
-    await tap(`training-draft-${draft.id}`);
+    expect(textOf("training-drafts-inbox-subtitle")).toBe("sob., 5 gru · 2 rzeczy do sprawdzenia");
+    expect(textOf("training-sync-draft-count")).toBe("1");
+    await tap("training-drafts-inbox");
 
     expect((await screen.findByTestId("training-draft-review-issues")).textContent).toBe(
       "2 rzeczy do sprawdzenia",
     );
+  });
+
+  it("collapses multiple Workout Drafts into one inbox sorted newest first and badges the watch button", async () => {
+    const draftOn = (id: string, day: string, issueCount = 0) =>
+      strengthSessionOf(id, {
+        day: Day.make(day),
+        exercises: [],
+        status: "draft",
+        draftReview: {
+          detectedExercises: [
+            {
+              position: 0,
+              garminCategory: null,
+              garminExerciseName: null,
+              exerciseId: bench.id,
+              sets: [{ kind: "working", load: 80, reps: 8, rir: null }],
+            },
+          ],
+          issues: Array.from({ length: issueCount }, (_, index) =>
+            DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: index + 1 }),
+          ),
+        },
+      });
+
+    const drafts = [
+      draftOn("00000000-0000-4000-a000-000000000041", "2026-12-01"),
+      draftOn("00000000-0000-4000-a000-000000000042", "2026-12-06", 1),
+      draftOn("00000000-0000-4000-a000-000000000043", "2026-12-03"),
+      draftOn("00000000-0000-4000-a000-000000000044", "2026-12-05"),
+    ];
+
+    renderTraining(trainingInMemory({ drafts }));
+
+    expect((await screen.findByTestId("training-drafts-inbox-title")).textContent).toBe(
+      "4 szkice z zegarka do sprawdzenia",
+    );
+    expect(textOf("training-drafts-inbox-subtitle")).toBe(
+      "6 gru, 5 gru, 3 gru +1 · uzupełnią objętość",
+    );
+    expect(textOf("training-sync-draft-count")).toBe("4");
+    expect(screen.getAllByTestId("training-drafts-inbox")).toHaveLength(1);
+
+    await openTab("templates");
+    expect(screen.queryByTestId("training-drafts-inbox")).toBeNull();
+    await tap("training-tabs-calendar");
+    await tap("training-drafts-inbox");
+
+    expect((await screen.findByTestId("training-draft-review-issues")).textContent).toBe(
+      "1 rzecz do sprawdzenia",
+    );
+    expect(screen.getByTestId("training-draft-queue")).toBeTruthy();
   });
 
   it("starts a workout without a plan when nothing can be loaded", async () => {
