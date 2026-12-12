@@ -1,3 +1,4 @@
+import { Day } from "@body-os/domain/body/day";
 import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Match, Option, Ref } from "effect";
@@ -15,7 +16,14 @@ import { SessionExpiry } from "../session/index.ts";
 import { TelemetryClient } from "../telemetry/index.ts";
 import { TrainingClient } from "../training/index.ts";
 import { BodyClient, BodyHttpClientLayer } from "./body-client.ts";
-import { bodyAndLabs, logBodyMeasurement } from "./body.atoms.ts";
+import {
+  bodyAndLabs,
+  deleteCircumference,
+  deleteWeighIn,
+  logBodyMeasurement,
+  replaceCircumferencesForDay,
+  updateWeighIn,
+} from "./body.atoms.ts";
 
 type Seen = { readonly method: string; readonly url: string; readonly body: string };
 
@@ -28,7 +36,10 @@ const textOf = (body: HttpBody.HttpBody) =>
     Match.orElse(() => ""),
   );
 
-const apiAnswering = (seen: Ref.Ref<ReadonlyArray<Seen>>, response: (url: URL) => Response) =>
+const apiAnswering = (
+  seen: Ref.Ref<ReadonlyArray<Seen>>,
+  response: (url: URL, method: string) => Response,
+) =>
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request, url) =>
@@ -39,7 +50,7 @@ const apiAnswering = (seen: Ref.Ref<ReadonlyArray<Seen>>, response: (url: URL) =
           url: url.href,
           body: textOf(request.body),
         },
-      ]).pipe(Effect.as(HttpClientResponse.fromWeb(request, response(url)))),
+      ]).pipe(Effect.as(HttpClientResponse.fromWeb(request, response(url, request.method)))),
     ),
   );
 
@@ -85,6 +96,16 @@ const BODY_AND_LABS = JSON.stringify({
 const MEASUREMENTS = JSON.stringify({
   weighIns: [{ takenAt: "2026-12-06T07:00:00.000Z", weightKg: 82.1, source: "manual" }],
   circumferences: [],
+});
+
+const REPLACED_CIRCUMFERENCES = JSON.stringify([
+  { day: "2026-12-04", site: "waist", centimetres: 85.2 },
+]);
+
+const UPDATED_WEIGH_IN = JSON.stringify({
+  takenAt: "2026-12-06T07:15:00.000Z",
+  weightKg: 81.9,
+  source: "manual",
 });
 
 const morningWeighIn = new WeighIn({
@@ -160,6 +181,98 @@ describe("BodyHttpClientLayer", () => {
         [["PUT", "http://api.test/api/body/profile", { heightCm: 180, sex: "male" }]],
       );
       assert.strictEqual(profile.sex, "male");
+    }),
+  );
+
+  it.effect("replaces circumferences for a day and passes targetDay when moving days", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const saved = yield* BodyClient.use((client) =>
+        client.replaceCircumferencesForDay({
+          day: Day.make("2026-12-05"),
+          targetDay: Option.some(Day.make("2026-12-04")),
+          circumferences: [{ site: "waist", centimetres: 85.2 }],
+        }),
+      ).pipe(Effect.provide(body(apiAnswering(seen, () => json(200, REPLACED_CIRCUMFERENCES)))));
+
+      const [request] = yield* Ref.get(seen);
+
+      assert.strictEqual(request?.method, "PUT");
+      assert.strictEqual(request?.url, "http://api.test/api/body/circumferences/2026-12-05");
+      assert.deepStrictEqual(JSON.parse(request?.body ?? "null"), {
+        targetDay: "2026-12-04",
+        circumferences: [{ site: "waist", centimetres: 85.2 }],
+      });
+      assert.deepStrictEqual(
+        saved.map((item) => [item.day, item.site, item.centimetres]),
+        [["2026-12-04", "waist", 85.2]],
+      );
+    }),
+  );
+
+  it.effect("deletes circumferences for a day with and without a site filter", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      yield* BodyClient.use((client) =>
+        Effect.all([
+          client.deleteCircumference({ day: Day.make("2026-12-05"), site: Option.none() }),
+          client.deleteCircumference({ day: Day.make("2026-12-05"), site: Option.some("waist") }),
+        ]),
+      ).pipe(Effect.provide(body(apiAnswering(seen, () => new Response(null, { status: 204 })))));
+
+      assert.deepStrictEqual(
+        (yield* Ref.get(seen)).map(({ method, url }) => [method, url]),
+        [
+          ["DELETE", "http://api.test/api/body/circumferences/2026-12-05"],
+          ["DELETE", "http://api.test/api/body/circumferences/2026-12-05?site=waist"],
+        ],
+      );
+    }),
+  );
+
+  it.effect("updates a weigh-in via PUT /api/body/weigh-ins", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const updated = yield* BodyClient.use((client) =>
+        client.updateWeighIn({
+          originalTakenAt: DateTime.makeUnsafe("2026-12-06T07:00:00.000Z"),
+          weighIn: new WeighIn({
+            takenAt: DateTime.makeUnsafe("2026-12-06T07:15:00.000Z"),
+            weightKg: 81.9,
+            source: "manual",
+            biaReading: Option.none(),
+          }),
+        }),
+      ).pipe(Effect.provide(body(apiAnswering(seen, () => json(200, UPDATED_WEIGH_IN)))));
+
+      const [request] = yield* Ref.get(seen);
+
+      assert.strictEqual(request?.method, "PUT");
+      assert.strictEqual(request?.url, "http://api.test/api/body/weigh-ins");
+      assert.deepStrictEqual(JSON.parse(request?.body ?? "null"), {
+        originalTakenAt: "2026-12-06T07:00:00.000Z",
+        weighIn: { takenAt: "2026-12-06T07:15:00.000Z", weightKg: 81.9, source: "manual" },
+      });
+      assert.strictEqual(updated.weightKg, 81.9);
+      assert.strictEqual(DateTime.formatIso(updated.takenAt), "2026-12-06T07:15:00.000Z");
+    }),
+  );
+
+  it.effect("deletes a weigh-in via DELETE /api/body/weigh-ins with takenAt query", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      yield* BodyClient.use((client) =>
+        client.deleteWeighIn({ takenAt: DateTime.makeUnsafe("2026-12-06T07:00:00.000Z") }),
+      ).pipe(Effect.provide(body(apiAnswering(seen, () => new Response(null, { status: 204 })))));
+
+      assert.deepStrictEqual(
+        (yield* Ref.get(seen)).map(({ method, url }) => [method, url]),
+        [["DELETE", "http://api.test/api/body/weigh-ins?takenAt=2026-12-06T07%3A00%3A00.000Z"]],
+      );
     }),
   );
 
@@ -262,6 +375,101 @@ describe("body atoms", () => {
       assert.deepStrictEqual(
         (yield* Ref.get(seen)).map(({ method, url }) => `${method} ${new URL(url).pathname}`),
         ["GET /api/body", "POST /api/body/measurements", "GET /api/body"],
+      );
+    }),
+  );
+
+  it.effect("reads the body again after editing or deleting circumferences and weigh-ins", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const api = BodyHttpClientLayer.pipe(
+        Layer.provide([
+          ApiOrigin.layer("http://api.test"),
+          apiAnswering(seen, (url, method) => {
+            if (method === "DELETE") return new Response(null, { status: 204 });
+
+            if (method === "PUT" && url.pathname.includes("/circumferences/")) {
+              return json(200, REPLACED_CIRCUMFERENCES);
+            }
+
+            if (method === "PUT" && url.pathname.endsWith("/weigh-ins")) {
+              return json(200, UPDATED_WEIGH_IN);
+            }
+
+            return json(200, BODY_AND_LABS);
+          }),
+        ]),
+      );
+
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          AtomRegistry.make({
+            initialValues: [
+              Atom.initialValue(
+                clientLayer,
+                Layer.mergeAll(
+                  api,
+                  Layer.mock(CheckIns, {}),
+                  Layer.mock(DiagnosticsClient, {}),
+                  Layer.mock(Drinks, {}),
+                  Layer.mock(SignInMethodsClient, {}),
+                  Layer.mock(McpClientDirectory, {}),
+                  Layer.mock(TelemetryClient, {}),
+                  Layer.mock(TrainingClient, {}),
+                  Layer.mock(NutritionClient, {}),
+                ),
+              ),
+            ],
+          }),
+        ),
+        (registry) => Effect.sync(() => registry.dispose()),
+      );
+
+      yield* Effect.sync(() => registry.mount(bodyAndLabs));
+      yield* AtomRegistry.getResult(registry, bodyAndLabs);
+
+      registry.set(replaceCircumferencesForDay, {
+        day: Day.make("2026-12-05"),
+        targetDay: Option.none(),
+        circumferences: [{ site: "waist", centimetres: 85.2 }],
+      });
+      yield* AtomRegistry.getResult(registry, replaceCircumferencesForDay);
+      yield* AtomRegistry.getResult(registry, bodyAndLabs);
+
+      registry.set(deleteCircumference, {
+        day: Day.make("2026-12-05"),
+        site: Option.none(),
+      });
+      yield* AtomRegistry.getResult(registry, deleteCircumference);
+      yield* AtomRegistry.getResult(registry, bodyAndLabs);
+
+      registry.set(updateWeighIn, {
+        originalTakenAt: DateTime.makeUnsafe("2026-12-06T07:00:00.000Z"),
+        weighIn: morningWeighIn,
+      });
+      yield* AtomRegistry.getResult(registry, updateWeighIn);
+      yield* AtomRegistry.getResult(registry, bodyAndLabs);
+
+      registry.set(deleteWeighIn, {
+        takenAt: DateTime.makeUnsafe("2026-12-06T07:00:00.000Z"),
+      });
+      yield* AtomRegistry.getResult(registry, deleteWeighIn);
+      yield* AtomRegistry.getResult(registry, bodyAndLabs);
+
+      assert.deepStrictEqual(
+        (yield* Ref.get(seen)).map(({ method, url }) => `${method} ${new URL(url).pathname}`),
+        [
+          "GET /api/body",
+          "PUT /api/body/circumferences/2026-12-05",
+          "GET /api/body",
+          "DELETE /api/body/circumferences/2026-12-05",
+          "GET /api/body",
+          "PUT /api/body/weigh-ins",
+          "GET /api/body",
+          "DELETE /api/body/weigh-ins",
+          "GET /api/body",
+        ],
       );
     }),
   );

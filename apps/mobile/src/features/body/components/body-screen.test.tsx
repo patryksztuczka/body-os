@@ -1,6 +1,13 @@
 import { clientLayer } from "@body-os/client-runtime/atom-runtime";
 import { BodyClient, BodyUnavailableError } from "@body-os/client-runtime/body";
-import type { BodyClientApi, BodyMeasurementsInput } from "@body-os/client-runtime/body";
+import type {
+  BodyClientApi,
+  BodyMeasurementsInput,
+  DeleteCircumferenceInput,
+  DeleteWeighInInput,
+  ReplaceCircumferencesInput,
+  UpdateWeighInInput,
+} from "@body-os/client-runtime/body";
 import { CheckIns, Drinks } from "@body-os/client-runtime/context";
 import { DiagnosticsClient } from "@body-os/client-runtime/diagnostics";
 import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime/identity";
@@ -24,7 +31,7 @@ import {
   Bounds,
   LabPanelId,
 } from "@body-os/domain/body/lab-panel";
-import { WeighIn } from "@body-os/domain/body/weigh-in";
+import { BiaReading, WeighIn } from "@body-os/domain/body/weigh-in";
 import { RegistryProvider } from "@effect/atom-react";
 import { createStaticNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -140,11 +147,23 @@ const empty = new BodyAndLabs({
 type Recorded = {
   readonly measurements: Array<BodyMeasurementsInput>;
   readonly profiles: Array<BodyProfileType>;
+  readonly replacedCircumferences: Array<ReplaceCircumferencesInput>;
+  readonly deletedCircumferences: Array<DeleteCircumferenceInput>;
+  readonly updatedWeighIns: Array<UpdateWeighInInput>;
+  readonly deletedWeighIns: Array<DeleteWeighInInput>;
   readonly reads: { count: number };
 };
 
 const fakeBody = (body: BodyAndLabs, overrides: Partial<BodyClientApi> = {}) => {
-  const recorded: Recorded = { measurements: [], profiles: [], reads: { count: 0 } };
+  const recorded: Recorded = {
+    measurements: [],
+    profiles: [],
+    replacedCircumferences: [],
+    deletedCircumferences: [],
+    updatedWeighIns: [],
+    deletedWeighIns: [],
+    reads: { count: 0 },
+  };
 
   const client = BodyClient.of({
     getBodyAndLabs: Effect.sync(() => {
@@ -166,6 +185,29 @@ const fakeBody = (body: BodyAndLabs, overrides: Partial<BodyClientApi> = {}) => 
         return profile;
       }),
     logLabResults: () => Effect.die("not used on this screen"),
+    replaceCircumferencesForDay: (input) =>
+      Effect.sync(() => {
+        recorded.replacedCircumferences.push(input);
+        const day = Option.getOrElse(input.targetDay, () => input.day);
+
+        return input.circumferences.map(
+          ({ site, centimetres }) => new Circumference({ day, site, centimetres }),
+        );
+      }),
+    deleteCircumference: (input) =>
+      Effect.sync(() => {
+        recorded.deletedCircumferences.push(input);
+      }),
+    updateWeighIn: (input) =>
+      Effect.sync(() => {
+        recorded.updatedWeighIns.push(input);
+
+        return input.weighIn;
+      }),
+    deleteWeighIn: (input) =>
+      Effect.sync(() => {
+        recorded.deletedWeighIns.push(input);
+      }),
     ...overrides,
   });
 
@@ -407,5 +449,183 @@ describe("BodyScreen", () => {
       "Nie udało się wczytać pomiarów: 503",
     );
     expect(screen.getByTestId("body-retry")).toBeTruthy();
+  });
+
+  it("opens Edytuj pomiar from Popraw, updates one site and clears another via replaceCircumferencesForDay", async () => {
+    const withMultipleSites = new BodyAndLabs({
+      bodyProfile: tracked.bodyProfile,
+      weight: tracked.weight,
+      circumferences: new CircumferenceSummary({
+        latest: [
+          new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 84.5 }),
+          new Circumference({ day: Day.make("2026-12-05"), site: "neck", centimetres: 38.5 }),
+        ],
+        history: [
+          new Circumference({ day: Day.make("2026-11-20"), site: "waist", centimetres: 86 }),
+          new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 84.5 }),
+          new Circumference({ day: Day.make("2026-12-05"), site: "neck", centimetres: 38.5 }),
+        ],
+        whtr: Option.some(0.478),
+        usNavyEstimatePercent: Option.some(17.24),
+      }),
+      labPanels: tracked.labPanels,
+    });
+
+    const { client, recorded } = fakeBody(withMultipleSites);
+    renderBody(client);
+    await screen.findByTestId("body-circumferences-edit");
+
+    fireEvent.click(screen.getByTestId("body-circumferences-edit"));
+    expect(await screen.findByTestId("circumferences-sheet")).toBeTruthy();
+    expect(screen.getByText("Edytuj pomiar")).toBeTruthy();
+    expect(screen.getByTestId("body-circumference-waist").getAttribute("value")).toBe("84,5");
+    expect(screen.getByTestId("body-circumference-neck").getAttribute("value")).toBe("38,5");
+
+    type("body-circumference-waist", "84,0");
+    type("body-circumference-neck", "");
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("circumferences-sheet-save"));
+    });
+
+    await waitFor(() => expect(recorded.replacedCircumferences).toHaveLength(1));
+    expect(recorded.replacedCircumferences[0]).toStrictEqual({
+      day: Day.make("2026-12-05"),
+      targetDay: Option.none(),
+      circumferences: [{ site: "waist", centimetres: 84 }],
+    });
+  });
+
+  it("edits and deletes a past measurement from Historia obwodów", async () => {
+    const { client, recorded } = fakeBody(tracked);
+    renderBody(client);
+    await screen.findByTestId("body-circumferences-history");
+
+    fireEvent.click(screen.getByTestId("body-circumferences-history"));
+    fireEvent.click(await screen.findByTestId("circumferences-history-row-2026-11-20"));
+
+    expect(await screen.findByTestId("circumferences-sheet")).toBeTruthy();
+    expect(screen.getByText("Edytuj pomiar")).toBeTruthy();
+    expect(screen.getByTestId("body-circumference-waist").getAttribute("value")).toBe("86,0");
+
+    fireEvent.click(screen.getByTestId("circumferences-sheet-delete"));
+    expect(screen.getByTestId("circumferences-sheet-delete-confirm-box")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("circumferences-sheet-delete-confirm"));
+    });
+
+    await waitFor(() => expect(recorded.deletedCircumferences).toHaveLength(1));
+    expect(recorded.deletedCircumferences[0]).toStrictEqual({
+      day: Day.make("2026-11-20"),
+      site: Option.none(),
+    });
+  });
+
+  it("sends targetDay when moving a measurement to another day in edit mode", async () => {
+    const { client, recorded } = fakeBody(tracked);
+    renderBody(client);
+    await screen.findByTestId("body-circumferences-edit");
+
+    fireEvent.click(screen.getByTestId("body-circumferences-edit"));
+    await screen.findByTestId("circumferences-sheet");
+
+    fireEvent.click(screen.getByTestId("circumferences-sheet-day"));
+    fireEvent.click(screen.getByTestId("circumferences-day-prev"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("circumferences-sheet-save"));
+    });
+
+    await waitFor(() => expect(recorded.replacedCircumferences).toHaveLength(1));
+    expect(recorded.replacedCircumferences[0]).toStrictEqual({
+      day: Day.make("2026-12-05"),
+      targetDay: Option.some(Day.make("2026-12-04")),
+      circumferences: [{ site: "waist", centimetres: 84.5 }],
+    });
+  });
+
+  it("edits and deletes the latest weigh-in while preserving originalTakenAt, source and biaReading", async () => {
+    const bia = Option.some(
+      new BiaReading({
+        bodyFatPercent: Option.some(17.4),
+        muscleMassKg: Option.some(64.2),
+        waterPercent: Option.some(59.1),
+      }),
+    );
+
+    const latestWithBia = new WeighIn({
+      takenAt: DateTime.makeUnsafe("2026-12-05T06:30:45.000Z"),
+      weightKg: 82.4,
+      source: "apple-health",
+      biaReading: bia,
+    });
+
+    const withBia = new BodyAndLabs({
+      bodyProfile: tracked.bodyProfile,
+      weight: new WeightSummary({
+        weightTrend: [
+          new WeightTrendPoint({
+            weighIn: weighIn("2026-11-28T06:30:00Z", 83.1, "apple-health"),
+            trendKg: 83.1,
+          }),
+          new WeightTrendPoint({
+            weighIn: latestWithBia,
+            trendKg: 82.78,
+          }),
+        ],
+        trendKg: Option.some(82.78),
+        weeklyChangeKg: Option.some(-0.32),
+      }),
+      circumferences: tracked.circumferences,
+      labPanels: tracked.labPanels,
+    });
+
+    const { client, recorded } = fakeBody(withBia);
+    renderBody(client);
+    await screen.findByTestId("body-weight-latest");
+
+    fireEvent.click(screen.getByTestId("body-weight-latest"));
+    expect(await screen.findByTestId("weigh-in-sheet")).toBeTruthy();
+    expect(screen.getByText("Edytuj ważenie")).toBeTruthy();
+    expect(screen.getByTestId("body-weigh-in-weight").getAttribute("value")).toBe("82,4");
+
+    type("body-weigh-in-weight", "82,0");
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("weigh-in-sheet-save"));
+    });
+
+    await waitFor(() => expect(recorded.updatedWeighIns).toHaveLength(1));
+    expect(recorded.updatedWeighIns[0]).toStrictEqual({
+      originalTakenAt: latestWithBia.takenAt,
+      weighIn: new WeighIn({
+        takenAt: latestWithBia.takenAt,
+        weightKg: 82,
+        source: "apple-health",
+        biaReading: bia,
+      }),
+    });
+
+    fireEvent.click(screen.getByTestId("body-weight-latest"));
+    await screen.findByTestId("weigh-in-sheet");
+    fireEvent.click(screen.getByTestId("weigh-in-sheet-delete"));
+    expect(screen.getByTestId("weigh-in-sheet-delete-confirm-box")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("weigh-in-sheet-delete-confirm"));
+    });
+
+    await waitFor(() => expect(recorded.deletedWeighIns).toHaveLength(1));
+    expect(recorded.deletedWeighIns[0]).toStrictEqual({
+      takenAt: latestWithBia.takenAt,
+    });
+  });
+
+  it("hides Popraw when there are no circumferences yet", async () => {
+    renderBody(fakeBody(empty).client);
+    await screen.findByTestId("body-circumferences-add");
+
+    expect(screen.queryByTestId("body-circumferences-edit")).toBeNull();
   });
 });

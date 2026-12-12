@@ -1,7 +1,12 @@
-import { logBodyMeasurement } from "@body-os/client-runtime/body";
+import {
+  deleteCircumference,
+  logBodyMeasurement,
+  replaceCircumferencesForDay,
+} from "@body-os/client-runtime/body";
 import type { CircumferenceSummary } from "@body-os/domain/body/body-and-labs";
 import { Centimetres, Circumference } from "@body-os/domain/body/circumference";
 import type { BodySite } from "@body-os/domain/body/circumference";
+import type { Day } from "@body-os/domain/body/day";
 import { cn } from "@body-os/ui/lib/utils";
 import { useAtom } from "@effect/atom-react";
 import { Array as Arr, Cause, Exit, Option, Schema } from "effect";
@@ -13,7 +18,7 @@ import { m } from "../../../paraglide/messages.js";
 import { formatDecimal, parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
-import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
+import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
@@ -22,6 +27,7 @@ import { SheetKeyboardAvoidingView } from "../../../shared/ui/sheet-keyboard-avo
 import { Typography } from "../../../shared/ui/typography.tsx";
 import {
   formatCapitalizedRelativeDay,
+  formatFullDay,
   pluralSaveSitesLabel,
   shiftBodyDay,
 } from "../body-history.ts";
@@ -37,32 +43,81 @@ const styles = StyleSheet.create({
   numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
 });
 
+const initialEntriesForDay = (
+  circumferences: CircumferenceSummary,
+  editingDay: Day | undefined,
+): Entries => {
+  if (editingDay === undefined) return {};
+
+  const initial: Partial<Record<BodySite, string>> = {};
+
+  for (const item of circumferences.history) {
+    if (item.day === editingDay) {
+      initial[item.site] = formatDecimal(item.centimetres, 1);
+    }
+  }
+
+  for (const item of circumferences.latest) {
+    if (item.day === editingDay && initial[item.site] === undefined) {
+      initial[item.site] = formatDecimal(item.centimetres, 1);
+    }
+  }
+
+  return initial;
+};
+
+const previousCircumferenceFor = (
+  circumferences: CircumferenceSummary,
+  site: BodySite,
+  editingDay: Day | undefined,
+): Circumference | undefined => {
+  if (editingDay === undefined) {
+    return circumferences.latest.find((item) => item.site === site);
+  }
+
+  const earlier = [
+    ...circumferences.history.filter((item) => item.site === site && item.day < editingDay),
+  ].sort((left, right) => (left.day < right.day ? -1 : left.day > right.day ? 1 : 0));
+
+  return earlier.at(-1);
+};
+
 type CircumferencesSheetProps = {
   readonly visible: boolean;
   readonly circumferences: CircumferenceSummary;
+  readonly editingDay?: Day | undefined;
   readonly onClose: () => void;
 };
 
 const CircumferencesSheetContent = ({
   circumferences,
+  editingDay,
   onClose,
 }: {
   readonly circumferences: CircumferenceSummary;
+  readonly editingDay: Day | undefined;
   readonly onClose: () => void;
 }) => {
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
-  const [saving, saveMeasurement] = useAtom(logBodyMeasurement, { mode: "promiseExit" });
+  const [logging, saveMeasurement] = useAtom(logBodyMeasurement, { mode: "promiseExit" });
+  const [replacing, replaceDay] = useAtom(replaceCircumferencesForDay, { mode: "promiseExit" });
+  const [deleting, removeDay] = useAtom(deleteCircumference, { mode: "promiseExit" });
   const today = dayOf(localNow());
 
-  const [pickedDay, setPickedDay] = useState(today);
-  const [editingDay, setEditingDay] = useState(false);
-  const [entries, setEntries] = useState<Entries>({});
+  const [pickedDay, setPickedDay] = useState(editingDay ?? today);
+  const [pickingDay, setPickingDay] = useState(false);
+
+  const [entries, setEntries] = useState<Entries>(() =>
+    initialEntriesForDay(circumferences, editingDay),
+  );
+
   const [focusedSite, setFocusedSite] = useState<BodySite | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
 
-  const latestOf = (site: BodySite) => circumferences.latest.find((item) => item.site === site);
-
+  const saving = logging.waiting || replacing.waiting;
+  const busy = saving || deleting.waiting;
   const filledSites = BODY_SITES.filter((site) => (entries[site] ?? "").trim() !== "");
 
   const handleSave = () => {
@@ -84,11 +139,8 @@ const CircumferencesSheetContent = ({
     }
 
     setError(undefined);
-    void saveMeasurement({
-      circumferences: parsed.map(
-        ([site, centimetres]) => new Circumference({ day: pickedDay, site, centimetres }),
-      ),
-    }).then((exit) => {
+
+    const settleSave = <A, E>(exit: Exit.Exit<A, E>) => {
       if (Exit.isSuccess(exit)) {
         haptics.success();
         onClose();
@@ -98,6 +150,38 @@ const CircumferencesSheetContent = ({
 
       haptics.failure();
       setError(m.body_save_failed({ reason: Cause.pretty(exit.cause) }));
+    };
+
+    if (editingDay === undefined) {
+      void saveMeasurement({
+        circumferences: parsed.map(
+          ([site, centimetres]) => new Circumference({ day: pickedDay, site, centimetres }),
+        ),
+      }).then(settleSave);
+    } else {
+      void replaceDay({
+        day: editingDay,
+        targetDay: pickedDay === editingDay ? Option.none() : Option.some(pickedDay),
+        circumferences: parsed.map(([site, centimetres]) => ({ site, centimetres })),
+      }).then(settleSave);
+    }
+  };
+
+  const handleDelete = () => {
+    if (editingDay === undefined) return;
+
+    setError(undefined);
+    void removeDay({ day: editingDay, site: Option.none() }).then((exit) => {
+      if (Exit.isSuccess(exit)) {
+        haptics.success();
+        onClose();
+
+        return;
+      }
+
+      haptics.failure();
+      setError(m.body_delete_failed({ reason: Cause.pretty(exit.cause) }));
+      setConfirmingDelete(false);
     });
   };
 
@@ -116,7 +200,11 @@ const CircumferencesSheetContent = ({
         testID="circumferences-sheet"
       >
         <SheetHeader
-          title={m.body_circumferences_sheet_title()}
+          title={
+            editingDay === undefined
+              ? m.body_circumferences_sheet_title()
+              : m.body_circumferences_sheet_edit_title()
+          }
           closeLabel={m.body_sheet_close()}
           onClose={onClose}
           closeTestID="circumferences-sheet-close"
@@ -126,7 +214,7 @@ const CircumferencesSheetContent = ({
           <Card className="gap-3.5 px-5 pt-1.5 pb-5">
             <View className="border-b border-surface-divider">
               <Pressable
-                onPress={() => setEditingDay((open) => !open)}
+                onPress={() => setPickingDay((open) => !open)}
                 accessibilityRole="button"
                 testID="circumferences-sheet-day"
                 className="h-12 flex-row items-center justify-between active:opacity-70"
@@ -138,7 +226,7 @@ const CircumferencesSheetContent = ({
                   {formatCapitalizedRelativeDay(pickedDay, today)}
                 </Text>
               </Pressable>
-              {editingDay ? (
+              {pickingDay ? (
                 <View className="flex-row items-center justify-between gap-2 pb-3">
                   <Pressable
                     onPress={() => setPickedDay((current) => shiftBodyDay(current, -1))}
@@ -175,7 +263,7 @@ const CircumferencesSheetContent = ({
               {SITE_ROWS.map((row) => (
                 <View key={row.join("-")} className="flex-row gap-6">
                   {row.map((site) => {
-                    const prev = latestOf(site);
+                    const prev = previousCircumferenceFor(circumferences, site, editingDay);
                     const isFocused = focusedSite === site;
 
                     return (
@@ -244,12 +332,68 @@ const CircumferencesSheetContent = ({
           </Typography>
         )}
 
-        <PrimaryButton
-          label={saving.waiting ? m.body_saving() : pluralSaveSitesLabel(filledSites.length)}
-          onPress={handleSave}
-          disabled={saving.waiting || filledSites.length === 0}
-          testID="circumferences-sheet-save"
-        />
+        {editingDay !== undefined && confirmingDelete ? (
+          <View className="gap-2.5" testID="circumferences-sheet-delete-confirm-box">
+            <Typography variant="body" className="text-center">
+              {m.body_circumferences_sheet_delete_confirm({ date: formatFullDay(editingDay) })}
+            </Typography>
+            <View className="flex-row gap-2">
+              <View className="flex-1">
+                <QuietButton
+                  label={m.body_circumferences_sheet_delete_cancel()}
+                  surface="card"
+                  onPress={() => setConfirmingDelete(false)}
+                  disabled={deleting.waiting}
+                  testID="circumferences-sheet-delete-cancel"
+                />
+              </View>
+              <Pressable
+                onPress={handleDelete}
+                disabled={deleting.waiting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: deleting.waiting }}
+                testID="circumferences-sheet-delete-confirm"
+                className="h-11 flex-1 items-center justify-center rounded-full bg-status-alert px-5 active:opacity-80 disabled:opacity-40"
+              >
+                <Text className="font-sans-medium text-[15px] leading-5 text-ink-on-haze">
+                  {deleting.waiting ? m.body_deleting() : m.body_circumferences_sheet_delete_yes()}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <View className="gap-1.5">
+            <PrimaryButton
+              label={
+                saving
+                  ? m.body_saving()
+                  : editingDay === undefined
+                    ? pluralSaveSitesLabel(filledSites.length)
+                    : m.body_circumferences_sheet_save_changes()
+              }
+              onPress={handleSave}
+              disabled={busy || filledSites.length === 0}
+              testID="circumferences-sheet-save"
+            />
+            {editingDay === undefined ? undefined : (
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  setConfirmingDelete(true);
+                }}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy }}
+                testID="circumferences-sheet-delete"
+                className="h-11 items-center justify-center rounded-full active:opacity-70"
+              >
+                <Text className="font-sans-medium text-[15px] leading-5 text-status-alert">
+                  {m.body_circumferences_sheet_delete()}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
     </SheetKeyboardAvoidingView>
   );
@@ -258,11 +402,17 @@ const CircumferencesSheetContent = ({
 export const CircumferencesSheet = ({
   visible,
   circumferences,
+  editingDay,
   onClose,
 }: CircumferencesSheetProps) => (
   <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
     {visible ? (
-      <CircumferencesSheetContent circumferences={circumferences} onClose={onClose} />
+      <CircumferencesSheetContent
+        key={editingDay ?? "new"}
+        circumferences={circumferences}
+        editingDay={editingDay}
+        onClose={onClose}
+      />
     ) : undefined}
   </Modal>
 );

@@ -1,5 +1,6 @@
 import { bodyAndLabs } from "@body-os/client-runtime/body";
 import type { BodySite } from "@body-os/domain/body/circumference";
+import type { Day } from "@body-os/domain/body/day";
 import { cn } from "@body-os/ui/lib/utils";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
@@ -49,6 +50,11 @@ const styles = StyleSheet.create({
   },
 });
 
+type SheetState =
+  | { readonly mode: "closed" }
+  | { readonly mode: "add" }
+  | { readonly mode: "edit"; readonly day: Day };
+
 type CircumferencesHistoryScreenProps = StaticScreenProps<{
   readonly site?: BodySite;
 }>;
@@ -58,7 +64,7 @@ export const CircumferencesHistoryScreen = ({ route }: CircumferencesHistoryScre
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
   const [site, setSite] = useState<BodySite>(route.params?.site ?? "waist");
-  const [adding, setAdding] = useState(false);
+  const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
 
   const result = useAtomValue(bodyAndLabs);
   const retry = useAtomRefresh(bodyAndLabs);
@@ -241,10 +247,15 @@ export const CircumferencesHistoryScreen = ({ route }: CircumferencesHistoryScre
                           )}
                         </View>
                         {history.entries.map((entry, index) => (
-                          <View
+                          <Pressable
                             key={entry.day}
+                            onPress={() => {
+                              haptics.selection();
+                              setSheet({ mode: "edit", day: entry.day });
+                            }}
+                            accessibilityRole="button"
                             className={cn(
-                              "flex-row items-center py-2.5",
+                              "flex-row items-center py-2.5 active:opacity-70",
                               index > 0 ? "border-t border-surface-divider" : undefined,
                             )}
                             testID={`circumferences-history-row-${entry.day}`}
@@ -274,15 +285,19 @@ export const CircumferencesHistoryScreen = ({ route }: CircumferencesHistoryScre
                                 {entry.delta === null ? "" : formatSignedCm(entry.delta)}
                               </Text>
                             ) : undefined}
-                          </View>
+                            <View className="pl-2">
+                              <Icon name="forward" color={palette.inkSecondary} size={14} />
+                            </View>
+                          </Pressable>
                         ))}
                       </Card>
                     )}
 
                     <CircumferencesSheet
-                      visible={adding}
+                      visible={sheet.mode !== "closed"}
                       circumferences={value.circumferences}
-                      onClose={() => setAdding(false)}
+                      editingDay={sheet.mode === "edit" ? sheet.day : undefined}
+                      onClose={() => setSheet({ mode: "closed" })}
                     />
                   </>
                 );
@@ -296,7 +311,7 @@ export const CircumferencesHistoryScreen = ({ route }: CircumferencesHistoryScre
           style={[styles.footerFade, { paddingBottom: Math.max(insets.bottom, 20) }]}
         >
           <Pressable
-            onPress={() => setAdding(true)}
+            onPress={() => setSheet({ mode: "add" })}
             accessibilityRole="button"
             testID="circumferences-history-add"
             className="h-11 flex-row items-center justify-center gap-2 rounded-full bg-tint-primary px-5 active:opacity-80"

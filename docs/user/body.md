@@ -9,9 +9,9 @@ Zakładka **Ciało** ma dwa widoki.
 **Waga i obwody** pokazuje trend wagi z wykresem, zmianę tygodniową i ostatnie ważenie, a pod nimi:
 
 - **Apple Health**: stuknij „Synchronizuj”, żeby pobrać ważenia z ostatniego roku, które Mi Fitness zapisało z wagi Xiaomi S400. Za pierwszym razem iPhone zapyta o dostęp do wagi w Zdrowiu. Na urządzeniu bez Apple Health, na przykład w symulatorze bez danych, aplikacja powie, że nie ma czego pobrać.
-- **Ważenie ręczne**: wpisz wagę, na przykład 82,4. Zapisze się sama po chwili, z bieżącą godziną. Poprawka zmienia to samo ważenie, a nie dodaje drugiego.
-- **Obwody**: wpisz talię i dowolne obwody kontrolne, a aplikacja zapisze je po chwili na dziś i pokaże WHtR oraz tkankę tłuszczową (US Navy).
-- **Dane ciała**: wzrost i płeć (♂ albo ♀), potrzebne do WHtR i US Navy. Zapisują się same.
+- **Ważenie ręczne**: stuknij „Wpisz wagę”, podaj wagę (na przykład 82,4), wybierz dzień i godzinę, a potem zapisz. Żeby poprawić albo usunąć ostatnie ważenie, stuknij „Ostatnie ważenie”. Zmiana wagi, dnia lub godziny nadpisuje ten wpis, a „Usuń ważenie” usuwa go po potwierdzeniu.
+- **Obwody**: stuknij „Dodaj pomiar”, wpisz talię i dowolne obwody kontrolne oraz wybierz dzień. Aplikacja policzy WHtR i tkankę tłuszczową (US Navy). Ostatni pomiar poprawisz przyciskiem „Popraw”, a wcześniejsze po stuknięciu wybranego pomiaru w widoku „Historia”. Wyzerowanie pola usuwa ten obwód z danego dnia, zmiana dnia przenosi pomiar, a „Usuń pomiar” usuwa cały pomiar z tego dnia po potwierdzeniu.
+- **Dane ciała**: stuknij „Zmień”, żeby ustawić wzrost i płeć potrzebne do WHtR i US Navy.
 
 **Krew** pokazuje każde badanie krwi od najnowszego. Przy każdym markerze widać wynik, pasek z zakresem optymalnym (zielony) i laboratoryjnym oraz ocenę: „Optymalnie”, „Poza optimum”, „Poza normą” albo „W normie lab.”, gdy marker nie ma zakresu optymalnego.
 

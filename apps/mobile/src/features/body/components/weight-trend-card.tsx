@@ -1,5 +1,6 @@
 import type { BodyClientError } from "@body-os/client-runtime/body";
 import type { WeightSummary } from "@body-os/domain/body/body-and-labs";
+import type { WeighIn } from "@body-os/domain/body/weigh-in";
 import { useAtom } from "@effect/atom-react";
 import { Match, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -49,9 +50,14 @@ const syncFeedbackOf = (result: SyncResult): string | undefined => {
 type WeightTrendCardProps = {
   readonly weight: WeightSummary;
   readonly onAddWeighIn: () => void;
+  readonly onEditLatestWeighIn: (weighIn: WeighIn) => void;
 };
 
-export const WeightTrendCard = ({ weight, onAddWeighIn }: WeightTrendCardProps) => {
+export const WeightTrendCard = ({
+  weight,
+  onAddWeighIn,
+  onEditLatestWeighIn,
+}: WeightTrendCardProps) => {
   const [syncResult, sync] = useAtom(syncAppleHealth);
   const latest = weight.weightTrend.at(-1);
   const today = dayOf(localNow());
@@ -162,8 +168,11 @@ export const WeightTrendCard = ({ weight, onAddWeighIn }: WeightTrendCardProps) 
         ),
       })}
 
-      <View
-        className="flex-row items-center justify-between gap-3 rounded-[20px] bg-surface-quiet px-4 py-3"
+      <Pressable
+        onPress={() => onEditLatestWeighIn(latest.weighIn)}
+        accessibilityRole="button"
+        accessibilityLabel={m.body_weight_latest_edit_label()}
+        className="flex-row items-center justify-between gap-3 rounded-[20px] bg-surface-quiet px-4 py-3 active:opacity-70"
         testID="body-weight-latest"
       >
         <View className="flex-1 gap-0.5">
@@ -179,15 +188,18 @@ export const WeightTrendCard = ({ weight, onAddWeighIn }: WeightTrendCardProps) 
             })}
           </Text>
         </View>
-        <Text style={styles.numeric}>
-          <Text className="font-serif-medium text-[22px] leading-7 text-ink-primary">
-            {formatDecimal(latest.weighIn.weightKg, 1)}
+        <View className="flex-row items-center gap-2">
+          <Text style={styles.numeric}>
+            <Text className="font-serif-medium text-[22px] leading-7 text-ink-primary">
+              {formatDecimal(latest.weighIn.weightKg, 1)}
+            </Text>
+            <Text className="font-serif-medium text-[15px] leading-5 text-ink-secondary">
+              {" kg"}
+            </Text>
           </Text>
-          <Text className="font-serif-medium text-[15px] leading-5 text-ink-secondary">
-            {" kg"}
-          </Text>
-        </Text>
-      </View>
+          <Icon name="forward" color={palette.inkSecondary} size={14} />
+        </View>
+      </Pressable>
 
       {actions}
     </HeroCard>

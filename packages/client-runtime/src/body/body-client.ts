@@ -2,11 +2,17 @@ import { Api } from "@body-os/domain/api";
 import type { BodyAndLabs } from "@body-os/domain/body/body-and-labs";
 import type { BodyProfile } from "@body-os/domain/body/body-profile";
 import type {
+  DeleteCircumference,
+  DeleteWeighIn,
   LogBodyMeasurement,
   LogLabResults,
+  ReplaceCircumferencesForDay,
   SetBodyProfile,
+  UpdateWeighIn,
 } from "@body-os/domain/body/body.contracts";
+import type { Circumference } from "@body-os/domain/body/circumference";
 import type { AssessedLabPanel } from "@body-os/domain/body/lab-panel";
+import type { WeighIn } from "@body-os/domain/body/weigh-in";
 import { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
 import { Context, Effect, Layer, Option } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -23,6 +29,14 @@ export type BodyProfileInput = typeof SetBodyProfile.input.Type;
 
 export type LabPanelInput = typeof LogLabResults.input.Type;
 
+export type ReplaceCircumferencesInput = typeof ReplaceCircumferencesForDay.input.Type;
+
+export type DeleteCircumferenceInput = typeof DeleteCircumference.input.Type;
+
+export type UpdateWeighInInput = typeof UpdateWeighIn.input.Type;
+
+export type DeleteWeighInInput = typeof DeleteWeighIn.input.Type;
+
 export type BodyClientError = BodyUnavailableError | UnauthorizedError;
 
 export interface BodyClientApi {
@@ -34,6 +48,14 @@ export interface BodyClientApi {
   readonly logLabResults: (
     input: LabPanelInput,
   ) => Effect.Effect<AssessedLabPanel, BodyClientError>;
+  readonly replaceCircumferencesForDay: (
+    input: ReplaceCircumferencesInput,
+  ) => Effect.Effect<ReadonlyArray<Circumference>, BodyClientError>;
+  readonly deleteCircumference: (
+    input: DeleteCircumferenceInput,
+  ) => Effect.Effect<void, BodyClientError>;
+  readonly updateWeighIn: (input: UpdateWeighInInput) => Effect.Effect<WeighIn, BodyClientError>;
+  readonly deleteWeighIn: (input: DeleteWeighInInput) => Effect.Effect<void, BodyClientError>;
 }
 
 export class BodyClient extends Context.Service<BodyClient, BodyClientApi>()(
@@ -83,6 +105,28 @@ export const BodyHttpClientLayer = Layer.effect(
       ),
       logLabResults: Effect.fn("BodyClient.logLabResults")((payload) =>
         settle(client.body.logLabResults({ payload })),
+      ),
+      replaceCircumferencesForDay: Effect.fn("BodyClient.replaceCircumferencesForDay")((input) =>
+        settle(
+          client.body.replaceCircumferencesForDay({
+            params: { day: input.day },
+            payload: { targetDay: input.targetDay, circumferences: input.circumferences },
+          }),
+        ),
+      ),
+      deleteCircumference: Effect.fn("BodyClient.deleteCircumference")((input) =>
+        settle(
+          client.body.deleteCircumference({
+            params: { day: input.day },
+            query: { site: input.site },
+          }),
+        ),
+      ),
+      updateWeighIn: Effect.fn("BodyClient.updateWeighIn")((input) =>
+        settle(client.body.updateWeighIn({ payload: input })),
+      ),
+      deleteWeighIn: Effect.fn("BodyClient.deleteWeighIn")((input) =>
+        settle(client.body.deleteWeighIn({ query: input })),
       ),
     });
   }),

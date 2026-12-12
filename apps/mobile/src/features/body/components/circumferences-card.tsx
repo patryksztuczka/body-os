@@ -1,6 +1,7 @@
 import type { CircumferenceSummary } from "@body-os/domain/body/body-and-labs";
 import type { BodyProfile } from "@body-os/domain/body/body-profile";
 import type { BodySite } from "@body-os/domain/body/circumference";
+import type { Day } from "@body-os/domain/body/day";
 import { cn } from "@body-os/ui/lib/utils";
 import { Array as Arr, Option } from "effect";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -69,6 +70,7 @@ type CircumferencesCardProps = {
   readonly profile: Option.Option<BodyProfile>;
   readonly onOpenHistory: (site?: BodySite) => void;
   readonly onAddMeasurement: () => void;
+  readonly onEditLatest: (day: Day) => void;
   readonly onEditProfile: () => void;
 };
 
@@ -77,6 +79,7 @@ export const CircumferencesCard = ({
   profile,
   onOpenHistory,
   onAddMeasurement,
+  onEditLatest,
   onEditProfile,
 }: CircumferencesCardProps) => {
   const { latestDay, sites } = buildCircumferenceCardData(circumferences);
@@ -192,17 +195,44 @@ export const CircumferencesCard = ({
         ))}
       </View>
 
-      <Pressable
-        onPress={onAddMeasurement}
-        accessibilityRole="button"
-        testID="body-circumferences-add"
-        className="h-11 flex-row items-center justify-center gap-2 rounded-full bg-tint-primary px-5 active:opacity-80"
-      >
-        <Icon name="plus" color={palette.inkOnHaze} size={16} />
-        <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">
-          {m.body_circumferences_add()}
-        </Text>
-      </Pressable>
+      {latestDay === undefined ? (
+        <Pressable
+          onPress={onAddMeasurement}
+          accessibilityRole="button"
+          testID="body-circumferences-add"
+          className="h-11 flex-row items-center justify-center gap-2 rounded-full bg-tint-primary px-5 active:opacity-80"
+        >
+          <Icon name="plus" color={palette.inkOnHaze} size={16} />
+          <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">
+            {m.body_circumferences_add()}
+          </Text>
+        </Pressable>
+      ) : (
+        <View className="flex-row gap-2">
+          <Pressable
+            onPress={() => onEditLatest(latestDay)}
+            accessibilityRole="button"
+            testID="body-circumferences-edit"
+            className="h-11 flex-row items-center justify-center gap-1.5 rounded-full bg-tint-soft px-4 active:opacity-70"
+          >
+            <Icon name="edit" color={palette.tintPrimary} size={16} />
+            <Text className="font-sans-medium text-[14px] leading-5 text-tint-primary">
+              {m.body_circumferences_edit()}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={onAddMeasurement}
+            accessibilityRole="button"
+            testID="body-circumferences-add"
+            className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-tint-primary px-5 active:opacity-80"
+          >
+            <Icon name="plus" color={palette.inkOnHaze} size={16} />
+            <Text className="font-sans-medium text-[14px] leading-5 text-ink-on-haze">
+              {m.body_circumferences_add()}
+            </Text>
+          </Pressable>
+        </View>
+      )}
     </Card>
   );
 };

@@ -1,6 +1,8 @@
 import { bodyAndLabs } from "@body-os/client-runtime/body";
 import type { BodyAndLabs } from "@body-os/domain/body/body-and-labs";
 import type { BodySite } from "@body-os/domain/body/circumference";
+import type { Day } from "@body-os/domain/body/day";
+import type { WeighIn } from "@body-os/domain/body/weigh-in";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { Match } from "effect";
@@ -23,7 +25,11 @@ import { WeightTrendCard } from "./weight-trend-card.tsx";
 
 type BodyView = "weigh-ins" | "lab-panels";
 
-type ActiveSheet = "none" | "weigh-in" | "circumferences" | "profile";
+type ActiveSheet =
+  | { readonly kind: "none" }
+  | { readonly kind: "weigh-in"; readonly editing?: WeighIn }
+  | { readonly kind: "circumferences"; readonly editingDay?: Day }
+  | { readonly kind: "profile" };
 
 const WeightView = ({
   body,
@@ -32,33 +38,40 @@ const WeightView = ({
   readonly body: BodyAndLabs;
   readonly onOpenHistory: (site?: BodySite) => void;
 }) => {
-  const [sheet, setSheet] = useState<ActiveSheet>("none");
+  const [sheet, setSheet] = useState<ActiveSheet>({ kind: "none" });
   const latestWeighIn = body.weight.weightTrend.at(-1)?.weighIn;
 
   return (
     <View className="gap-3" testID="body-weigh-ins">
-      <WeightTrendCard weight={body.weight} onAddWeighIn={() => setSheet("weigh-in")} />
+      <WeightTrendCard
+        weight={body.weight}
+        onAddWeighIn={() => setSheet({ kind: "weigh-in" })}
+        onEditLatestWeighIn={(weighIn) => setSheet({ kind: "weigh-in", editing: weighIn })}
+      />
       <CircumferencesCard
         circumferences={body.circumferences}
         profile={body.bodyProfile}
         onOpenHistory={onOpenHistory}
-        onAddMeasurement={() => setSheet("circumferences")}
-        onEditProfile={() => setSheet("profile")}
+        onAddMeasurement={() => setSheet({ kind: "circumferences" })}
+        onEditLatest={(day) => setSheet({ kind: "circumferences", editingDay: day })}
+        onEditProfile={() => setSheet({ kind: "profile" })}
       />
       <WeighInSheet
-        visible={sheet === "weigh-in"}
+        visible={sheet.kind === "weigh-in"}
         latest={latestWeighIn}
-        onClose={() => setSheet("none")}
+        editing={sheet.kind === "weigh-in" ? sheet.editing : undefined}
+        onClose={() => setSheet({ kind: "none" })}
       />
       <CircumferencesSheet
-        visible={sheet === "circumferences"}
+        visible={sheet.kind === "circumferences"}
         circumferences={body.circumferences}
-        onClose={() => setSheet("none")}
+        editingDay={sheet.kind === "circumferences" ? sheet.editingDay : undefined}
+        onClose={() => setSheet({ kind: "none" })}
       />
       <BodyProfileSheet
-        visible={sheet === "profile"}
+        visible={sheet.kind === "profile"}
         profile={body.bodyProfile}
-        onClose={() => setSheet("none")}
+        onClose={() => setSheet({ kind: "none" })}
       />
     </View>
   );
