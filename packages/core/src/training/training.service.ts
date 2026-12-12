@@ -17,6 +17,7 @@ import type {
   RecurrenceScope,
   WorkoutSyncStatus,
 } from "@body-os/domain/training/planned-workout";
+import { DraftIssue } from "@body-os/domain/training/strength-session";
 import type {
   DraftConfirmation,
   NewSessionExercise,
@@ -25,6 +26,7 @@ import type {
   StrengthSession,
   StrengthSessionDetails,
   StrengthSessionId,
+  WorkoutDraftUpdate,
 } from "@body-os/domain/training/strength-session";
 import {
   DEFAULT_SYNC_PREFERENCES,
@@ -189,6 +191,14 @@ export interface TrainingServiceApi {
   readonly listWorkoutDrafts: (
     userId: UserId,
   ) => Effect.Effect<ReadonlyArray<StrengthSession>, TrainingStorageError>;
+  readonly updateWorkoutDraft: (
+    userId: UserId,
+    id: StrengthSessionId,
+    update: WorkoutDraftUpdate,
+  ) => Effect.Effect<
+    StrengthSession,
+    WorkoutDraftNotFoundError | ExerciseNotFoundError | TrainingStorageError
+  >;
   readonly confirmWorkoutDraft: (
     userId: UserId,
     id: StrengthSessionId,
@@ -273,18 +283,41 @@ const latestFirst = (left: StrengthSession, right: StrengthSession) =>
     ? DateTime.toEpochMillis(right.loggedAt) - DateTime.toEpochMillis(left.loggedAt)
     : right.day.localeCompare(left.day);
 
+const mergeSessionExercises = (
+  exercises: ReadonlyArray<SessionExercise>,
+): ReadonlyArray<SessionExercise> => {
+  const merged: Array<{
+    readonly exerciseId: ExerciseId;
+    readonly sets: Array<SessionExercise["sets"][number]>;
+  }> = [];
+
+  for (const exercise of exercises) {
+    const previous = merged.at(-1);
+
+    if (previous !== undefined && previous.exerciseId === exercise.exerciseId) {
+      previous.sets.push(...exercise.sets);
+    } else {
+      merged.push({ exerciseId: exercise.exerciseId, sets: [...exercise.sets] });
+    }
+  }
+
+  return merged;
+};
+
 const toSessionExercises = (
   exercises: ReadonlyArray<NewSessionExercise>,
 ): ReadonlyArray<SessionExercise> =>
-  exercises.map((exercise) => ({
-    exerciseId: exercise.exerciseId,
-    sets: exercise.sets.map((set) => ({
-      kind: set.kind ?? "working",
-      load: set.load,
-      reps: set.reps,
-      rir: set.rir ?? null,
+  mergeSessionExercises(
+    exercises.map((exercise) => ({
+      exerciseId: exercise.exerciseId,
+      sets: exercise.sets.map((set) => ({
+        kind: set.kind ?? ("working" as const),
+        load: set.load,
+        reps: set.reps,
+        rir: set.rir ?? null,
+      })),
     })),
-  }));
+  );
 
 const idsOf = (exercises: ReadonlyArray<{ readonly exerciseId: ExerciseId }>) => [
   ...new Set(exercises.map((exercise) => exercise.exerciseId)),
@@ -970,6 +1003,59 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         return yield* store.listWorkoutDrafts(userId);
       });
 
+      const updateWorkoutDraft = Effect.fn("TrainingService.updateWorkoutDraft")(function* (
+        userId: UserId,
+        id: StrengthSessionId,
+        update: WorkoutDraftUpdate,
+      ) {
+        const found = yield* store.findStrengthSession(userId, id);
+
+        if (Option.isNone(found) || found.value.status !== "draft") {
+          return yield* new WorkoutDraftNotFoundError({ id });
+        }
+
+        const draft = found.value;
+        const { detectedExercises, issues } = update.draftReview;
+
+        const referenced = [
+          ...new Set([
+            ...detectedExercises.flatMap((entry) =>
+              entry.exerciseId === null ? [] : [entry.exerciseId],
+            ),
+            ...issues.flatMap((issue) =>
+              DraftIssue.guards.SkippedPlannedExercise(issue) ? [issue.exerciseId] : [],
+            ),
+          ]),
+        ];
+
+        yield* requireExercises(userId, referenced);
+
+        const exercises = mergeSessionExercises(
+          detectedExercises.flatMap((entry) =>
+            entry.exerciseId === null || entry.sets.length === 0
+              ? []
+              : [{ exerciseId: entry.exerciseId, sets: entry.sets }],
+          ),
+        );
+
+        const saved = yield* store.replaceWorkoutDraft(id, {
+          userId,
+          exercises,
+          perceivedExertion:
+            update.perceivedExertion === undefined
+              ? draft.perceivedExertion
+              : update.perceivedExertion,
+          note: update.note === undefined ? draft.note : update.note,
+          draftReview: update.draftReview,
+        });
+
+        if (Option.isNone(saved)) {
+          return yield* new WorkoutDraftNotFoundError({ id });
+        }
+
+        return saved.value;
+      });
+
       const confirmWorkoutDraft = Effect.fn("TrainingService.confirmWorkoutDraft")(function* (
         userId: UserId,
         id: StrengthSessionId,
@@ -1335,6 +1421,7 @@ export class TrainingService extends Context.Service<TrainingService, TrainingSe
         updateStrengthSession,
         removeStrengthSession,
         listWorkoutDrafts,
+        updateWorkoutDraft,
         confirmWorkoutDraft,
         listPlannedWorkouts,
         createPlannedWorkout,

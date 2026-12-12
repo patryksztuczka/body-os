@@ -7,15 +7,18 @@ import { McpClientDirectory, SignInMethodsClient } from "@body-os/client-runtime
 import { NutritionClient } from "@body-os/client-runtime/nutrition";
 import { TelemetryClient } from "@body-os/client-runtime/telemetry";
 import {
+  confirmWorkoutDraft,
   exercises,
   plannedWorkouts,
   templates,
   TrainingClient,
   TrainingProtocolError,
   TrainingUnavailableError,
+  updateStrengthSession,
   weekTrainingLoad,
 } from "@body-os/client-runtime/training";
 import type { TrainingClientApi } from "@body-os/client-runtime/training";
+import { Exercise } from "@body-os/domain/training/exercise";
 import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
 import { TemplateExercise, TemplateId, TemplateName } from "@body-os/domain/training/template";
 import {
@@ -36,6 +39,7 @@ import {
   plannedWorkoutOf,
   row,
   squat,
+  strengthSessionOf,
   templateOf,
   today,
   trainingInMemory,
@@ -566,6 +570,131 @@ describe("the Exercise Catalog on the phone", () => {
       assert.deepStrictEqual(
         listed.map(({ id }) => id),
         [bench.id],
+      );
+    }),
+  );
+
+  it.effect("marks Exercises as recent when a Workout Draft is confirmed online", () =>
+    Effect.gen(function* () {
+      const draft = strengthSessionOf("00000000-0000-4000-a000-000000000031", {
+        day: today,
+        status: "draft",
+        source: "garmin",
+        endedAt: DateTime.makeUnsafe("2026-12-06T09:00:00.000Z"),
+        exercises: [
+          { exerciseId: squat.id, sets: [{ kind: "working", load: 100, reps: 5, rir: null }] },
+        ],
+      });
+
+      const { launch } = yield* setUp(logIn, { drafts: [draft] });
+      const registry = yield* launch;
+      const recent = exerciseSearch({ query: "", tab: "recent" });
+
+      yield* searched(registry, "przysiad");
+      registry.mount(recent);
+      assert.deepStrictEqual(yield* AtomRegistry.getResult(registry, recent), []);
+
+      registry.mount(confirmWorkoutDraft);
+      registry.set(confirmWorkoutDraft, {
+        id: draft.id,
+        exercises: [{ exerciseId: squat.id, sets: [{ load: 100, reps: 5 }] }],
+      });
+      yield* AtomRegistry.getResult(registry, confirmWorkoutDraft, { suspendOnWaiting: true });
+
+      const listed = yield* AtomRegistry.toStreamResult(registry, recent).pipe(
+        Stream.filter((found) => found.length > 0),
+        Stream.runHead,
+        Effect.map(Option.getOrThrow),
+      );
+
+      assert.deepStrictEqual(
+        listed.map(({ id }) => id),
+        [squat.id],
+      );
+    }),
+  );
+
+  it.effect("marks Exercises as recent when a Strength Session is updated online", () =>
+    Effect.gen(function* () {
+      const existing = strengthSessionOf("00000000-0000-4000-a000-000000000041", {
+        day: today,
+        endedAt: DateTime.makeUnsafe("2026-12-06T09:30:00.000Z"),
+        exercises: [
+          { exerciseId: bench.id, sets: [{ kind: "working", load: 80, reps: 8, rir: null }] },
+        ],
+      });
+
+      const { launch } = yield* setUp(logIn, { sessions: [existing] });
+      const registry = yield* launch;
+      const recent = exerciseSearch({ query: "", tab: "recent" });
+
+      yield* searched(registry, "wioslowanie");
+      registry.mount(recent);
+      assert.deepStrictEqual(yield* AtomRegistry.getResult(registry, recent), []);
+
+      registry.mount(updateStrengthSession);
+      registry.set(updateStrengthSession, {
+        id: existing.id,
+        day: existing.day,
+        exercises: [{ exerciseId: row.id, sets: [{ load: 60, reps: 10 }] }],
+      });
+      yield* AtomRegistry.getResult(registry, updateStrengthSession, { suspendOnWaiting: true });
+
+      const listed = yield* AtomRegistry.toStreamResult(registry, recent).pipe(
+        Stream.filter((found) => found.length > 0),
+        Stream.runHead,
+        Effect.map(Option.getOrThrow),
+      );
+
+      assert.deepStrictEqual(
+        listed.map(({ id }) => id),
+        [row.id],
+      );
+    }),
+  );
+
+  it.effect("sorts recent Exercises newest first in online fallback without local storage", () =>
+    Effect.gen(function* () {
+      const olderBench = new Exercise(
+        Object.assign({}, bench, { lastUsedAt: DateTime.makeUnsafe("2026-12-04T10:00:00.000Z") }),
+      );
+
+      const newerRow = new Exercise(
+        Object.assign({}, row, { lastUsedAt: DateTime.makeUnsafe("2026-12-06T10:00:00.000Z") }),
+      );
+
+      const memory = trainingInMemory({ exercises: [olderBench, squat, newerRow] });
+
+      const onlineOnly = Layer.mergeAll(
+        Layer.mock(TrainingClient, memory.training),
+        Layer.mock(BodyClient, {}),
+        Layer.mock(CheckIns, {}),
+        Layer.mock(Drinks, {}),
+        Layer.mock(DiagnosticsClient, {}),
+        Layer.mock(SignInMethodsClient, {}),
+        Layer.mock(McpClientDirectory, {}),
+        Layer.mock(TelemetryClient, {}),
+        Layer.mock(NutritionClient, {}),
+      );
+
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          AtomRegistry.make({
+            initialValues: [Atom.initialValue(clientLayer, onlineOnly)],
+          }),
+        ),
+        (made) => Effect.sync(() => made.dispose()),
+      );
+
+      const recent = exerciseSearch({ query: "", tab: "recent" });
+
+      registry.mount(recent);
+
+      const listed = yield* AtomRegistry.getResult(registry, recent, { suspendOnWaiting: true });
+
+      assert.deepStrictEqual(
+        listed.map(({ id }) => id),
+        [row.id, bench.id],
       );
     }),
   );

@@ -21,7 +21,7 @@ Bez zasięgu zaczniesz też trening z planu albo z szablonu: aplikacja pokazuje 
 
 Stuknij trening w **Ostatnie treningi**. Zobaczysz jego serie, czas trwania, RPE, notatkę i najlepsze szacowane 1RM każdego ćwiczenia. Stuknięcie nazwy ćwiczenia otwiera jego historię.
 
-**Edytuj** pozwala zmienić serie, ćwiczenia, RPE i notatkę. Gdy wychodzisz bez zapisania, aplikacja zapyta, czy odrzucić zmiany. **Usuń trening** usuwa go na stałe.
+**Edytuj** pozwala zmienić serie, ćwiczenia, RPE i notatkę. Pod **···** przy serii możesz przenieść ją do innego ćwiczenia przez **Zmień ćwiczenie**. Kolejne karty tego samego ćwiczenia łączą się same. Gdy wychodzisz bez zapisania, aplikacja zapyta, czy odrzucić zmiany. **Usuń trening** usuwa go na stałe.
 
 Na górze zakładki widzisz sygnał regeneracji z dzisiejszych danych z zegarka. Gdy regeneracja jest obniżona, podpowiada, żeby utrzymać ciężar i zrobić o 25–30% mniej serii roboczych. Jeśli masz na dziś trening w planie, przycisk **Dostosuj dzisiejszy trening (-25% serii)** zrobi to za Ciebie.
 
@@ -51,9 +51,8 @@ Przycisk **Zegarek** otwiera synchronizację. Ustawisz tam, czy plan wysyła si�
 Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tygodniu, dopóki go nie zatwierdzisz.
 
 1. Stuknij szkic w zakładce **Trening**.
-2. Przejdź przez **Wymaga uwagi**. Wybierz ćwiczenie tam, gdzie zegarek go nie rozpoznał, i uzupełnij brakujące ciężary i powtórzenia. Ćwiczenie z planu, którego zegarek nie zapisał, dodaj do treningu albo pomiń.
-3. Zostaw włączone **Zapamiętaj to dopasowanie**, a następnym razem body-os sam rozpozna to ćwiczenie.
-4. Stuknij **Zatwierdź trening**. Zobaczysz szacowane 1RM każdego ćwiczenia, zmianę od ostatniego razu i ciężar na następny trening.
+2. Przejdź przez **Wymaga uwagi**. Wybierz ćwiczenie tam, gdzie zegarek go nie rozpoznał, i uzupełnij brakujące ciężary i powtórzenia. Jeśli zegarek połączył w jednym bloku serie z różnych ćwiczeń, rozwiń serię pod **···** i użyj **Zmień ćwiczenie**. Kolejne karty tego samego ćwiczenia łączą się same. Ćwiczenie z planu, którego zegarek nie zapisał, dodaj do treningu albo pomiń.
+3. Stuknij **Zatwierdź trening**. Zobaczysz szacowane 1RM każdego ćwiczenia, zmianę od ostatniego razu i ciężar na następny trening. Jeśli nie chcesz uzupełniać wszystkiego od razu, stuknij **Zapisz szkic na później** i wróć do szkicu kiedy indziej.
 
 **Odrzuć szkic** usuwa go na stałe: ten trening z zegarka już nie wróci.
 

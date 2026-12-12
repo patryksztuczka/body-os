@@ -193,6 +193,14 @@ export interface StrengthSessionChange extends Omit<StrengthSessionRecord, "logg
   readonly savedAt: DateTime.Utc;
 }
 
+export interface WorkoutDraftChangeRecord {
+  readonly userId: UserId;
+  readonly exercises: ReadonlyArray<SessionExercise>;
+  readonly perceivedExertion: PerceivedExertion | null;
+  readonly note: SessionNote | null;
+  readonly draftReview: DraftReview;
+}
+
 export interface DraftConfirmationRecord {
   readonly userId: UserId;
   readonly exercises: ReadonlyArray<SessionExercise>;
@@ -343,6 +351,10 @@ export interface TrainingStoreApi {
   ) => Effect.Effect<ReadonlyArray<StrengthSession>, TrainingStorageError>;
   readonly insertWorkoutDraft: (
     record: NewWorkoutDraftRecord,
+  ) => Effect.Effect<Option.Option<StrengthSession>, TrainingStorageError>;
+  readonly replaceWorkoutDraft: (
+    id: StrengthSessionId,
+    record: WorkoutDraftChangeRecord,
   ) => Effect.Effect<Option.Option<StrengthSession>, TrainingStorageError>;
   readonly confirmWorkoutDraft: (
     id: StrengthSessionId,

@@ -25,6 +25,7 @@ import type {
   TemplateUpdate,
   WatchPull,
   WatchPush,
+  WorkoutDraftChange,
   WorkoutDraftConfirmation,
 } from "./training-client.ts";
 
@@ -202,6 +203,11 @@ export const updateStrengthSession = clientRuntime.fn(
 export const removeStrengthSession = clientRuntime.fn(
   (id: StrengthSessionId) => TrainingClient.use((client) => client.removeStrengthSession(id)),
   { reactivityKeys: sessionOrDraftKeys },
+);
+
+export const updateWorkoutDraft = clientRuntime.fn(
+  (change: WorkoutDraftChange) => TrainingClient.use((client) => client.updateWorkoutDraft(change)),
+  { reactivityKeys: trainingDraftReactivity },
 );
 
 export const confirmWorkoutDraft = clientRuntime.fn(

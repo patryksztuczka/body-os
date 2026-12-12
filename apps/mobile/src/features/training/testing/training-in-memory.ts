@@ -8,6 +8,7 @@ import type {
   TrainingClientApi,
   WatchPull,
   WatchPush,
+  WorkoutDraftChange,
   WorkoutDraftConfirmation,
 } from "@body-os/client-runtime/training";
 import { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
@@ -83,6 +84,7 @@ const exercise = (
     garminExerciseName: null,
     popular: false,
     favourite: false,
+    lastUsedAt: null,
     ...changes,
   });
 
@@ -258,6 +260,7 @@ type Recorded = {
   readonly logged: Array<NewStrengthSession>;
   readonly edited: Array<StrengthSessionChange>;
   readonly removedSessions: Array<StrengthSessionId>;
+  readonly savedDrafts: Array<WorkoutDraftChange>;
   readonly confirmed: Array<WorkoutDraftConfirmation>;
   readonly created: Array<NewTemplate>;
   readonly updated: Array<TemplateUpdate>;
@@ -322,6 +325,7 @@ export const trainingInMemory = ({
     logged: [],
     edited: [],
     removedSessions: [],
+    savedDrafts: [],
     confirmed: [],
     created: [],
     updated: [],
@@ -552,6 +556,36 @@ export const trainingInMemory = ({
         recorded.removedSessions.push(id);
         sessions = sessions.filter((session) => session.id !== id);
         drafts = drafts.filter((draft) => draft.id !== id);
+      }),
+    updateWorkoutDraft: (change) =>
+      Effect.suspend(() => {
+        recorded.savedDrafts.push(change);
+
+        const draft = drafts.find(({ id }) => id === change.id);
+
+        if (draft === undefined) {
+          return Effect.fail(new WorkoutDraftNotFoundError({ id: change.id }));
+        }
+
+        const saved = new StrengthSession(
+          Object.assign({}, draft, {
+            draftReview: change.draftReview,
+            perceivedExertion:
+              change.perceivedExertion === undefined
+                ? draft.perceivedExertion
+                : change.perceivedExertion,
+            note: change.note === undefined ? draft.note : change.note,
+            exercises: change.draftReview.detectedExercises.flatMap((entry) =>
+              entry.exerciseId === null || entry.sets.length === 0
+                ? []
+                : [{ exerciseId: entry.exerciseId, sets: entry.sets }],
+            ),
+          }),
+        );
+
+        drafts = drafts.map((existing) => (existing.id === saved.id ? saved : existing));
+
+        return Effect.succeed(saved);
       }),
     confirmWorkoutDraft: (confirmation) =>
       Effect.suspend(() => {

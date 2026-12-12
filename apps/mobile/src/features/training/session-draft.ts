@@ -342,13 +342,13 @@ export const removeSet = (
   };
 };
 
-const roundedLoad = (text: string) =>
+export const roundedLoad = (text: string) =>
   Option.filter(
     Option.map(parseDecimal(text), (load) => Math.round(load * 100) / 100),
     isLoad,
   );
 
-const parsedReps = (text: string) => Option.filter(parseDecimal(text), isReps);
+export const parsedReps = (text: string) => Option.filter(parseDecimal(text), isReps);
 
 export const isLoadText = (text: string): boolean => Option.isSome(roundedLoad(text));
 

@@ -12,6 +12,7 @@ export type {
   TrainingClientError,
   WatchPull,
   WatchPush,
+  WorkoutDraftChange,
   WorkoutDraftConfirmation,
   WorkoutSyncError,
 } from "./training-client.ts";
@@ -50,6 +51,7 @@ export {
   updateStrengthSession,
   updateSyncSettings,
   updateTemplate,
+  updateWorkoutDraft,
   watchAliases,
   weekTrainingLoad,
   workoutDrafts,

@@ -138,6 +138,7 @@ const squat = {
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 };
 
 const legDay = {

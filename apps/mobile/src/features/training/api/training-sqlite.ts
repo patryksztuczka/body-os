@@ -64,7 +64,7 @@ export class TrainingLocalStore extends Context.Service<
   TrainingLocalStoreApi
 >()("body-os/mobile/training/TrainingLocalStore") {}
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS training_exercises (
@@ -116,6 +116,12 @@ UPDATE active_workout_draft SET draft_json = json_set(draft_json, '$.exercises',
 )))
 `;
 
+const UPGRADE_EXERCISE_LAST_USED = `
+UPDATE training_exercises
+SET exercise_json = json_set(exercise_json, '$.lastUsedAt', last_used_at)
+WHERE json_type(exercise_json, '$.lastUsedAt') IS NULL
+`;
+
 const INSERT_TEMPLATES = `
 INSERT INTO training_templates_cache (position, template_json)
 SELECT key, value FROM json_each(?)
@@ -133,7 +139,7 @@ ON CONFLICT (id) DO UPDATE SET
 
 const UPSERT_EXERCISES = `
 INSERT INTO training_exercises
-  (id, words, primary_muscle, equipment, popular, favourite, built_in, exercise_json)
+  (id, words, primary_muscle, equipment, popular, favourite, built_in, last_used_at, exercise_json)
 SELECT
   value ->> '$.exercise.id',
   value ->> '$.words',
@@ -142,6 +148,7 @@ SELECT
   value ->> '$.exercise.popular',
   value ->> '$.exercise.favourite',
   value ->> '$.exercise.builtIn',
+  value ->> '$.exercise.lastUsedAt',
   value -> '$.exercise'
 FROM json_each(?)
 WHERE true
@@ -152,7 +159,12 @@ ON CONFLICT (id) DO UPDATE SET
   popular = excluded.popular,
   favourite = excluded.favourite,
   built_in = excluded.built_in,
-  exercise_json = excluded.exercise_json
+  last_used_at = nullif(max(coalesce(training_exercises.last_used_at, ''), coalesce(excluded.last_used_at, '')), ''),
+  exercise_json = CASE
+    WHEN coalesce(training_exercises.last_used_at, '') > coalesce(excluded.last_used_at, '')
+      THEN json_set(excluded.exercise_json, '$.lastUsedAt', training_exercises.last_used_at)
+    ELSE excluded.exercise_json
+  END
 `;
 
 const SEARCH_LIMIT = 50;
@@ -241,6 +253,10 @@ export const layerSqlite = (
           if (from === 1) {
             yield* exec("upgrade the Strength Session in progress", UPGRADE_ACTIVE_DRAFT);
           }
+
+          if (from > 0 && from < 3) {
+            yield* exec("upgrade cached Exercises", UPGRADE_EXERCISE_LAST_USED);
+          }
         }),
       );
 
@@ -294,16 +310,19 @@ export const layerSqlite = (
             exercisesIn,
           ),
         ),
-        markExercisesUsed: (exerciseIds, usedAt) =>
-          serialized(
+        markExercisesUsed: (exerciseIds, usedAt) => {
+          const iso = DateTime.formatIso(usedAt);
+
+          return serialized(
             Effect.flatMap(json("mark Exercises as used", Ids, exerciseIds), (ids) =>
               run(
                 "mark Exercises as used",
-                "UPDATE training_exercises SET last_used_at = max(coalesce(last_used_at, ''), ?) WHERE id IN (SELECT value FROM json_each(?))",
-                [DateTime.formatIso(usedAt), ids],
+                "UPDATE training_exercises SET last_used_at = max(coalesce(last_used_at, ''), ?), exercise_json = json_set(exercise_json, '$.lastUsedAt', max(coalesce(last_used_at, ''), ?)) WHERE id IN (SELECT value FROM json_each(?))",
+                [iso, iso, ids],
               ),
             ),
-          ),
+          );
+        },
         setExerciseFavouriteLocal: (id, favourite) =>
           serialized(
             run(

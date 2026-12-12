@@ -117,6 +117,7 @@ const StoredTrainingClientLayer = Layer.effect(
           cached(store.setExerciseFavouriteLocal(id, favourite)),
         ),
       logStrengthSession: (session) => Effect.tap(online.logStrengthSession(session), markUsed),
+      updateStrengthSession: (change) => Effect.tap(online.updateStrengthSession(change), markUsed),
       confirmWorkoutDraft: (confirmation) =>
         Effect.tap(online.confirmWorkoutDraft(confirmation), ({ strengthSession }) =>
           markUsed(strengthSession),

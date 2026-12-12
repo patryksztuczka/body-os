@@ -81,6 +81,7 @@ export class Exercise extends Schema.Class<Exercise, { readonly brand: unique sy
     garminExerciseName: Schema.NullOr(GarminExerciseName),
     popular: Schema.Boolean,
     favourite: Schema.Boolean,
+    lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   },
 ) {}
 

@@ -31,7 +31,10 @@ import type { Statement } from "effect/sql";
 
 import { ESCAPED_CHARACTER } from "./product-search.ts";
 
-const ExerciseRow = Schema.Struct(Exercise.fields);
+const ExerciseRow = Schema.Struct({
+  ...Exercise.fields,
+  lastUsedAt: Schema.NullOr(Schema.DateTimeUtcFromDate),
+});
 
 const WatchAliasRow = Schema.Struct({
   ...ExerciseWatchAlias.fields,
@@ -116,9 +119,18 @@ export const TrainingRepository = {
           select e."id", e."name", e."primaryMuscleGroup", e."secondaryMuscleGroups",
             e."equipment", (e."userId" is null) as "builtIn", e."englishName",
             e."garminCategory", e."garminExerciseName", e."popular",
-            (f."exerciseId" is not null) as "favourite"
+            (f."exerciseId" is not null) as "favourite",
+            lu."lastUsedAt"
           from "exercises" e
           left join "exerciseFavourites" f on f."exerciseId" = e."id" and f."userId" = ${userId}
+          left join (
+            select st."exerciseId",
+              max(coalesce(s."endedAt", s."startedAt", s."loggedAt")) as "lastUsedAt"
+            from "sets" st
+            join "strengthSessions" s on s."id" = st."strengthSessionId"
+            where s."userId" = ${userId} and s."status" = 'confirmed'
+            group by st."exerciseId"
+          ) lu on lu."exerciseId" = e."id"
           where (e."userId" = ${userId} or e."userId" is null) and ${condition}
           ${arrangement}
         `.pipe(
@@ -922,6 +934,26 @@ export const TrainingRepository = {
 
             return yield* findStrengthSession(record.userId, id.value);
           }).pipe(sql.withTransaction, storageError("insertWorkoutDraft")),
+
+        replaceWorkoutDraft: (id, record) =>
+          Effect.gen(function* () {
+            const draft = yield* lockStrengthSession(record.userId, id);
+
+            if (Option.isNone(draft) || draft.value.confirmed) {
+              return Option.none<StrengthSession>();
+            }
+
+            yield* sql`
+              update "strengthSessions"
+              set "draftReview" = ${JSON.stringify(record.draftReview)}::jsonb,
+                "note" = ${record.note},
+                "perceivedExertion" = ${record.perceivedExertion}
+              where "id" = ${id}::uuid
+            `;
+            yield* replaceSets(id, record.exercises);
+
+            return yield* findStrengthSession(record.userId, id);
+          }).pipe(sql.withTransaction, storageError("replaceWorkoutDraft")),
 
         confirmWorkoutDraft: (id, record) =>
           Effect.gen(function* () {

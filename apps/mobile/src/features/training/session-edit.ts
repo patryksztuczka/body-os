@@ -4,17 +4,24 @@ import type { LoggedSet } from "@body-os/domain/training/set";
 import { DraftIssue } from "@body-os/domain/training/strength-session";
 import type {
   DetectedExercise,
+  DraftReview,
   NewSessionExercise,
   PerceivedExertion,
   StrengthSession,
 } from "@body-os/domain/training/strength-session";
-import type { NewExerciseWatchAlias } from "@body-os/domain/training/watch-alias";
 import { Array as Arr, Option } from "effect";
 
 import { decimalText } from "../../shared/decimal.ts";
 import { exerciseNameOf } from "./labels.ts";
 import type { WatchName } from "./labels.ts";
-import { isBodyweight, isLoadText, isRepsText, newSetOf } from "./session-draft.ts";
+import {
+  isBodyweight,
+  isLoadText,
+  isRepsText,
+  newSetOf,
+  parsedReps,
+  roundedLoad,
+} from "./session-draft.ts";
 import type { SetChange, SetFields } from "./session-draft.ts";
 
 type NamedExercise = { readonly id: ExerciseId; readonly name: string };
@@ -26,8 +33,6 @@ export type EditedExercise = {
   readonly exercise: Option.Option<NamedExercise>;
   readonly detected: boolean;
   readonly watchName: Option.Option<WatchName>;
-  readonly rematched: boolean;
-  readonly remember: boolean;
   readonly flagged: boolean;
   readonly sets: ReadonlyArray<EditedSet>;
 };
@@ -63,10 +68,37 @@ const withEntry = (edit: SessionEdit, { sets, ...entry }: Entry): SessionEdit =>
 const plainEntry = {
   detected: false,
   watchName: Option.none(),
-  rematched: false,
-  remember: true,
   flagged: false,
 } as const;
+
+const sameExercise = (left: EditedExercise, right: EditedExercise) =>
+  Option.isSome(left.exercise) &&
+  Option.isSome(right.exercise) &&
+  left.exercise.value.id === right.exercise.value.id;
+
+const mergeAdjacentExercises = (
+  exercises: ReadonlyArray<EditedExercise>,
+): ReadonlyArray<EditedExercise> => {
+  const merged: Array<EditedExercise> = [];
+
+  for (const exercise of exercises) {
+    const previous = merged.at(-1);
+
+    if (previous !== undefined && sameExercise(previous, exercise)) {
+      merged[merged.length - 1] = {
+        ...previous,
+        detected: previous.detected || exercise.detected,
+        watchName: Option.orElse(previous.watchName, () => exercise.watchName),
+        flagged: previous.flagged || exercise.flagged,
+        sets: [...previous.sets, ...exercise.sets],
+      };
+    } else {
+      merged.push(exercise);
+    }
+  }
+
+  return merged;
+};
 
 const inCatalog = (id: ExerciseId, catalog: ReadonlyArray<Exercise>): NamedExercise =>
   catalog.find((exercise) => exercise.id === id) ?? { id, name: exerciseNameOf(Option.none()) };
@@ -74,13 +106,16 @@ const inCatalog = (id: ExerciseId, catalog: ReadonlyArray<Exercise>): NamedExerc
 const editWith = (
   { note, perceivedExertion }: StrengthSession,
   entries: ReadonlyArray<Entry>,
-): SessionEdit =>
-  entries.reduce<SessionEdit>(withEntry, {
+): SessionEdit => {
+  const built = entries.reduce<SessionEdit>(withEntry, {
     nextKey: 0,
     note: note ?? "",
     perceivedExertion: Option.fromNullOr(perceivedExertion),
     exercises: [],
   });
+
+  return { ...built, exercises: mergeAdjacentExercises(built.exercises) };
+};
 
 export const editOfSession = (
   session: StrengthSession,
@@ -200,7 +235,10 @@ export const addEditedSet =
 
 export const removeEditedExercise =
   (key: number): EditChange =>
-  (edit) => ({ ...edit, exercises: edit.exercises.filter((exercise) => exercise.key !== key) });
+  (edit) => ({
+    ...edit,
+    exercises: mergeAdjacentExercises(edit.exercises.filter((exercise) => exercise.key !== key)),
+  });
 
 export const removeEditedSet =
   (key: number, setKey: number): EditChange =>
@@ -212,7 +250,9 @@ export const removeEditedSet =
 
     return {
       ...removed,
-      exercises: removed.exercises.filter((exercise) => exercise.sets.length > 0),
+      exercises: mergeAdjacentExercises(
+        removed.exercises.filter((exercise) => exercise.sets.length > 0),
+      ),
     };
   };
 
@@ -220,12 +260,15 @@ const blankLoadOf = (exercise: Exercise) => (isBodyweight(exercise) ? "0" : "");
 
 export const addEditedExercise =
   (exercise: Exercise): EditChange =>
-  (edit) =>
-    withEntry(edit, {
+  (edit) => {
+    const added = withEntry(edit, {
       ...plainEntry,
       exercise: Option.some(exercise),
       sets: [{ load: blankLoadOf(exercise), reps: "", rir: Option.none(), warmUp: false }],
     });
+
+    return { ...added, exercises: mergeAdjacentExercises(added.exercises) };
+  };
 
 const watchNameKey = ({ garminCategory, garminExerciseName }: WatchName) =>
   `${garminCategory}/${garminExerciseName ?? ""}`;
@@ -244,25 +287,74 @@ export const matchEditedExercise =
 
     return {
       ...edit,
-      exercises: edit.exercises.map((candidate) =>
-        candidate.key === key ||
-        (Option.isNone(candidate.exercise) && hasSameWatchName(candidate, target))
-          ? {
-              ...candidate,
-              exercise: Option.some(exercise),
-              rematched: true,
-              sets: candidate.sets.map((set) => ({
-                ...set,
-                load: set.load.trim() === "" ? blankLoadOf(exercise) : set.load,
-              })),
-            }
-          : candidate,
+      exercises: mergeAdjacentExercises(
+        edit.exercises.map((candidate) =>
+          candidate.key === key ||
+          (Option.isNone(candidate.exercise) && hasSameWatchName(candidate, target))
+            ? {
+                ...candidate,
+                exercise: Option.some(exercise),
+                sets: candidate.sets.map((set) => ({
+                  ...set,
+                  load: set.load.trim() === "" ? blankLoadOf(exercise) : set.load,
+                })),
+              }
+            : candidate,
+        ),
       ),
     };
   };
 
-export const rememberWatchName = (key: number, remember: boolean): EditChange =>
-  updateExercise(key, (exercise) => ({ ...exercise, remember }));
+export const reassignEditedSet =
+  (exerciseKey: number, setKey: number, exercise: Exercise): EditChange =>
+  (edit) => {
+    const cardIndex = edit.exercises.findIndex((candidate) => candidate.key === exerciseKey);
+    const card = edit.exercises[cardIndex];
+
+    if (card === undefined || Option.exists(card.exercise, ({ id }) => id === exercise.id)) {
+      return edit;
+    }
+
+    const setIndex = card.sets.findIndex((candidate) => candidate.key === setKey);
+    const target = card.sets[setIndex];
+
+    if (target === undefined) return edit;
+
+    const before = card.sets.slice(0, setIndex);
+    const after = card.sets.slice(setIndex + 1);
+
+    const moved: EditedSet = {
+      ...target,
+      load: target.load.trim() === "" ? blankLoadOf(exercise) : target.load,
+    };
+
+    const movedKey = edit.nextKey;
+    const afterKey = edit.nextKey + 1;
+    const nextKey = after.length > 0 ? edit.nextKey + 2 : edit.nextKey + 1;
+
+    const replacement: ReadonlyArray<EditedExercise> = [
+      ...(before.length > 0 ? [{ ...card, sets: before }] : []),
+      {
+        key: movedKey,
+        exercise: Option.some(exercise),
+        detected: card.detected,
+        watchName: before.length === 0 && after.length === 0 ? card.watchName : Option.none(),
+        flagged: card.flagged,
+        sets: [moved],
+      },
+      ...(after.length > 0 ? [{ ...card, key: afterKey, sets: after }] : []),
+    ];
+
+    return {
+      ...edit,
+      nextKey,
+      exercises: mergeAdjacentExercises([
+        ...edit.exercises.slice(0, cardIndex),
+        ...replacement,
+        ...edit.exercises.slice(cardIndex + 1),
+      ]),
+    };
+  };
 
 export const exerciseIssueCount = ({ exercise, sets }: EditedExercise): number =>
   sets.reduce(
@@ -285,19 +377,63 @@ export const editedExercisesOf = ({
     (logged) => logged.length > 0,
   );
 
-export const rememberedAliasesOf = ({
-  exercises,
-}: SessionEdit): ReadonlyArray<NewExerciseWatchAlias> => {
-  const aliases = new Map<string, NewExerciseWatchAlias>();
+export const draftReviewOf = (
+  { exercises }: SessionEdit,
+  skipped: ReadonlyArray<ExerciseId>,
+): DraftReview => {
+  const issues: Array<DraftIssue> = [];
 
-  for (const { exercise, watchName, rematched, remember } of exercises) {
-    if (rematched && remember && Option.isSome(exercise) && Option.isSome(watchName)) {
-      aliases.set(watchNameKey(watchName.value), {
-        ...watchName.value,
-        exerciseId: exercise.value.id,
+  const detectedExercises: ReadonlyArray<DetectedExercise> = exercises.map(
+    ({ exercise, watchName, sets }, position) => {
+      const exerciseId = Option.match(exercise, {
+        onNone: () => null,
+        onSome: ({ id }) => id,
       });
-    }
+
+      if (exerciseId === null) {
+        issues.push(DraftIssue.cases.UnmatchedExercise.make({ position }));
+      }
+
+      const logged = sets.map((set, index): LoggedSet => {
+        const setNumber = index + 1;
+        const load = roundedLoad(set.load);
+        const reps = parsedReps(set.reps);
+
+        if (Option.isNone(load)) {
+          issues.push(DraftIssue.cases.MissingLoad.make({ position, setNumber }));
+        }
+
+        if (Option.isNone(reps)) {
+          issues.push(DraftIssue.cases.MissingReps.make({ position, setNumber }));
+        }
+
+        return {
+          kind: set.warmUp ? "warmUp" : "working",
+          load: Option.getOrElse(load, () => 0),
+          reps: Option.getOrElse(reps, () => 1),
+          rir: Option.getOrNull(set.rir),
+        };
+      });
+
+      return {
+        position,
+        garminCategory: Option.match(watchName, {
+          onNone: () => null,
+          onSome: ({ garminCategory }) => garminCategory,
+        }),
+        garminExerciseName: Option.match(watchName, {
+          onNone: () => null,
+          onSome: ({ garminExerciseName }) => garminExerciseName,
+        }),
+        exerciseId,
+        sets: logged,
+      };
+    },
+  );
+
+  for (const exerciseId of skipped) {
+    issues.push(DraftIssue.cases.SkippedPlannedExercise.make({ exerciseId }));
   }
 
-  return [...aliases.values()];
+  return { detectedExercises, issues };
 };

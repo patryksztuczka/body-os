@@ -21,6 +21,7 @@ import type {
   StrengthSession,
   StrengthSessionDetails,
   StrengthSessionId,
+  WorkoutDraftUpdate,
 } from "@body-os/domain/training/strength-session";
 import type {
   TrainingSyncPreferences,
@@ -92,6 +93,8 @@ export type PlannedWorkoutRemoval = {
 };
 
 export type StrengthSessionChange = { readonly id: StrengthSessionId } & StrengthSessionDetails;
+
+export type WorkoutDraftChange = { readonly id: StrengthSessionId } & WorkoutDraftUpdate;
 
 export type WorkoutDraftConfirmation = { readonly id: StrengthSessionId } & DraftConfirmation;
 
@@ -194,6 +197,12 @@ export interface TrainingClientApi {
     id: StrengthSessionId,
   ) => Effect.Effect<void, StrengthSessionNotFoundError | TrainingClientError>;
   readonly listWorkoutDrafts: Effect.Effect<ReadonlyArray<StrengthSession>, TrainingClientError>;
+  readonly updateWorkoutDraft: (
+    change: WorkoutDraftChange,
+  ) => Effect.Effect<
+    StrengthSession,
+    WorkoutDraftNotFoundError | ExerciseNotFoundError | TrainingClientError
+  >;
   readonly confirmWorkoutDraft: (
     confirmation: WorkoutDraftConfirmation,
   ) => Effect.Effect<
@@ -459,6 +468,15 @@ export const TrainingHttpClientLayer = Layer.effect(
       Effect.withSpan("TrainingClient.listWorkoutDrafts"),
     );
 
+    const updateWorkoutDraft = Effect.fn("TrainingClient.updateWorkoutDraft")(function* ({
+      id,
+      ...update
+    }: WorkoutDraftChange) {
+      return yield* training
+        .updateWorkoutDraft({ params: { id }, payload: update })
+        .pipe(Effect.catchTags(transportFailures), reportingExpiry);
+    });
+
     const confirmWorkoutDraft = Effect.fn("TrainingClient.confirmWorkoutDraft")(function* ({
       id,
       ...confirmation
@@ -535,6 +553,7 @@ export const TrainingHttpClientLayer = Layer.effect(
       updateStrengthSession,
       removeStrengthSession,
       listWorkoutDrafts,
+      updateWorkoutDraft,
       confirmWorkoutDraft,
       getTrainingLoad,
       getSyncSettings,

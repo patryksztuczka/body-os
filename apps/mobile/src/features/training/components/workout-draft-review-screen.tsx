@@ -2,6 +2,7 @@ import {
   confirmWorkoutDraft,
   exercises,
   removeStrengthSession,
+  updateWorkoutDraft,
   workoutDrafts,
 } from "@body-os/client-runtime/training";
 import type { Exercise, ExerciseId } from "@body-os/domain/training/exercise";
@@ -25,10 +26,11 @@ import { exerciseNameOf, plural, sessionTitle } from "../labels.ts";
 import { sessionNoteOf } from "../session-draft.ts";
 import {
   addEditedExercise,
+  draftReviewOf,
   editOfDraft,
   exerciseIssueCount,
   matchEditedExercise,
-  rememberedAliasesOf,
+  reassignEditedSet,
   skippedExercisesOf,
 } from "../session-edit.ts";
 import type { EditedExercise } from "../session-edit.ts";
@@ -132,9 +134,14 @@ type DraftReviewProps = {
   readonly onConfirmed: (confirmation: WorkoutConfirmation) => void;
 };
 
+type DraftPicking =
+  | { readonly kind: "exercise"; readonly key: number }
+  | { readonly kind: "set"; readonly exerciseKey: number; readonly setKey: number };
+
 const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
   const haptics = useHaptics();
   const [confirming, confirm] = useAtom(confirmWorkoutDraft, { mode: "promiseExit" });
+  const [savingDraft, saveDraft] = useAtom(updateWorkoutDraft, { mode: "promiseExit" });
   const [discarding, discard] = useAtom(removeStrengthSession, { mode: "promiseExit" });
 
   const { edit, isChanged, opened, toggle, open, complete, change } = useSessionEdit(() =>
@@ -144,9 +151,9 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
   const [skippedAtFirst] = useState(() => skippedExercisesOf(draft));
   const [skipped, setSkipped] = useState(skippedAtFirst);
   const { leave } = useUnsavedGuard(isChanged || skipped.length < skippedAtFirst.length);
-  const [picking, setPicking] = useState<number | undefined>(undefined);
+  const [picking, setPicking] = useState<DraftPicking | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
-  const busy = confirming.waiting || discarding.waiting;
+  const busy = confirming.waiting || savingDraft.waiting || discarding.waiting;
 
   const issues = edit.exercises.reduce(
     (count, exercise) => count + exerciseIssueCount(exercise),
@@ -181,7 +188,6 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
       exercises: completed.value,
       perceivedExertion: Option.getOrNull(edit.perceivedExertion),
       note: Option.getOrUndefined(sessionNoteOf(edit.note)),
-      rememberAliases: rememberedAliasesOf(edit),
     });
 
     if (Exit.isFailure(exit)) {
@@ -192,6 +198,26 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
 
     haptics.success();
     onConfirmed(exit.value);
+  };
+
+  const saveForLater = async () => {
+    setNotice(undefined);
+
+    const exit = await saveDraft({
+      id: draft.id,
+      draftReview: draftReviewOf(edit, skipped),
+      perceivedExertion: Option.getOrNull(edit.perceivedExertion),
+      note: Option.getOrNull(sessionNoteOf(edit.note)),
+    });
+
+    if (Exit.isFailure(exit)) {
+      refuse(m.training_save_failed({ reason: failureReason(exit.cause) }));
+
+      return;
+    }
+
+    haptics.success();
+    leave();
   };
 
   const dismiss = async () => {
@@ -219,14 +245,14 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
         open={opened.has(exercise.key)}
         onToggle={() => toggle(exercise.key)}
         onChange={change}
+        onReassignSet={(setKey) => setPicking({ kind: "set", exerciseKey: exercise.key, setKey })}
         testID={testID}
       >
         {exercise.detected ? (
           <WatchMatch
             exercise={exercise}
             catalog={catalog}
-            onPick={() => setPicking(exercise.key)}
-            onChange={change}
+            onPick={() => setPicking({ kind: "exercise", key: exercise.key })}
             testID={testID}
           />
         ) : undefined}
@@ -255,7 +281,14 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
                   exercise === undefined
                     ? undefined
                     : () => {
-                        open([edit.nextKey]);
+                        const last = edit.exercises.at(-1);
+
+                        open([
+                          last !== undefined &&
+                          Option.exists(last.exercise, ({ id }) => id === exercise.id)
+                            ? last.key
+                            : edit.nextKey,
+                        ]);
                         change(addEditedExercise(exercise));
                         settleSkipped(exerciseId);
                       }
@@ -299,6 +332,13 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
         disabled={busy}
         testID={`${TEST_ID}-confirm`}
       />
+      <QuietButton
+        label={savingDraft.waiting ? m.training_draft_saving() : m.training_draft_save()}
+        surface="card"
+        onPress={() => void saveForLater()}
+        disabled={busy}
+        testID={`${TEST_ID}-save-draft`}
+      />
       <ConfirmAction
         label={m.training_draft_discard()}
         question={m.training_draft_discard_question()}
@@ -309,11 +349,19 @@ const DraftReview = ({ draft, catalog, onConfirmed }: DraftReviewProps) => {
       />
       <ExercisePickerSheet
         open={picking !== undefined}
-        title={m.training_picker_title_pick()}
+        title={
+          picking?.kind === "set"
+            ? m.training_picker_title_reassign()
+            : m.training_picker_title_pick()
+        }
         multiple={false}
         onPick={([exercise]) => {
           if (picking !== undefined && exercise !== undefined) {
-            change(matchEditedExercise(picking, exercise));
+            change(
+              picking.kind === "exercise"
+                ? matchEditedExercise(picking.key, exercise)
+                : reassignEditedSet(picking.exerciseKey, picking.setKey, exercise),
+            );
           }
 
           setPicking(undefined);

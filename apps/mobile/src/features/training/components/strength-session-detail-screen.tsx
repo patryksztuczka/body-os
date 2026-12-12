@@ -35,7 +35,7 @@ import { longDayLabel } from "../calendar.ts";
 import { bestSetOf } from "../exercise-history.ts";
 import { durationText, exerciseNameOf, sessionTitle } from "../labels.ts";
 import { sessionNoteOf } from "../session-draft.ts";
-import { addEditedExercise, editOfSession } from "../session-edit.ts";
+import { addEditedExercise, editOfSession, reassignEditedSet } from "../session-edit.ts";
 import { askToDiscardChanges } from "./ask-to-confirm.ts";
 import { ConfirmAction } from "./confirm-action.tsx";
 import { Badge } from "./controls.tsx";
@@ -239,6 +239,10 @@ const SessionView = ({
   );
 };
 
+type EditorPicking =
+  | { readonly kind: "add" }
+  | { readonly kind: "set"; readonly exerciseKey: number; readonly setKey: number };
+
 const SessionEditor = ({
   session,
   title,
@@ -263,7 +267,7 @@ const SessionEditor = ({
 
   useEffect(() => reportChanged(isChanged), [isChanged]);
 
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<EditorPicking | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
   const refuse = (text: string) => {
@@ -323,12 +327,13 @@ const SessionEditor = ({
           open={opened.has(exercise.key)}
           onToggle={() => toggle(exercise.key)}
           onChange={change}
+          onReassignSet={(setKey) => setPicking({ kind: "set", exerciseKey: exercise.key, setKey })}
           testID={`${TEST_ID}-exercise-${index + 1}`}
         />
       ))}
       <QuietButton
         label={m.training_exercise_add()}
-        onPress={() => setPicking(true)}
+        onPress={() => setPicking({ kind: "add" })}
         testID={`${TEST_ID}-add-exercise`}
       />
       <SessionFeelingCard
@@ -349,17 +354,30 @@ const SessionEditor = ({
         testID={`${TEST_ID}-save`}
       />
       <ExercisePickerSheet
-        open={picking}
+        open={picking !== undefined}
+        title={
+          picking?.kind === "set" ? m.training_picker_title_reassign() : m.training_picker_title()
+        }
         multiple={false}
         onPick={([exercise]) => {
-          if (exercise !== undefined) {
-            open([edit.nextKey]);
-            change(addEditedExercise(exercise));
+          if (picking !== undefined && exercise !== undefined) {
+            if (picking.kind === "add") {
+              const last = edit.exercises.at(-1);
+
+              open([
+                last !== undefined && Option.exists(last.exercise, ({ id }) => id === exercise.id)
+                  ? last.key
+                  : edit.nextKey,
+              ]);
+              change(addEditedExercise(exercise));
+            } else {
+              change(reassignEditedSet(picking.exerciseKey, picking.setKey, exercise));
+            }
           }
 
-          setPicking(false);
+          setPicking(undefined);
         }}
-        onClose={() => setPicking(false)}
+        onClose={() => setPicking(undefined)}
       />
     </View>
   );

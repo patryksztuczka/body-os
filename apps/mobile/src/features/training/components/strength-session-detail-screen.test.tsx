@@ -154,6 +154,48 @@ describe("StrengthSessionDetailScreen", () => {
     expect(screen.queryByTestId(`${ID}-note-text`)).toBeNull();
   });
 
+  it("reassigns a Set to another Exercise and merges adjacent matching Exercises", async () => {
+    const memory = trainingInMemory({ sessions: [session] });
+
+    await open(memory);
+    await tap(`${ID}-edit`);
+    await tap(`${ID}-exercise-1-toggle`);
+    await tap(`${ID}-exercise-1-set-3-more`);
+    await tap(`${ID}-exercise-1-set-3-reassign`);
+    expect(
+      screen.getByText("Przypisz serię do ćwiczenia", { selector: "[role=heading]" }),
+    ).toBeTruthy();
+    await tap(`training-picker-${row.id}`);
+
+    expect(textOf(`${ID}-exercise-1-name`)).toBe(bench.name);
+    expect(textOf(`${ID}-exercise-2-name`)).toBe(row.name);
+    expect(screen.getByTestId(`${ID}-exercise-2-set-1-load`)).toHaveProperty("value", "82,5");
+    expect(screen.getByTestId(`${ID}-exercise-2-set-2-load`)).toHaveProperty("value", "60");
+
+    await tap(`${ID}-save`);
+
+    expect(memory.edited).toMatchObject([
+      {
+        exercises: [
+          {
+            exerciseId: bench.id,
+            sets: [
+              { kind: "warmUp", load: 40, reps: 10 },
+              { kind: "working", load: 80, reps: 8, rir: 1.5 },
+            ],
+          },
+          {
+            exerciseId: row.id,
+            sets: [
+              { kind: "working", load: 82.5, reps: 6 },
+              { kind: "working", load: 60, reps: 10 },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
   it.each(["cancel", "back"])("asks before %s drops the changes", async (way) => {
     const memory = trainingInMemory({ sessions: [session] });
     const alerts = recordingAlerts();

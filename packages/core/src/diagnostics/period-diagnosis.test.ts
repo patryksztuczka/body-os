@@ -366,6 +366,7 @@ describe("assemblePeriodDiagnosis", () => {
       garminExerciseName: null,
       popular: false,
       favourite: false,
+      lastUsedAt: null,
     });
 
     const sessionOn = (idSuffix: string, day: Day) =>

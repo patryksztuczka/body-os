@@ -5,7 +5,7 @@ import type { LoggedSet } from "@body-os/domain/training/set";
 import { DraftIssue } from "@body-os/domain/training/strength-session";
 import type { DetectedExercise } from "@body-os/domain/training/strength-session";
 import { WorkoutDraftNotFoundError } from "@body-os/domain/training/training.errors";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -117,7 +117,7 @@ describe("WorkoutDraftReviewScreen", () => {
     expect(memory.confirmed).toStrictEqual([]);
   });
 
-  it("confirms the corrected draft, teaches the watch and shows the progress", async () => {
+  it("confirms the corrected draft without a remember switch and shows the progress", async () => {
     const memory = trainingInMemory({
       drafts: [draft],
       progress: [
@@ -135,7 +135,9 @@ describe("WorkoutDraftReviewScreen", () => {
 
     const felt = await open(memory);
 
+    expect(screen.queryByTestId(`${ID}-exercise-2-remember`)).toBeNull();
     await matchRow();
+    expect(screen.queryByTestId(`${ID}-exercise-2-remember`)).toBeNull();
     expect(textOf(`${ID}-exercise-2-name`)).toBe(row.name);
     type(`${ID}-exercise-2-set-2-load`, "62,5");
     type(`${ID}-exercise-2-set-2-reps`, "8");
@@ -171,13 +173,6 @@ describe("WorkoutDraftReviewScreen", () => {
         ],
         perceivedExertion: 8,
         note: "Ciasno na siłowni",
-        rememberAliases: [
-          {
-            garminCategory: "ROW",
-            garminExerciseName: "CHEST_SUPPORTED_ROW",
-            exerciseId: row.id,
-          },
-        ],
       },
     ]);
     expect(felt.at(-1)).toBe("success");
@@ -196,20 +191,66 @@ describe("WorkoutDraftReviewScreen", () => {
     expect(screen.queryByTestId(`training-draft-${draft.id}`)).toBeNull();
   });
 
-  it("does not teach the watch when the switch is off, and clears the Perceived Exertion", async () => {
+  it("clears the Perceived Exertion and removes a Set before confirming", async () => {
     const memory = trainingInMemory({ drafts: [draft] });
 
     await open(memory);
     await matchRow();
-    await act(async () => {
-      fireEvent.click(within(screen.getByTestId(`${ID}-exercise-2-remember`)).getByRole("switch"));
-    });
     await tap(`${ID}-exercise-2-set-2-more`);
     await tap(`${ID}-exercise-2-set-2-remove`);
     await tap(`${ID}-rpe-7`);
     await tap(`${ID}-confirm`);
 
-    expect(memory.confirmed).toMatchObject([{ perceivedExertion: null, rememberAliases: [] }]);
+    expect(memory.confirmed).toMatchObject([{ perceivedExertion: null }]);
+    expect(memory.confirmed[0]?.rememberAliases).toBeUndefined();
+  });
+
+  it("merges consecutive matching Exercises into one expanded card and reassigns a single Set", async () => {
+    const memory = trainingInMemory({ drafts: [draft] });
+
+    await open(memory);
+    await tap(`${ID}-exercise-2-pick`);
+    await tap(`training-picker-${bench.id}`);
+
+    expect(screen.queryByTestId(`${ID}-exercise-2`)).toBeNull();
+    expect(textOf(`${ID}-exercise-1-name`)).toBe(bench.name);
+    expect(screen.getByTestId(`${ID}-exercise-1-set-5-load`)).toBeTruthy();
+
+    type(`${ID}-exercise-1-set-5-load`, "62,5");
+    type(`${ID}-exercise-1-set-5-reps`, "8");
+
+    await tap(`${ID}-exercise-1-set-5-more`);
+    await tap(`${ID}-exercise-1-set-5-reassign`);
+    expect(
+      screen.getByText("Przypisz serię do ćwiczenia", { selector: "[role=heading]" }),
+    ).toBeTruthy();
+    await tap(`training-picker-${row.id}`);
+
+    expect(textOf(`${ID}-exercise-1-name`)).toBe(bench.name);
+    expect(textOf(`${ID}-exercise-2-name`)).toBe(row.name);
+    expect(screen.getByTestId(`${ID}-exercise-2-set-1-load`)).toHaveProperty("value", "62,5");
+
+    await tap(`${ID}-confirm`);
+
+    expect(memory.confirmed).toMatchObject([
+      {
+        exercises: [
+          {
+            exerciseId: bench.id,
+            sets: [
+              { kind: "working", load: 80, reps: 8 },
+              { kind: "working", load: 80, reps: 8 },
+              { kind: "working", load: 80, reps: 7 },
+              { kind: "working", load: 60, reps: 10 },
+            ],
+          },
+          {
+            exerciseId: row.id,
+            sets: [{ kind: "working", load: 62.5, reps: 8 }],
+          },
+        ],
+      },
+    ]);
   });
 
   it("adds a skipped planned Exercise and leaves out a detected one", async () => {
@@ -297,5 +338,41 @@ describe("WorkoutDraftReviewScreen", () => {
 
     expect(textOf(`${ID}-notice`)).toBe("Nie udało się zapisać: tego szkicu już nie ma.");
     expect(screen.getByTestId(`${ID}-exercise-2-set-2-load`)).toHaveProperty("value", "62,5");
+  });
+
+  it("saves partial progress for later without requiring every field, and reopens with it", async () => {
+    const memory = trainingInMemory({ drafts: [draft] });
+    const alerts = recordingAlerts();
+    const felt = await open(memory);
+
+    expect(textOf(`${ID}-exercise-2-pick`)).toBe("Wybierz");
+    await matchRow();
+    expect(textOf(`${ID}-exercise-2-pick`)).toBe("Zmień");
+    type(`${ID}-exercise-2-set-2-load`, "62,5");
+    await tap(`${ID}-skipped-${squat.id}-ignore`);
+    await tap(`${ID}-rpe-6`);
+    type(`${ID}-note`, "Dokończę później");
+    await tap(`${ID}-save-draft`);
+
+    await waitFor(() => expect(screen.queryByTestId(`${ID}-title`)).toBeNull());
+    expect(felt.at(-1)).toBe("success");
+    expect(alerts.titles()).toStrictEqual([]);
+    expect(memory.confirmed).toStrictEqual([]);
+    expect(memory.savedDrafts).toHaveLength(1);
+    expect(memory.savedDrafts[0]).toMatchObject({
+      id: draft.id,
+      perceivedExertion: 6,
+      note: "Dokończę później",
+      draftReview: {
+        issues: [DraftIssue.cases.MissingReps.make({ position: 1, setNumber: 2 })],
+      },
+    });
+
+    await tap(`training-draft-${draft.id}`);
+    await screen.findByTestId(`${ID}-title`);
+    expect(textOf(`${ID}-issues`)).toBe("1 rzecz do sprawdzenia");
+    expect(screen.getByTestId(`${ID}-exercise-2-set-2-load`)).toHaveProperty("value", "62,5");
+    expect(screen.getByTestId(`${ID}-exercise-2-set-2-reps`)).toHaveProperty("value", "");
+    expect(screen.queryByTestId(`${ID}-skipped-${squat.id}`)).toBeNull();
   });
 });

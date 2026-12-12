@@ -21,6 +21,7 @@ const exercise = (index: number, overrides: Partial<Exercise>) =>
     garminExerciseName: null,
     popular: false,
     favourite: false,
+    lastUsedAt: null,
     ...overrides,
   });
 
@@ -278,6 +279,88 @@ describe("workoutDraftFrom", () => {
       DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: 1 }),
       DraftIssue.cases.MissingReps.make({ position: 0, setNumber: 2 }),
       DraftIssue.cases.SkippedPlannedExercise.make({ exerciseId: pullUps.id }),
+    ]);
+  });
+
+  it("merges consecutive groups that resolve to the same Exercise while keeping non-consecutive and unmatched groups separate", () => {
+    const frontSquat = { garminCategory: "SQUAT", garminExerciseName: "BARBELL_FRONT_SQUAT" };
+    const unmatchedCurl = { garminCategory: "CURL", garminExerciseName: "BARBELL_CURL" };
+    const unmatchedRow = { garminCategory: "ROW", garminExerciseName: "DUMBBELL_ROW" };
+
+    const matching = matchingOf([squat, pullUps], [alias("BARBELL_FRONT_SQUAT", squat.id)]);
+
+    const draft = workoutDraftFrom(
+      [
+        set(backSquat, 5, 100),
+        set(frontSquat, 5, null),
+        set(frontSquat, 0, 100),
+        set(pullUp, 8, null),
+        set(backSquat, 5, 90),
+        set(unmatchedCurl, 10, 30),
+        set(unmatchedRow, 12, 40),
+      ],
+      matching,
+      [],
+    );
+
+    assert.deepStrictEqual(draft.exercises, [
+      {
+        exerciseId: squat.id,
+        sets: [
+          { kind: "working", load: 100, reps: 5, rir: null },
+          { kind: "working", load: 0, reps: 5, rir: null },
+          { kind: "working", load: 100, reps: 1, rir: null },
+        ],
+      },
+      { exerciseId: pullUps.id, sets: [{ kind: "working", load: 0, reps: 8, rir: null }] },
+      { exerciseId: squat.id, sets: [{ kind: "working", load: 90, reps: 5, rir: null }] },
+    ]);
+    assert.deepStrictEqual(draft.draftReview.detectedExercises, [
+      {
+        position: 0,
+        garminCategory: "SQUAT",
+        garminExerciseName: "BARBELL_BACK_SQUAT",
+        exerciseId: squat.id,
+        sets: [
+          { kind: "working", load: 100, reps: 5, rir: null },
+          { kind: "working", load: 0, reps: 5, rir: null },
+          { kind: "working", load: 100, reps: 1, rir: null },
+        ],
+      },
+      {
+        position: 1,
+        garminCategory: "PULL_UP",
+        garminExerciseName: "PULL_UP",
+        exerciseId: pullUps.id,
+        sets: [{ kind: "working", load: 0, reps: 8, rir: null }],
+      },
+      {
+        position: 2,
+        garminCategory: "SQUAT",
+        garminExerciseName: "BARBELL_BACK_SQUAT",
+        exerciseId: squat.id,
+        sets: [{ kind: "working", load: 90, reps: 5, rir: null }],
+      },
+      {
+        position: 3,
+        garminCategory: "CURL",
+        garminExerciseName: "BARBELL_CURL",
+        exerciseId: null,
+        sets: [{ kind: "working", load: 30, reps: 10, rir: null }],
+      },
+      {
+        position: 4,
+        garminCategory: "ROW",
+        garminExerciseName: "DUMBBELL_ROW",
+        exerciseId: null,
+        sets: [{ kind: "working", load: 40, reps: 12, rir: null }],
+      },
+    ]);
+    assert.deepStrictEqual(draft.draftReview.issues, [
+      DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: 2 }),
+      DraftIssue.cases.MissingReps.make({ position: 0, setNumber: 3 }),
+      DraftIssue.cases.UnmatchedExercise.make({ position: 3 }),
+      DraftIssue.cases.UnmatchedExercise.make({ position: 4 }),
     ]);
   });
 });

@@ -3,11 +3,11 @@ import { cn } from "@body-os/ui/lib/utils";
 import { Option } from "effect";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
-import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
+import { QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
@@ -17,7 +17,6 @@ import {
   addEditedSet,
   changeEditedSet,
   exerciseIssueCount,
-  rememberWatchName,
   removeEditedExercise,
   removeEditedSet,
 } from "../session-edit.ts";
@@ -29,49 +28,38 @@ type WatchMatchProps = {
   readonly exercise: EditedExercise;
   readonly catalog: ReadonlyArray<Exercise>;
   readonly onPick: () => void;
-  readonly onChange: (change: EditChange) => void;
   readonly testID: string;
 };
 
-export const WatchMatch = ({ exercise, catalog, onPick, onChange, testID }: WatchMatchProps) => {
-  const { key, watchName, rematched, remember } = exercise;
+export const WatchMatch = ({ exercise, catalog, onPick, testID }: WatchMatchProps) => {
+  const { watchName } = exercise;
   const unmatched = Option.isNone(exercise.exercise);
 
   return (
-    <View className="gap-3">
-      <Typography variant="caption" testID={`${testID}-watch-name`}>
+    <View className="-my-2 flex-row items-center justify-between gap-2">
+      <Typography variant="caption" className="flex-1" testID={`${testID}-watch-name`}>
         {Option.match(watchName, {
           onNone: m.training_draft_watch_nameless,
           onSome: (name) => m.training_draft_watch_name({ name: watchNameText(name, catalog) }),
         })}
       </Typography>
-      {unmatched ? (
-        <PrimaryButton label={m.training_draft_pick()} onPress={onPick} testID={`${testID}-pick`} />
-      ) : (
-        <View className="flex-row">
-          <QuietButton
-            label={m.training_draft_repick()}
-            onPress={onPick}
-            testID={`${testID}-pick`}
-          />
-        </View>
-      )}
-      {Option.isSome(watchName) && (unmatched || rematched) ? (
-        <View className="min-h-11 flex-row items-center gap-3">
-          <View className="flex-1 gap-0.5">
-            <Typography variant="label">{m.training_draft_remember()}</Typography>
-            <Typography variant="caption">{m.training_draft_remember_hint()}</Typography>
-          </View>
-          <Switch
-            value={remember}
-            onValueChange={(next) => onChange(rememberWatchName(key, next))}
-            trackColor={{ true: palette.tintPrimary }}
-            accessibilityRole="switch"
-            accessibilityLabel={m.training_draft_remember()}
-            testID={`${testID}-remember`}
-          />
-        </View>
-      ) : undefined}
+      <Pressable
+        className="min-h-11 justify-center px-1 active:opacity-70"
+        onPress={onPick}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={unmatched ? m.training_draft_pick() : m.training_draft_repick()}
+        testID={`${testID}-pick`}
+      >
+        <Text
+          className={cn(
+            "text-[14px] leading-5 text-tint-primary",
+            unmatched ? "font-sans-semibold" : "font-sans-medium",
+          )}
+        >
+          {unmatched ? m.training_draft_pick_short() : m.training_draft_repick_short()}
+        </Text>
+      </Pressable>
     </View>
   );
 };
@@ -81,6 +69,7 @@ type ExerciseEditCardProps = {
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly onChange: (change: EditChange) => void;
+  readonly onReassignSet?: ((setKey: number) => void) | undefined;
   readonly children?: ReactNode;
   readonly testID: string;
 };
@@ -90,6 +79,7 @@ export const ExerciseEditCard = ({
   open,
   onToggle,
   onChange,
+  onReassignSet,
   children,
   testID,
 }: ExerciseEditCardProps) => {
@@ -145,6 +135,7 @@ export const ExerciseEditCard = ({
               exerciseName={name}
               onChange={(change) => onChange(changeEditedSet(key, set.key, change))}
               onRemove={() => onChange(removeEditedSet(key, set.key))}
+              onReassign={onReassignSet === undefined ? undefined : () => onReassignSet(set.key)}
               testID={`${testID}-set-${index + 1}`}
             />
           ))}

@@ -150,6 +150,33 @@ export interface WatchMatching {
   readonly match: MatchWatchExercise;
 }
 
+interface ResolvedGroup {
+  readonly reported: WatchExercise;
+  readonly exercise: Exercise | undefined;
+  readonly sets: Array<WatchStrengthSet>;
+}
+
+const resolvedInARow = (
+  groups: ReadonlyArray<WatchGroup>,
+  matchPlanned: (group: WatchGroup) => Exercise | undefined,
+  match: MatchWatchExercise,
+): ReadonlyArray<ResolvedGroup> => {
+  const resolved: Array<ResolvedGroup> = [];
+
+  for (const group of groups) {
+    const exercise = matchPlanned(group) ?? match(group.reported);
+    const previous = resolved.at(-1);
+
+    if (previous !== undefined && exercise !== undefined && previous.exercise?.id === exercise.id) {
+      previous.sets.push(...group.sets);
+    } else {
+      resolved.push({ reported: group.reported, exercise, sets: [...group.sets] });
+    }
+  }
+
+  return resolved;
+};
+
 export const workoutDraftFrom = (
   sets: ReadonlyArray<WatchStrengthSet>,
   { catalog, match }: WatchMatching,
@@ -161,8 +188,12 @@ export const workoutDraftFrom = (
   const exercises: Array<SessionExercise> = [];
   const issues: Array<DraftIssue> = [];
 
-  for (const [position, group] of inARow(sets, onWatch).entries()) {
-    const exercise = matchPlanned(group) ?? match(group.reported);
+  for (const [position, group] of resolvedInARow(
+    inARow(sets, onWatch),
+    matchPlanned,
+    match,
+  ).entries()) {
+    const { exercise } = group;
 
     if (exercise === undefined) {
       issues.push(DraftIssue.cases.UnmatchedExercise.make({ position }));

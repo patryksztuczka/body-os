@@ -138,6 +138,7 @@ type SetTileRowProps = {
   readonly confirmation?: Confirmation;
   readonly onChange: (change: SetChange) => void;
   readonly onRemove: () => void;
+  readonly onReassign?: (() => void) | undefined;
   readonly disabled?: boolean;
   readonly testID: string;
 };
@@ -152,6 +153,7 @@ export const SetTileRow = ({
   confirmation,
   onChange,
   onRemove,
+  onReassign,
   disabled = false,
   testID,
 }: SetTileRowProps) => {
@@ -267,6 +269,17 @@ export const SetTileRow = ({
               role="checkbox"
               testID={`${testID}-warm-up`}
             />
+            {onReassign === undefined ? undefined : (
+              <QuietButton
+                label={m.training_set_reassign()}
+                onPress={() => {
+                  setOpen(false);
+                  onReassign();
+                }}
+                disabled={disabled}
+                testID={`${testID}-reassign`}
+              />
+            )}
             <QuietButton
               label={m.training_set_remove()}
               onPress={onRemove}

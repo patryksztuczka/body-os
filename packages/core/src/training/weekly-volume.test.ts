@@ -20,6 +20,7 @@ const bench = new Exercise({
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 });
 
 const curl = new Exercise({
@@ -34,6 +35,7 @@ const curl = new Exercise({
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 });
 
 const catalog = new Map([

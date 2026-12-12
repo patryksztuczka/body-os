@@ -46,6 +46,7 @@ const squat = new Exercise({
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 });
 
 const bench = new Exercise({
@@ -60,6 +61,7 @@ const bench = new Exercise({
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 });
 
 const defaultSecondary: DailySecondaryMetrics = {

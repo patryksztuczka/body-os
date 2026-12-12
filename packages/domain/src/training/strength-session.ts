@@ -151,3 +151,11 @@ export const DraftConfirmation = Schema.Struct({
 });
 
 export type DraftConfirmation = typeof DraftConfirmation.Type;
+
+export const WorkoutDraftUpdate = Schema.Struct({
+  draftReview: DraftReview,
+  perceivedExertion: Schema.optional(Schema.NullOr(PerceivedExertion)),
+  note: Schema.optional(Schema.NullOr(SessionNote)),
+});
+
+export type WorkoutDraftUpdate = typeof WorkoutDraftUpdate.Type;

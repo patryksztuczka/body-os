@@ -1701,5 +1701,211 @@ describe("TrainingRepository", () => {
         assert.isTrue(Option.isNone(yield* store.confirmWorkoutDraft(draft.id, record)));
       }),
     );
+
+    it.effect(
+      "reports each Exercise's lastUsedAt from its latest confirmed Strength Session for that User only",
+      () =>
+        Effect.gen(function* () {
+          const store = yield* TrainingStore;
+          const alice = yield* newUser;
+          const bob = yield* newUser;
+          const initial = yield* store.listExercises(alice);
+          const squat = builtIn(initial, "Przysiad ze sztangą");
+          const bench = builtIn(initial, "Wyciskanie sztangi na ławce płaskiej");
+          const row = builtIn(initial, "Wiosłowanie sztangą");
+          const deadlift = builtIn(initial, "Martwy ciąg");
+          const plank = builtIn(initial, "Plank");
+
+          yield* store.insertStrengthSession(
+            sessionRecord(alice, {
+              day: Day.make("2026-12-01"),
+              startedAt: at("2026-12-01T17:30:00.000Z"),
+              endedAt: at("2026-12-01T18:45:00.000Z"),
+              loggedAt: at("2026-12-01T19:00:00.000Z"),
+              exercises: [oneSet(squat, 100)],
+            }),
+          );
+
+          yield* store.insertStrengthSession(
+            sessionRecord(alice, {
+              day: Day.make("2026-12-05"),
+              startedAt: at("2026-12-05T17:30:00.000Z"),
+              endedAt: at("2026-12-05T18:30:00.000Z"),
+              loggedAt: at("2026-12-05T19:00:00.000Z"),
+              exercises: [oneSet(squat, 105)],
+            }),
+          );
+
+          yield* store.insertStrengthSession(
+            sessionRecord(alice, {
+              day: Day.make("2026-12-03"),
+              startedAt: at("2026-12-03T17:00:00.000Z"),
+              endedAt: null,
+              loggedAt: at("2026-12-03T19:00:00.000Z"),
+              exercises: [oneSet(bench, 80)],
+            }),
+          );
+
+          yield* store.insertStrengthSession(
+            sessionRecord(alice, {
+              day: Day.make("2026-12-04"),
+              startedAt: null,
+              endedAt: null,
+              loggedAt: at("2026-12-04T19:00:00.000Z"),
+              exercises: [oneSet(row, 70)],
+            }),
+          );
+
+          yield* store.insertWorkoutDraft(
+            draftRecord(alice, {
+              day: Day.make("2026-12-08"),
+              endedAt: at("2026-12-08T18:00:00.000Z"),
+              exercises: [oneSet(squat, 110), oneSet(deadlift, 140)],
+            }),
+          );
+
+          const dismissed = Option.getOrThrow(
+            yield* store.insertWorkoutDraft(
+              draftRecord(alice, {
+                day: Day.make("2026-12-09"),
+                endedAt: at("2026-12-09T18:00:00.000Z"),
+                exercises: [oneSet(plank, 0)],
+              }),
+            ),
+          );
+
+          yield* store.removeStrengthSession(alice, dismissed.id, at("2026-12-09T19:00:00.000Z"));
+
+          yield* store.insertStrengthSession(
+            sessionRecord(bob, {
+              day: Day.make("2026-12-06"),
+              endedAt: at("2026-12-06T18:00:00.000Z"),
+              exercises: [oneSet(deadlift, 150)],
+            }),
+          );
+
+          const lastUsedBy = (exercises: ReadonlyArray<Exercise>) => {
+            const byId = new Map(exercises.map((exercise) => [exercise.id, exercise.lastUsedAt]));
+
+            return (exercise: Exercise) => {
+              const instant = byId.get(exercise.id) ?? null;
+
+              return instant === null ? null : DateTime.formatIso(instant);
+            };
+          };
+
+          const aliceUsed = lastUsedBy(yield* store.listExercises(alice));
+          const bobUsed = lastUsedBy(yield* store.listExercises(bob));
+
+          assert.strictEqual(aliceUsed(squat), "2026-12-05T18:30:00.000Z");
+          assert.strictEqual(aliceUsed(bench), "2026-12-03T17:00:00.000Z");
+          assert.strictEqual(aliceUsed(row), "2026-12-04T19:00:00.000Z");
+          assert.isNull(aliceUsed(deadlift));
+          assert.isNull(aliceUsed(plank));
+
+          assert.isNull(bobUsed(squat));
+          assert.isNull(bobUsed(bench));
+          assert.isNull(bobUsed(row));
+          assert.strictEqual(bobUsed(deadlift), "2026-12-06T18:00:00.000Z");
+        }),
+    );
+
+    it.effect(
+      "replaces a Workout Draft's review, note and Perceived Exertion while keeping it unconfirmed",
+      () =>
+        Effect.gen(function* () {
+          const store = yield* TrainingStore;
+          const alice = yield* newUser;
+          const { squat, bench } = yield* catalogOf(alice);
+
+          const draft = Option.getOrThrow(
+            yield* store.insertWorkoutDraft(
+              draftRecord(alice, {
+                exercises: [],
+                draftReview: {
+                  detectedExercises: [
+                    {
+                      position: 0,
+                      garminCategory: "SQUAT",
+                      garminExerciseName: null,
+                      exerciseId: null,
+                      sets: [{ kind: "working", load: 0, reps: 5, rir: null }],
+                    },
+                  ],
+                  issues: [
+                    DraftIssue.cases.UnmatchedExercise.make({ position: 0 }),
+                    DraftIssue.cases.MissingLoad.make({ position: 0, setNumber: 1 }),
+                  ],
+                },
+              }),
+            ),
+          );
+
+          const partialReview = {
+            detectedExercises: [
+              {
+                position: 0,
+                garminCategory: "SQUAT",
+                garminExerciseName: null,
+                exerciseId: squat.id,
+                sets: [{ kind: "working" as const, load: 100, reps: 5, rir: 2 }],
+              },
+              {
+                position: 1,
+                garminCategory: null,
+                garminExerciseName: null,
+                exerciseId: null,
+                sets: [{ kind: "working" as const, load: 0, reps: 1, rir: null }],
+              },
+            ],
+            issues: [
+              DraftIssue.cases.UnmatchedExercise.make({ position: 1 }),
+              DraftIssue.cases.MissingLoad.make({ position: 1, setNumber: 1 }),
+            ],
+          };
+
+          const updated = Option.getOrThrow(
+            yield* store.replaceWorkoutDraft(draft.id, {
+              userId: alice,
+              exercises: [
+                {
+                  exerciseId: squat.id,
+                  sets: [{ kind: "working", load: 100, reps: 5, rir: 2 }],
+                },
+              ],
+              perceivedExertion: 7,
+              note: SessionNote.make("Zapisane w trakcie"),
+              draftReview: partialReview,
+            }),
+          );
+
+          assert.strictEqual(updated.status, "draft");
+          assert.strictEqual(updated.perceivedExertion, 7);
+          assert.strictEqual(updated.note, "Zapisane w trakcie");
+          assert.deepStrictEqual(updated.draftReview, partialReview);
+          assert.deepStrictEqual(updated.exercises, [
+            {
+              exerciseId: squat.id,
+              sets: [{ kind: "working", load: 100, reps: 5, rir: 2 }],
+            },
+          ]);
+
+          const confirmed = yield* store.insertStrengthSession(
+            sessionRecord(alice, { exercises: [oneSet(bench, 80)] }),
+          );
+
+          assert.isTrue(
+            Option.isNone(
+              yield* store.replaceWorkoutDraft(confirmed.id, {
+                userId: alice,
+                exercises: [],
+                perceivedExertion: null,
+                note: null,
+                draftReview: partialReview,
+              }),
+            ),
+          );
+        }),
+    );
   });
 });

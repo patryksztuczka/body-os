@@ -6,22 +6,55 @@ import type { EditChange, SessionEdit } from "../session-edit.ts";
 
 export const useSessionEdit = (initial: () => SessionEdit) => {
   const [untouched] = useState(initial);
-  const [edit, setEdit] = useState(untouched);
 
-  const [opened, setOpened] = useState<ReadonlySet<number>>(
-    () => new Set(edit.exercises.flatMap(({ key, flagged }) => (flagged ? [key] : []))),
-  );
+  const [{ edit, opened }, setState] = useState<{
+    readonly edit: SessionEdit;
+    readonly opened: ReadonlySet<number>;
+  }>(() => ({
+    edit: untouched,
+    opened: new Set(untouched.exercises.flatMap(({ key, flagged }) => (flagged ? [key] : []))),
+  }));
 
   const open = (keys: ReadonlyArray<number>) =>
-    setOpened((current) => new Set([...current, ...keys]));
+    setState((current) => ({ ...current, opened: new Set([...current.opened, ...keys]) }));
 
   const toggle = (key: number) =>
-    setOpened((current) => {
-      const next = new Set(current);
+    setState((current) => {
+      const next = new Set(current.opened);
 
       if (!next.delete(key)) next.add(key);
 
-      return next;
+      return { ...current, opened: next };
+    });
+
+  const change = (update: EditChange) =>
+    setState((current) => {
+      const currentKeys = new Set(current.edit.exercises.map(({ key }) => key));
+      const pendingOpen = [...current.opened].some((key) => !currentKeys.has(key));
+
+      const currentSetKeys = new Set(
+        current.edit.exercises.flatMap(({ sets }) => sets.map(({ key }) => key)),
+      );
+
+      const openedSetKeys = new Set(
+        current.edit.exercises.flatMap((exercise) =>
+          current.opened.has(exercise.key) ? exercise.sets.map(({ key }) => key) : [],
+        ),
+      );
+
+      const nextEdit = update(current.edit);
+
+      const nextOpened = new Set(
+        nextEdit.exercises.flatMap((exercise) =>
+          current.opened.has(exercise.key) ||
+          exercise.sets.some(({ key }) => openedSetKeys.has(key)) ||
+          (pendingOpen && exercise.sets.some(({ key }) => !currentSetKeys.has(key)))
+            ? [exercise.key]
+            : [],
+        ),
+      );
+
+      return { edit: nextEdit, opened: nextOpened };
     });
 
   const complete = () => {
@@ -45,6 +78,6 @@ export const useSessionEdit = (initial: () => SessionEdit) => {
     toggle,
     open,
     complete,
-    change: (update: EditChange) => setEdit(update),
+    change,
   };
 };

@@ -32,6 +32,7 @@ import {
   UpdateStrengthSession,
   UpdateTemplate,
   UpdateTrainingSyncSettings,
+  UpdateWorkoutDraft,
 } from "@body-os/domain/training/training.contracts";
 import { Effect, Option } from "effect";
 
@@ -237,6 +238,14 @@ export const TrainingCapabilities = [
       const training = yield* TrainingService;
 
       return { drafts: yield* training.listWorkoutDrafts(user.id) };
+    }).pipe(Effect.catchTag("TrainingStorageError", Effect.die)),
+  ),
+  implement(UpdateWorkoutDraft, ({ id, ...update }) =>
+    Effect.gen(function* () {
+      const user = yield* CurrentUser;
+      const training = yield* TrainingService;
+
+      return yield* training.updateWorkoutDraft(user.id, id, update);
     }).pipe(Effect.catchTag("TrainingStorageError", Effect.die)),
   ),
   implement(ConfirmWorkoutDraft, ({ id, ...confirmation }) =>

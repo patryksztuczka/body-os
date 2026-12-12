@@ -31,6 +31,7 @@ const exerciseOf = (
       | "garminExerciseName"
       | "popular"
       | "favourite"
+      | "lastUsedAt"
     >
   > = {},
 ) =>
@@ -46,6 +47,7 @@ const exerciseOf = (
     garminExerciseName: "UNKNOWN",
     popular: false,
     favourite: false,
+    lastUsedAt: null,
     ...fields,
   });
 
@@ -175,36 +177,100 @@ describe("the Exercise Catalog on the phone", () => {
   it.effect("lists recent Exercises newest first and never moves one back in time", () =>
     Effect.gen(function* () {
       const store = yield* TrainingLocalStore;
+      const earlier = at("2026-12-05T10:00:00.000Z");
+      const newer = at("2026-12-06T10:00:00.000Z");
 
       yield* store.replaceExercises(catalog);
-      yield* store.markExercisesUsed([benchPress.id, backSquat.id], at("2026-12-05T10:00:00.000Z"));
-      yield* store.markExercisesUsed([pulldown.id], at("2026-12-06T10:00:00.000Z"));
+      yield* store.markExercisesUsed([benchPress.id, backSquat.id], earlier);
+      yield* store.markExercisesUsed([pulldown.id], newer);
       yield* store.markExercisesUsed([pulldown.id], at("2026-12-01T10:00:00.000Z"));
 
       const recent = yield* store.listRecentExercises(2);
 
       assert.deepStrictEqual(
-        recent.map(({ id }) => id),
-        [pulldown.id, backSquat.id],
+        recent.map(({ id, lastUsedAt }) => [id, lastUsedAt]),
+        [
+          [pulldown.id, newer],
+          [backSquat.id, earlier],
+        ],
       );
     }).pipe(Effect.provide(layerMemory)),
   );
 
-  it.effect("keeps what was used when the catalog is saved again and drops what left it", () =>
+  it.effect("stores server lastUsedAt and keeps a newer local timestamp on replace", () =>
     Effect.gen(function* () {
       const store = yield* TrainingLocalStore;
+      const serverBenchTime = at("2026-12-04T10:00:00.000Z");
+      const serverPulldownTime = at("2026-12-05T10:00:00.000Z");
+      const localPulldownTime = at("2026-12-06T10:00:00.000Z");
+      const newerServerBenchTime = at("2026-12-07T10:00:00.000Z");
 
-      yield* store.replaceExercises(catalog);
-      yield* store.markExercisesUsed([pulldown.id], at("2026-12-06T10:00:00.000Z"));
-      yield* store.replaceExercises([pulldown, benchPress]);
+      const serverBench = new Exercise(
+        Object.assign({}, benchPress, { lastUsedAt: serverBenchTime }),
+      );
 
-      assert.deepStrictEqual(yield* namesFor({ tab: "recent" }), [pulldown.name]);
-      assert.deepStrictEqual(yield* store.listExercises, [pulldown, benchPress]);
+      const serverPulldown = new Exercise(
+        Object.assign({}, pulldown, { lastUsedAt: serverPulldownTime }),
+      );
+
+      yield* store.replaceExercises([serverBench, serverPulldown, backSquat]);
+      assert.deepStrictEqual(yield* namesFor({ tab: "recent" }), [pulldown.name, benchPress.name]);
+
+      yield* store.markExercisesUsed([pulldown.id], localPulldownTime);
+
+      const refreshedBench = new Exercise(
+        Object.assign({}, benchPress, { lastUsedAt: newerServerBenchTime }),
+      );
+
+      yield* store.replaceExercises([refreshedBench, serverPulldown]);
+
+      assert.deepStrictEqual(yield* namesFor({ tab: "recent" }), [benchPress.name, pulldown.name]);
+      assert.deepStrictEqual(yield* store.listExercises, [
+        new Exercise(Object.assign({}, pulldown, { lastUsedAt: localPulldownTime })),
+        refreshedBench,
+      ]);
 
       yield* store.saveExercises([ownLunge]);
 
       assert.strictEqual((yield* store.listExercises).length, 3);
     }).pipe(Effect.provide(layerMemory)),
+  );
+
+  it.effect(
+    "migrates cached Exercises from version 2 by copying last_used_at into exercise_json",
+    () =>
+      Effect.gen(function* () {
+        const db = phoneDatabase();
+        const open = layerSqlite(Effect.succeed({ ...db, closeAsync: async () => undefined }));
+        const usedAt = at("2026-12-06T10:00:00.000Z");
+
+        yield* TrainingLocalStore.use((store) =>
+          Effect.andThen(
+            store.replaceExercises([pulldown, benchPress]),
+            store.markExercisesUsed([pulldown.id], usedAt),
+          ),
+        ).pipe(Effect.provide(open));
+
+        yield* Effect.promise(() =>
+          db.execAsync(`
+          UPDATE training_exercises SET exercise_json = json_remove(exercise_json, '$.lastUsedAt');
+          PRAGMA user_version = 2;
+        `),
+        );
+
+        yield* Effect.gen(function* () {
+          const store = yield* TrainingLocalStore;
+
+          assert.deepStrictEqual(yield* store.listExercises, [
+            new Exercise(Object.assign({}, pulldown, { lastUsedAt: usedAt })),
+            benchPress,
+          ]);
+          assert.deepStrictEqual(
+            (yield* store.listRecentExercises(10)).map(({ id }) => id),
+            [pulldown.id],
+          );
+        }).pipe(Effect.provide(open));
+      }),
   );
 
   it.effect("gives the Exercise back with the favourite mark changed on the phone", () =>

@@ -7,7 +7,13 @@ import {
   PlannedWorkoutId,
   WorkoutTitle,
 } from "@body-os/domain/training/planned-workout";
-import { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
+import {
+  DraftIssue,
+  SessionNote,
+  StrengthSession,
+  StrengthSessionId,
+} from "@body-os/domain/training/strength-session";
+import type { SessionExercise } from "@body-os/domain/training/strength-session";
 import { TrainingSyncSettings } from "@body-os/domain/training/sync-settings";
 import {
   Template,
@@ -53,6 +59,7 @@ const squatFields = {
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 };
 
 const squat = new Exercise(squatFields);
@@ -69,6 +76,7 @@ const bench = new Exercise({
   garminExerciseName: null,
   popular: false,
   favourite: false,
+  lastUsedAt: null,
 });
 
 const unknownExerciseId = ExerciseId.make("00000000-0000-4000-8000-0000000000ff");
@@ -322,6 +330,7 @@ describe("TrainingService.createExercise", () => {
                 builtIn: false,
                 popular: false,
                 favourite: false,
+                lastUsedAt: null,
               }),
             ),
         }),
@@ -419,6 +428,68 @@ describe("TrainingService.logStrengthSession", () => {
         }),
       ),
     ),
+  );
+
+  it.effect(
+    "merges consecutive entries for the same Exercise while keeping non-consecutive entries separate across logging, updating and confirming",
+    () =>
+      Effect.gen(function* () {
+        const training = yield* TrainingService;
+        const day = Day.make("2026-12-01");
+
+        const exercises = [
+          { exerciseId: squat.id, sets: [{ kind: "warmUp" as const, load: 60, reps: 5 }] },
+          { exerciseId: squat.id, sets: [{ load: 100, reps: 5, rir: 1 }] },
+          { exerciseId: bench.id, sets: [{ load: 80, reps: 8 }] },
+          { exerciseId: squat.id, sets: [{ load: 90, reps: 8 }] },
+        ];
+
+        const expected: ReadonlyArray<SessionExercise> = [
+          {
+            exerciseId: squat.id,
+            sets: [
+              { kind: "warmUp", load: 60, reps: 5, rir: null },
+              { kind: "working", load: 100, reps: 5, rir: 1 },
+            ],
+          },
+          { exerciseId: bench.id, sets: [{ kind: "working", load: 80, reps: 8, rir: null }] },
+          { exerciseId: squat.id, sets: [{ kind: "working", load: 90, reps: 8, rir: null }] },
+        ];
+
+        const logged = yield* training.logStrengthSession(alice, { day, exercises });
+        const updated = yield* training.updateStrengthSession(alice, draftId, { day, exercises });
+        const confirmed = yield* training.confirmWorkoutDraft(alice, draftId, { exercises });
+
+        assert.deepStrictEqual(logged.exercises, expected);
+        assert.deepStrictEqual(updated.exercises, expected);
+        assert.deepStrictEqual(confirmed.strengthSession.exercises, expected);
+      }).pipe(
+        Effect.provide(
+          withStore({
+            insertStrengthSession: (record) => Effect.succeed(storedSession(record)),
+            replaceStrengthSession: (_id, record) =>
+              Effect.succeedSome(
+                new StrengthSession({
+                  ...draftFields,
+                  day: record.day,
+                  exercises: record.exercises,
+                }),
+              ),
+            findStrengthSession: () => Effect.succeedSome(draft),
+            findPlannedWorkout: () => Effect.succeedSome(plannedPush),
+            findLatestSetsBefore: () => Effect.succeed([]),
+            findLatestSets: () => Effect.succeed([]),
+            confirmWorkoutDraft: (_id, record) =>
+              Effect.succeedSome({
+                strengthSession: new StrengthSession({
+                  ...draftFields,
+                  exercises: record.exercises,
+                }),
+                stalePlannedWorkouts: 0,
+              }),
+          }),
+        ),
+      ),
   );
 });
 
@@ -1572,6 +1643,70 @@ describe("TrainingService automatic sending", () => {
       );
 
       assert.strictEqual(yield* Ref.get(calls), 0);
+    }),
+  );
+
+  it.effect("saves partial Workout Draft progress without confirming it", () =>
+    Effect.gen(function* () {
+      const saved = yield* Ref.make<Array<unknown>>([]);
+
+      const updated = yield* TrainingService.use((training) =>
+        training.updateWorkoutDraft(alice, draftId, {
+          draftReview: {
+            detectedExercises: [
+              {
+                position: 0,
+                garminCategory: "SQUAT",
+                garminExerciseName: "BARBELL_BACK_SQUAT",
+                exerciseId: squat.id,
+                sets: [{ kind: "working", load: 100, reps: 5, rir: null }],
+              },
+              {
+                position: 1,
+                garminCategory: null,
+                garminExerciseName: null,
+                exerciseId: null,
+                sets: [{ kind: "working", load: 0, reps: 1, rir: null }],
+              },
+            ],
+            issues: [
+              DraftIssue.cases.UnmatchedExercise.make({ position: 1 }),
+              DraftIssue.cases.MissingLoad.make({ position: 1, setNumber: 1 }),
+            ],
+          },
+          perceivedExertion: 7,
+          note: SessionNote.make("W połowie"),
+        }),
+      ).pipe(
+        Effect.provide(
+          withStore({
+            findStrengthSession: () => Effect.succeedSome(draft),
+            findExercisesByIds: () => Effect.succeed([squat]),
+            replaceWorkoutDraft: (_id, record) =>
+              Ref.update(saved, (all) => [...all, record]).pipe(
+                Effect.as(
+                  Option.some(
+                    new StrengthSession(
+                      Object.assign({}, draft, {
+                        exercises: record.exercises,
+                        perceivedExertion: record.perceivedExertion,
+                        note: record.note,
+                        draftReview: record.draftReview,
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+          }),
+        ),
+      );
+
+      assert.strictEqual(updated.status, "draft");
+      assert.strictEqual(updated.perceivedExertion, 7);
+      assert.strictEqual(updated.note, "W połowie");
+      assert.strictEqual(updated.exercises.length, 1);
+      assert.strictEqual(updated.draftReview?.issues.length, 2);
+      assert.strictEqual((yield* Ref.get(saved)).length, 1);
     }),
   );
 });

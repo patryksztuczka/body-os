@@ -190,6 +190,7 @@ describe("McpLayer with access tokens", () => {
             "updateStrengthSession",
             "removeStrengthSession",
             "listWorkoutDrafts",
+            "updateWorkoutDraft",
             "confirmWorkoutDraft",
             "getTrainingSyncSettings",
             "updateTrainingSyncSettings",

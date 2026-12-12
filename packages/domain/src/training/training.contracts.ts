@@ -25,6 +25,7 @@ import {
   StrengthSession,
   StrengthSessionId,
   StrengthSessionUpdate,
+  WorkoutDraftUpdate,
 } from "./strength-session.ts";
 import { TrainingSyncPreferences, TrainingSyncSettings } from "./sync-settings.ts";
 import { NewTemplate, Template, TemplateId } from "./template.ts";
@@ -331,6 +332,17 @@ export const ListWorkoutDrafts = defineContract("listWorkoutDrafts", {
   http: { method: "GET", path: "/workout-drafts" },
 });
 
+export const UpdateWorkoutDraft = defineContract("updateWorkoutDraft", {
+  title: "Save progress on a workout draft",
+  description:
+    "Save partial edits to a Workout Draft without confirming it: its draftReview (detectedExercises and remaining issues), optional perceivedExertion and optional note. Leaving perceivedExertion or note out keeps what the draft already has; null clears it. The draft stays unconfirmed and counts toward nothing. Fails with WorkoutDraftNotFoundError when the User has no Workout Draft with that id, and ExerciseNotFoundError when an exerciseId in draftReview is not in the User's Exercise Catalog.",
+  input: Schema.Struct({ id: StrengthSessionId, ...WorkoutDraftUpdate.fields }),
+  output: StrengthSession,
+  failure: Schema.Union([WorkoutDraftNotFoundError, ExerciseNotFoundError]),
+  annotations: { idempotent: true },
+  http: { method: "PUT", path: "/workout-drafts/:id" },
+});
+
 export const ConfirmWorkoutDraft = defineContract("confirmWorkoutDraft", {
   title: "Confirm a workout draft",
   description:
@@ -411,6 +423,7 @@ export const TrainingContracts = [
   UpdateStrengthSession,
   RemoveStrengthSession,
   ListWorkoutDrafts,
+  UpdateWorkoutDraft,
   ConfirmWorkoutDraft,
   GetTrainingSyncSettings,
   UpdateTrainingSyncSettings,

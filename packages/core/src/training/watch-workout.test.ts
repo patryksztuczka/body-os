@@ -24,6 +24,7 @@ const squat = new Exercise({
   garminExerciseName: "BARBELL_BACK_SQUAT",
   popular: true,
   favourite: false,
+  lastUsedAt: null,
 });
 
 const workoutWith = (suggestedLoadKg: number, day = "2026-12-07") =>

@@ -9,7 +9,7 @@ import {
 } from "@body-os/client-runtime/training";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import type { NewStrengthSession } from "@body-os/domain/training/strength-session";
-import { Effect, Option, Stream, SubscriptionRef } from "effect";
+import { Array as Arr, DateTime, Effect, Option, Order, Stream, SubscriptionRef } from "effect";
 import type { Layer } from "effect";
 import { Atom, Reactivity } from "effect/reactivity";
 
@@ -121,17 +121,30 @@ export const removePendingSession = clientRuntime.fn(
 );
 
 const isInTab: Record<ExerciseTab, (exercise: Exercise) => boolean> = {
-  recent: () => false,
+  recent: ({ lastUsedAt }) => lastUsedAt !== null,
   favourites: ({ favourite }) => favourite,
   all: () => true,
   custom: ({ builtIn }) => !builtIn,
   unmapped: ({ garminExerciseName }) => garminExerciseName === null,
 };
 
+const byLastUsedDescending = Order.flip(
+  Order.mapInput(Order.Number, ({ lastUsedAt }: Exercise) =>
+    lastUsedAt === null ? Number.NEGATIVE_INFINITY : DateTime.toEpochMillis(lastUsedAt),
+  ),
+);
+
 const searchOnline = ({ query, tab, muscleGroup, equipment, limit }: ExerciseSearch) =>
   TrainingClient.use((client) =>
     client.listExercises({ query: query.trim() || undefined, muscleGroup, equipment }),
-  ).pipe(Effect.map((found) => found.filter(isInTab[tab]).slice(0, limit)));
+  ).pipe(
+    Effect.map((found) => {
+      const matching = found.filter(isInTab[tab]);
+      const ordered = tab === "recent" ? Arr.sort(matching, byLastUsedDescending) : matching;
+
+      return ordered.slice(0, limit);
+    }),
+  );
 
 export const exerciseSearch = Atom.family((search: ExerciseSearch) =>
   clientRuntime
