@@ -210,7 +210,12 @@ const CircumferencesSheetContent = ({
           closeTestID="circumferences-sheet-close"
         />
 
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          className="-mx-4 -mt-1 -mb-5"
+          contentContainerClassName="px-4 pt-1 pb-5"
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <Card className="gap-3.5 px-5 pt-1.5 pb-5">
             <View className="border-b border-surface-divider">
               <Pressable
