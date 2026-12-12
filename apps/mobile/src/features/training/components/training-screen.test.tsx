@@ -71,7 +71,7 @@ const renderTraining = (
     haptics,
   );
 
-const openTab = (tab: "templates" | "exercises") => tap(`training-tabs-${tab}`);
+const openLibrary = () => tap("training-tabs-library");
 
 describe("TrainingScreen", () => {
   it("shows the recovery signal, an empty day and week, and no Templates yet", async () => {
@@ -104,8 +104,10 @@ describe("TrainingScreen", () => {
     expect(screen.queryByTestId("training-sync-draft-count")).toBeNull();
     expect(screen.queryByTestId("training-recovery-adjust")).toBeNull();
 
-    await tap("training-tabs-templates");
+    await openLibrary();
+    expect(await screen.findByTestId("training-library")).toBeTruthy();
     expect(await screen.findByTestId("training-templates-empty")).toBeTruthy();
+    expect(screen.getByTestId("training-exercises")).toBeTruthy();
   });
 
   it("stays quiet when the watch has no data for today", async () => {
@@ -143,7 +145,7 @@ describe("TrainingScreen", () => {
     const memory = trainingInMemory();
 
     renderTraining(memory);
-    await openTab("templates");
+    await openLibrary();
     await tap("training-template-new");
 
     await tap("training-template-save");
@@ -192,7 +194,7 @@ describe("TrainingScreen", () => {
   it("removes a Template after a second tap", async () => {
     renderTraining(trainingInMemory({ templates: [upper] }));
 
-    await openTab("templates");
+    await openLibrary();
     await screen.findByText("Góra A");
     await tap(`training-template-remove-${upper.id}`);
     expect(screen.getByText("Usunąć szablon Góra A?")).toBeTruthy();
@@ -206,7 +208,7 @@ describe("TrainingScreen", () => {
     const { felt, haptics } = recordingHaptics();
 
     renderTraining(memory, { haptics });
-    await openTab("templates");
+    await openLibrary();
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
 
@@ -275,7 +277,7 @@ describe("TrainingScreen", () => {
       ),
     );
 
-    await openTab("templates");
+    await openLibrary();
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
     await screen.findByText("Poprzednio 2 gru: 80 × 8, 82,5 × 6");
@@ -309,7 +311,7 @@ describe("TrainingScreen", () => {
       ),
     );
 
-    await openTab("templates");
+    await openLibrary();
     await screen.findByText("Góra A");
     await tap(`training-template-start-${upper.id}`);
     await screen.findByText("Poprzednio 2 gru: 80 × 8, 82,5 × 6");
@@ -490,7 +492,7 @@ describe("TrainingScreen", () => {
     expect(textOf("training-sync-draft-count")).toBe("4");
     expect(screen.getAllByTestId("training-drafts-inbox")).toHaveLength(1);
 
-    await openTab("templates");
+    await openLibrary();
     expect(screen.queryByTestId("training-drafts-inbox")).toBeNull();
     await tap("training-tabs-calendar");
     await tap("training-drafts-inbox");
@@ -557,7 +559,7 @@ describe("TrainingScreen", () => {
     expect((await screen.findByTestId("training-saved-plan")).textContent).toBe(
       "Brak połączenia. Pokazuję plan zapisany na telefonie.",
     );
-    await openTab("templates");
+    await openLibrary();
     expect(await screen.findByTestId(`training-template-start-${upper.id}`)).toBeTruthy();
     await tap("training-tabs-calendar");
     await tap(`training-planned-${workout.id}-start`);

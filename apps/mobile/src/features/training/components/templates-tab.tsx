@@ -5,12 +5,15 @@ import type { Template, TemplateId } from "@body-os/domain/training/template";
 import { useAtom } from "@effect/atom-react";
 import { Exit, Option } from "effect";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
+import { Glass } from "../../../shared/ui/glass.tsx";
+import { Icon } from "../../../shared/ui/icon.tsx";
+import { palette } from "../../../shared/ui/palette.ts";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { plansOf, watchPreviewOf, workingSetsIn } from "../workout-plan.ts";
 import { Badge, IconButton, StatusLine } from "./controls.tsx";
@@ -168,29 +171,53 @@ export const TemplatesTab = ({ templates, catalog, onStart, onPlan }: TemplatesT
   return (
     <View className="gap-4" testID="training-templates">
       {templates.length === 0 ? (
-        <Card testID="training-templates-empty">
-          <Typography variant="title">{m.training_templates_title()}</Typography>
-          <Typography variant="caption">{m.training_templates_empty()}</Typography>
+        <Card className="gap-3" testID="training-templates-empty">
+          <View className="gap-1">
+            <Typography variant="title">{m.training_templates_title()}</Typography>
+            <Typography variant="caption">{m.training_templates_empty()}</Typography>
+          </View>
+          <QuietButton
+            label={m.training_template_new()}
+            onPress={() => setEditing({ open: true, template: Option.none() })}
+            testID="training-template-new"
+          />
         </Card>
-      ) : undefined}
-      {templates.map((template) => (
-        <TemplateCard
-          key={template.id}
-          template={template}
-          catalog={catalog}
-          onStart={() => {
-            haptics.selection();
-            onStart(template);
-          }}
-          onPlan={() => onPlan(template)}
-          onEdit={() => setEditing({ open: true, template: Option.some(template) })}
-        />
-      ))}
-      <QuietButton
-        label={m.training_template_new()}
-        onPress={() => setEditing({ open: true, template: Option.none() })}
-        testID="training-template-new"
-      />
+      ) : (
+        <>
+          <View className="flex-row items-center justify-between gap-3">
+            <Typography variant="title" accessibilityRole="header" className="text-ink-on-haze">
+              {m.training_templates_title()}
+            </Typography>
+            <Pressable
+              className="min-h-11 justify-center active:opacity-75"
+              onPress={() => setEditing({ open: true, template: Option.none() })}
+              accessibilityRole="button"
+              accessibilityLabel={m.training_template_new()}
+              testID="training-template-new"
+            >
+              <Glass radius={999} className="h-9 flex-row items-center gap-1.5 px-3.5">
+                <Icon name="plus" color={palette.inkOnHaze} size={14} />
+                <Text className="font-sans-medium text-[13px] leading-4 text-ink-on-haze">
+                  {m.training_template_new()}
+                </Text>
+              </Glass>
+            </Pressable>
+          </View>
+          {templates.map((template) => (
+            <TemplateCard
+              key={template.id}
+              template={template}
+              catalog={catalog}
+              onStart={() => {
+                haptics.selection();
+                onStart(template);
+              }}
+              onPlan={() => onPlan(template)}
+              onEdit={() => setEditing({ open: true, template: Option.some(template) })}
+            />
+          ))}
+        </>
+      )}
       <TemplateSheet
         open={editing.open}
         template={editing.template}

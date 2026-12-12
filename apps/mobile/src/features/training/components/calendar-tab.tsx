@@ -11,16 +11,18 @@ import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { m } from "../../../paraglide/messages.js";
 import { dayMarksOf, monthRangeOf, sortDraftsNewestFirst, weekStartOf } from "../calendar.ts";
-import { adHocSession, sessionFromPlannedWorkout } from "../session-draft.ts";
+import { adHocSession, sessionFromPlannedWorkout, sessionFromTemplate } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
+import { AdHocStart } from "./ad-hoc-start.tsx";
 import { CalendarCard } from "./calendar-card.tsx";
 import { DayActionsSheet } from "./day-actions-sheet.tsx";
 import {
   DayDraftCard,
-  DaySecondaryActions,
   DaySessionCard,
   EmptyDayCard,
+  StartWorkoutSheet,
   WeekEmptyNotice,
 } from "./day-cards.tsx";
 import { Loaded } from "./loaded.tsx";
@@ -98,10 +100,28 @@ export const CalendarTab = ({
   const drafts = AsyncResult.getOrElse(useAtomValue(workoutDrafts), () => noSessions);
   const sortedDrafts = sortDraftsNewestFirst(drafts);
   const known = useLastLoaded(planned).value ?? noWorkouts;
+  const currentPlanned = Option.getOrUndefined(AsyncResult.value(planned));
   const [acting, setActing] = useState<PlannedWorkoutId | undefined>(undefined);
+  const [starting, setStarting] = useState(false);
 
   const plannedUnavailable =
     AsyncResult.isFailure(planned) && !planned.waiting && Option.isNone(AsyncResult.value(planned));
+
+  const draftsOfDay = sortedDrafts.filter(({ day }) => day === selectedDay);
+
+  const currentPlannedOfDay =
+    currentPlanned === undefined
+      ? noWorkouts
+      : currentPlanned.filter(({ day }) => day === selectedDay);
+
+  const currentSessionsOfDay =
+    currentPlanned === undefined
+      ? noSessions
+      : sessionsForDay(knownWeekLoad, monthLoad, selectedDay, currentPlannedOfDay);
+
+  const hasDayContent =
+    currentPlanned !== undefined &&
+    (currentPlannedOfDay.length > 0 || draftsOfDay.length > 0 || currentSessionsOfDay.length > 0);
 
   const startAdHoc = () => onStart(adHocSession(DateTime.nowUnsafe()));
 
@@ -113,6 +133,17 @@ export const CalendarTab = ({
         selected={selectedDay}
         marks={dayMarksOf({ planned: known, load: monthLoad ?? knownWeekLoad, drafts })}
         onSelect={onSelectDay}
+        planAction={
+          hasDayContent
+            ? {
+                label:
+                  currentPlannedOfDay.length > 0
+                    ? m.training_day_plan_another()
+                    : m.training_day_plan(),
+                onPress: () => onPlan(selectedDay),
+              }
+            : undefined
+        }
       />
       <Loaded
         key={from}
@@ -122,7 +153,6 @@ export const CalendarTab = ({
       >
         {(workouts) => {
           const plannedOfDay = workouts.filter(({ day }) => day === selectedDay);
-          const draftsOfDay = sortedDrafts.filter(({ day }) => day === selectedDay);
           const sessionsOfDay = sessionsForDay(knownWeekLoad, monthLoad, selectedDay, plannedOfDay);
 
           const isDayEmpty =
@@ -132,7 +162,9 @@ export const CalendarTab = ({
             return (
               <EmptyDayCard
                 day={selectedDay}
-                onStart={startAdHoc}
+                today={today}
+                hasTemplates={templates.length > 0}
+                onStart={() => (templates.length > 0 ? setStarting(true) : startAdHoc())}
                 onPlan={() => onPlan(selectedDay)}
               />
             );
@@ -164,22 +196,11 @@ export const CalendarTab = ({
                   onOpen={() => onOpenSession(session.id)}
                 />
               ))}
-              <DaySecondaryActions
-                hasPlan={plannedOfDay.length > 0}
-                onPlan={() => onPlan(selectedDay)}
-                onStart={startAdHoc}
-              />
             </>
           );
         }}
       </Loaded>
-      {plannedUnavailable ? (
-        <DaySecondaryActions
-          hasPlan={false}
-          onPlan={() => onPlan(selectedDay)}
-          onStart={startAdHoc}
-        />
-      ) : undefined}
+      {plannedUnavailable ? <AdHocStart onStart={onStart} /> : undefined}
       <Loaded result={weekLoad} onRetry={retryLoad} placeholder={<WeeklyVolumeSkeleton />}>
         {(load) => {
           const hasVolume = load.weeklyVolume.some((entry) => entry.workingSets > 0);
@@ -212,6 +233,15 @@ export const CalendarTab = ({
           onSelectDay(day);
         }}
         onClose={() => setActing(undefined)}
+      />
+      <StartWorkoutSheet
+        open={starting}
+        templates={templates}
+        onStartTemplate={(template) =>
+          onStart(sessionFromTemplate(template, catalog, DateTime.nowUnsafe()))
+        }
+        onStartAdHoc={startAdHoc}
+        onClose={() => setStarting(false)}
       />
     </View>
   );

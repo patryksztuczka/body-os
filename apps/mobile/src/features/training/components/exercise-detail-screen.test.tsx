@@ -57,7 +57,7 @@ const open = async (
   { training }: Pick<ReturnType<typeof trainingInMemory>, "training">,
 ) => {
   renderWithHaptics(<Training />, clientsWith({}, noDiagnostics, training));
-  await tap("training-tabs-exercises");
+  await tap("training-tabs-library");
   await tap(`training-catalog-${exercise.id}`);
   await screen.findByTestId("training-exercise-detail-e1rm");
 };

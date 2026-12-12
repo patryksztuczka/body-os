@@ -32,7 +32,7 @@ import { RecoveryBanner } from "./recovery-banner.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
 import { TemplatesSkeleton, TrainingSkeleton } from "./training-skeleton.tsx";
 
-type TrainingTab = "calendar" | "templates" | "exercises";
+type TrainingTab = "calendar" | "library";
 
 type Planning = {
   readonly open: boolean;
@@ -44,6 +44,7 @@ const noTemplates: ReadonlyArray<Template> = [];
 
 const styles = StyleSheet.create({
   numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
+  draftBadge: { backgroundColor: "#f59e0b" },
 });
 
 type TrainingHomeProps = {
@@ -76,8 +77,7 @@ const TrainingHome = ({ today, catalog, onStart }: TrainingHomeProps) => {
       <GlassSegmentedControl
         segments={[
           { key: "calendar", label: m.training_tab_calendar() },
-          { key: "templates", label: m.training_tab_templates() },
-          { key: "exercises", label: m.training_tab_exercises() },
+          { key: "library", label: m.training_tab_library() },
         ]}
         selected={tab}
         onSelect={(next) => {
@@ -99,24 +99,28 @@ const TrainingHome = ({ today, catalog, onStart }: TrainingHomeProps) => {
           onOpenDraft={(draftId) => navigation.navigate("WorkoutDraftReview", { draftId })}
         />
       ) : undefined}
-      {tab === "templates" ? (
-        <Loaded result={templateList} onRetry={retryTemplates} placeholder={<TemplatesSkeleton />}>
-          {(list) => (
-            <TemplatesTab
-              templates={list}
-              catalog={catalog}
-              onStart={(template) =>
-                onStart(sessionFromTemplate(template, catalog, DateTime.nowUnsafe()))
-              }
-              onPlan={(template) => plan(selectedDay, Option.some(template))}
-            />
-          )}
-        </Loaded>
-      ) : undefined}
-      {tab === "exercises" ? (
-        <ExercisesTab
-          onOpenExercise={({ id }) => navigation.navigate("ExerciseDetail", { exerciseId: id })}
-        />
+      {tab === "library" ? (
+        <View className="gap-4" testID="training-library">
+          <Loaded
+            result={templateList}
+            onRetry={retryTemplates}
+            placeholder={<TemplatesSkeleton />}
+          >
+            {(list) => (
+              <TemplatesTab
+                templates={list}
+                catalog={catalog}
+                onStart={(template) =>
+                  onStart(sessionFromTemplate(template, catalog, DateTime.nowUnsafe()))
+                }
+                onPlan={(template) => plan(selectedDay, Option.some(template))}
+              />
+            )}
+          </Loaded>
+          <ExercisesTab
+            onOpenExercise={({ id }) => navigation.navigate("ExerciseDetail", { exerciseId: id })}
+          />
+        </View>
       ) : undefined}
       <PlanWorkoutSheet
         open={planning.open}
@@ -154,9 +158,12 @@ const WatchButton = ({ onPress }: { readonly onPress: () => void }) => {
           {m.training_watch()}
         </Text>
         {count > 0 ? (
-          <View className="rounded-full bg-status-watch-bg px-1.5 py-0.5">
+          <View
+            className="h-5 min-w-5 items-center justify-center rounded-full px-1.5"
+            style={styles.draftBadge}
+          >
             <Text
-              className="font-sans-semibold text-[12px] leading-4 text-status-watch"
+              className="font-sans-semibold text-[11px] leading-4 text-ink-primary"
               style={styles.numeric}
               testID="training-sync-draft-count"
             >

@@ -116,7 +116,7 @@ describe("ActiveWorkoutScreen", () => {
     await tap("training-set-1-2-tile");
     await tap("training-session-minimize");
     await waitFor(() => expect(screen.queryByTestId("training-session")).toBeNull());
-    await tap("training-ad-hoc-start");
+    await tap(`training-planned-${planned.id}-start`);
 
     expect(await screen.findByTestId("training-session-start-refused")).toBeTruthy();
     expect(textOf("training-session-title")).toBe("Góra A");
@@ -417,7 +417,7 @@ describe("ActiveWorkoutScreen", () => {
     await tap("training-session-finish");
     await tap("training-session-minimize");
     await waitFor(() => expect(screen.queryByTestId("training-session")).toBeNull());
-    await tap("training-tabs-exercises");
+    await tap("training-tabs-library");
     await tap(`training-catalog-${squat.id}`);
     await screen.findByTestId("training-exercise-detail-name");
 

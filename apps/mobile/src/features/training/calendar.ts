@@ -57,9 +57,12 @@ export const monthRangeOf = (day: Day) => {
   return { from: days[0] ?? day, to: days.at(-1) ?? day };
 };
 
+const SHORT_WEEKDAYS = ["nd", "pn", "wt", "śr", "cz", "pt", "so"] as const;
+
 export const weekdayInitials = (day: Day): string => formatted(day, { weekday: "short" });
 
-export const weekdayShort = (day: Day): string => weekdayInitials(day).replace(/\.$/, "");
+export const weekdayShort = (day: Day): string =>
+  SHORT_WEEKDAYS[DateTime.getPartUtc(noonOf(day), "weekDay")] ?? "";
 
 const byDraftNewestFirst = Order.combineAll<StrengthSession>([
   Order.flip(Order.mapInput(Order.String, ({ day }: StrengthSession) => day)),

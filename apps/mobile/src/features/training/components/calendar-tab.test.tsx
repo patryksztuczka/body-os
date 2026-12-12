@@ -77,6 +77,8 @@ describe("CalendarTab", () => {
       "82,5\u00A0kg",
     );
     expect(await screen.findByTestId(`training-day-${today}-waiting`)).toBeTruthy();
+    expect(screen.queryByTestId("training-day-actions")).toBeNull();
+    expect(screen.getByTestId("training-day-plan")).toBeTruthy();
     expect(textOf(`training-recent-${benchAt80.id}-rpe`)).toBe("RPE 8");
 
     await tap(`${card(workout)}-start`);
@@ -399,6 +401,7 @@ describe("CalendarTab", () => {
     const draftCard = await screen.findByTestId(`training-day-draft-${draftToday.id}`);
 
     expect(screen.queryByTestId("training-day-empty")).toBeNull();
+    expect(screen.queryByTestId("training-day-actions")).toBeNull();
     expect(textOf(`training-day-draft-${draftToday.id}-title`)).toBe("Góra A");
     expect(within(draftCard).getByText("1 rzecz do sprawdzenia")).toBeTruthy();
     expect(within(draftCard).getByText("Ćwiczenia: 1 · Serie: 2")).toBeTruthy();
@@ -441,6 +444,7 @@ describe("CalendarTab", () => {
     const sessionCard = await screen.findByTestId(`training-day-session-${benchAt80.id}`);
 
     expect(screen.queryByTestId("training-day-empty")).toBeNull();
+    expect(screen.queryByTestId("training-day-actions")).toBeNull();
     expect(textOf(`training-day-session-${benchAt80.id}-title`)).toBe("Góra A");
     expect(within(sessionCard).getByText("Zrobiony")).toBeTruthy();
     expect(within(sessionCard).getByText("RPE 8")).toBeTruthy();
@@ -483,5 +487,42 @@ describe("CalendarTab", () => {
 
     await tap("training-week-empty-drafts");
     expect((await screen.findByTestId("training-draft-review-title")).textContent).toBe("Góra B");
+  });
+
+  it("shows 2-letter Polish weekdays in the week strip", async () => {
+    renderCalendar(trainingInMemory());
+
+    const calendar = await screen.findByTestId("training-calendar");
+
+    for (const label of ["pn", "wt", "śr", "cz", "pt", "so", "nd"]) {
+      expect(within(calendar).getByText(label)).toBeTruthy();
+    }
+  });
+
+  it("starts directly without a plan when there are no Templates, and opens the start sheet when Templates exist", async () => {
+    renderCalendar(trainingInMemory());
+    await screen.findByTestId("training-day-empty");
+    expect(textOf("training-ad-hoc-start")).toBe("Rozpocznij trening");
+    expect(screen.queryByTestId("training-day-start")).toBeNull();
+
+    await tap("training-ad-hoc-start");
+    expect(textOf("training-session-title")).toBe("Trening bez planu");
+    cleanup();
+
+    renderCalendar(trainingInMemory({ templates: [upper] }));
+    await screen.findByTestId("training-day-empty");
+    expect(textOf("training-day-start")).toBe("Rozpocznij trening");
+
+    await tap("training-day-start");
+    expect(await screen.findByTestId("training-start-sheet")).toBeTruthy();
+    await tap(`training-start-template-${upper.id}`);
+    expect(textOf("training-session-title")).toBe("Góra A");
+    cleanup();
+
+    renderCalendar(trainingInMemory({ templates: [upper] }));
+    await screen.findByTestId("training-day-empty");
+    await tap("training-day-start");
+    await tap("training-ad-hoc-start");
+    expect(textOf("training-session-title")).toBe("Trening bez planu");
   });
 });

@@ -30,7 +30,7 @@ const openTemplates = async (templates = [upper]) => {
   const memory = trainingInMemory({ exercises: [garminBench, squat], templates });
 
   renderWithHaptics(<Training />, clientsWith({}, noDiagnostics, memory.training));
-  await tap("training-tabs-templates");
+  await tap("training-tabs-library");
   await screen.findByTestId("training-templates");
 
   return memory;

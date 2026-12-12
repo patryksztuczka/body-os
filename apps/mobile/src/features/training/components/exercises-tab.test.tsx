@@ -15,7 +15,7 @@ const openExercises = async () => {
   const memory = trainingInMemory({ exercises: [garminBench, squat, customPress] });
 
   renderWithHaptics(<Training />, clientsWith({}, noDiagnostics, memory.training));
-  await tap("training-tabs-exercises");
+  await tap("training-tabs-library");
   await screen.findByTestId(`training-catalog-${squat.id}`);
 
   return memory;

@@ -1,18 +1,22 @@
 import type { Day } from "@body-os/domain/telemetry/day";
 import type { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
 import type { Template } from "@body-os/domain/training/template";
-import { Pressable, Text, View } from "react-native";
+import { cn } from "@body-os/ui/lib/utils";
+import { Pressable, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
-import { HeroCard } from "../../../shared/ui/card.tsx";
+import { Card, HeroCard } from "../../../shared/ui/card.tsx";
 import { Glass } from "../../../shared/ui/glass.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
+import { SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { longDayLabel } from "../calendar.ts";
 import { draftIssuesLabel, plural, sessionTitle, workingSetsOf } from "../labels.ts";
+import { workingSetsIn } from "../workout-plan.ts";
 import { Badge } from "./controls.tsx";
+import { TrainingSheet } from "./training-sheet.tsx";
 
 export const DayDraftCard = ({
   draft,
@@ -105,10 +109,14 @@ export const DaySessionCard = ({
 
 export const EmptyDayCard = ({
   day,
+  today,
+  hasTemplates,
   onStart,
   onPlan,
 }: {
   readonly day: Day;
+  readonly today: Day;
+  readonly hasTemplates: boolean;
   readonly onStart: () => void;
   readonly onPlan: () => void;
 }) => (
@@ -118,14 +126,16 @@ export const EmptyDayCard = ({
         {longDayLabel(day)}
       </Typography>
       <Typography variant="title">{m.training_day_empty_title()}</Typography>
-      <Typography variant="caption">{m.training_day_empty_hint()}</Typography>
+      <Typography variant="caption">
+        {day === today ? m.training_day_empty_hint_today() : m.training_day_empty_hint()}
+      </Typography>
     </View>
     <View className="flex-row gap-2" testID="training-day-actions">
       <View className="flex-1">
         <PrimaryButton
-          label={m.training_ad_hoc_start()}
+          label={m.training_day_start()}
           onPress={onStart}
-          testID="training-ad-hoc-start"
+          testID={hasTemplates ? "training-day-start" : "training-ad-hoc-start"}
         />
       </View>
       <QuietButton
@@ -137,50 +147,60 @@ export const EmptyDayCard = ({
   </HeroCard>
 );
 
-const HazeActionPill = ({
-  label,
-  onPress,
-  testID,
+export const StartWorkoutSheet = ({
+  open,
+  templates,
+  onStartTemplate,
+  onStartAdHoc,
+  onClose,
 }: {
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly testID: string;
+  readonly open: boolean;
+  readonly templates: ReadonlyArray<Template>;
+  readonly onStartTemplate: (template: Template) => void;
+  readonly onStartAdHoc: () => void;
+  readonly onClose: () => void;
 }) => (
-  <Pressable
-    className="flex-1 active:opacity-75"
-    onPress={onPress}
-    accessibilityRole="button"
-    testID={testID}
-  >
-    <Glass radius={999} className="min-h-11 items-center justify-center px-4 py-2.5">
-      <Text className="font-sans-medium text-center text-[14px] leading-5 text-ink-on-haze">
-        {label}
-      </Text>
-    </Glass>
-  </Pressable>
-);
-
-export const DaySecondaryActions = ({
-  hasPlan,
-  onPlan,
-  onStart,
-}: {
-  readonly hasPlan: boolean;
-  readonly onPlan: () => void;
-  readonly onStart: () => void;
-}) => (
-  <View className="flex-row gap-2" testID="training-day-actions">
-    <HazeActionPill
-      label={hasPlan ? m.training_day_plan_another() : m.training_day_plan()}
-      onPress={onPlan}
-      testID="training-day-plan"
-    />
-    <HazeActionPill
-      label={m.training_ad_hoc_start()}
-      onPress={onStart}
-      testID="training-ad-hoc-start"
-    />
-  </View>
+  <SheetModal open={open} onClose={onClose}>
+    <TrainingSheet title={m.training_day_start()} onClose={onClose} testID="training-start-sheet">
+      <Card className="gap-0">
+        {templates.map((template, index) => (
+          <Pressable
+            key={template.id}
+            className={cn(
+              "min-h-14 flex-row items-center gap-3 py-2.5 active:opacity-70",
+              index === 0 ? undefined : "border-t border-surface-divider",
+            )}
+            onPress={() => {
+              onClose();
+              onStartTemplate(template);
+            }}
+            accessibilityRole="button"
+            testID={`training-start-template-${template.id}`}
+          >
+            <View className="flex-1 gap-0.5">
+              <Typography variant="label">{template.name}</Typography>
+              <Typography variant="caption" numeric>
+                {m.training_template_summary({
+                  exercises: template.exercises.length,
+                  sets: workingSetsIn(template.exercises),
+                })}
+              </Typography>
+            </View>
+            <Icon name="forward" color={palette.inkTertiary} size={14} />
+          </Pressable>
+        ))}
+      </Card>
+      <QuietButton
+        surface="card"
+        label={m.training_ad_hoc_start()}
+        onPress={() => {
+          onClose();
+          onStartAdHoc();
+        }}
+        testID="training-ad-hoc-start"
+      />
+    </TrainingSheet>
+  </SheetModal>
 );
 
 export const WeekEmptyNotice = ({

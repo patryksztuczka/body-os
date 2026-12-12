@@ -35,11 +35,15 @@ const CalendarCardSkeleton = () => (
       <Skeleton height={20} width={140} tone="haze" />
       <Skeleton height={32} width={88} radius={PILL} tone="haze" />
     </View>
-    <View className="flex-row items-center gap-1.5">
+    <View className="flex-row items-center justify-between">
       {Arr.makeBy(DAYS_PER_WEEK, (index) => (
-        <View key={index} className="flex-1">
-          <Skeleton height={72} width="100%" radius={20} tone="haze" />
-        </View>
+        <Skeleton
+          key={index}
+          height={72}
+          width={index === 3 ? 58 : 44}
+          radius={index === 3 ? 20 : 14}
+          tone="haze"
+        />
       ))}
     </View>
   </View>

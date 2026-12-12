@@ -128,12 +128,12 @@ const WeekTileFace = ({
   readonly selected: boolean;
   readonly shown: ReadonlyArray<DayMark>;
 }) => (
-  <View className="flex-1 items-center justify-between px-0.5 pt-2 pb-2.5">
+  <View className="flex-1 items-center justify-between pt-2 pb-2.5">
     <Typography
       variant="caption"
       numberOfLines={1}
       className={cn(
-        "text-[11px] leading-4",
+        "text-[12px] leading-4",
         selected ? "text-ink-secondary" : "text-ink-on-haze opacity-85",
       )}
     >
@@ -170,7 +170,7 @@ const WeekTile = ({ day, today, selected, marks, onSelect }: WeekTileProps) => {
 
   return (
     <Pressable
-      className="flex-1 active:opacity-80"
+      className="active:opacity-80"
       onPress={onSelect}
       accessibilityRole="button"
       accessibilityLabel={[longDayLabel(day), ...shown.map((mark) => markLabel[mark]())].join(", ")}
@@ -178,11 +178,14 @@ const WeekTile = ({ day, today, selected, marks, onSelect }: WeekTileProps) => {
       testID={`training-day-${day}`}
     >
       {selected ? (
-        <View className="h-[72px] rounded-[20px] bg-surface-card" style={selectedTileShadow}>
+        <View
+          className="h-[72px] w-[58px] rounded-[20px] bg-surface-card"
+          style={selectedTileShadow}
+        >
           {face}
         </View>
       ) : (
-        <Glass radius={20} className="h-[72px]">
+        <Glass radius={14} className="h-[72px] w-11">
           {face}
         </Glass>
       )}
@@ -190,14 +193,26 @@ const WeekTile = ({ day, today, selected, marks, onSelect }: WeekTileProps) => {
   );
 };
 
+type PlanAction = {
+  readonly label: string;
+  readonly onPress: () => void;
+};
+
 type CalendarCardProps = {
   readonly today: Day;
   readonly selected: Day;
   readonly marks: ReadonlyMap<Day, ReadonlySet<DayMark>>;
   readonly onSelect: (day: Day) => void;
+  readonly planAction?: PlanAction | undefined;
 };
 
-export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardProps) => {
+export const CalendarCard = ({
+  today,
+  selected,
+  marks,
+  onSelect,
+  planAction,
+}: CalendarCardProps) => {
   const haptics = useHaptics();
   const [expanded, setExpanded] = useState(false);
   const week = weekOf(selected);
@@ -227,7 +242,8 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
       <View className="gap-2.5" testID="training-calendar">
         <View className="flex-row items-center gap-1">
           <Pressable
-            className="-ml-2.5 size-11 items-center justify-center active:opacity-70"
+            className="-ml-2 size-9 items-center justify-center active:opacity-70"
+            hitSlop={4}
             onPress={() => shift(-1)}
             accessibilityRole="button"
             accessibilityLabel={m.training_calendar_previous_week()}
@@ -244,7 +260,8 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
             {title}
           </Typography>
           <Pressable
-            className="size-11 items-center justify-center active:opacity-70"
+            className="size-9 items-center justify-center active:opacity-70"
+            hitSlop={4}
             onPress={() => shift(1)}
             accessibilityRole="button"
             accessibilityLabel={m.training_calendar_next_week()}
@@ -283,8 +300,22 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
               <Icon name="down" color={palette.inkOnHaze} size={12} />
             </Glass>
           </Pressable>
+          {planAction === undefined ? undefined : (
+            <Pressable
+              className="min-h-11 justify-center active:opacity-75"
+              hitSlop={4}
+              onPress={planAction.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={planAction.label}
+              testID="training-day-plan"
+            >
+              <Glass radius={999} className="size-8 items-center justify-center">
+                <Icon name="plus" color={palette.inkOnHaze} size={15} />
+              </Glass>
+            </Pressable>
+          )}
         </View>
-        <View className="flex-row items-center gap-1.5">
+        <View className="flex-row items-center justify-between">
           {week.map((day) => (
             <WeekTile
               key={day}
@@ -349,6 +380,18 @@ export const CalendarCard = ({ today, selected, marks, onSelect }: CalendarCardP
           compact
           testID="training-calendar-month"
         />
+        {planAction === undefined ? undefined : (
+          <Pressable
+            className="ml-1 size-9 items-center justify-center rounded-full bg-surface-quiet active:opacity-70"
+            hitSlop={4}
+            onPress={planAction.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={planAction.label}
+            testID="training-day-plan"
+          >
+            <Icon name="plus" color={palette.inkPrimary} size={16} />
+          </Pressable>
+        )}
       </View>
       <View className="flex-row" aria-hidden>
         {week.map((day) => (

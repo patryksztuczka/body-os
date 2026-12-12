@@ -135,9 +135,13 @@ export const DraftsNotice = ({
       <Glass radius={20} className="min-h-14 flex-row items-center gap-3 px-3.5 py-2.5">
         <View
           className="size-9 items-center justify-center rounded-[14px]"
-          style={{ backgroundColor: "rgba(251, 191, 36, 0.24)" }}
+          style={{
+            backgroundColor: "rgba(245, 158, 11, 0.28)",
+            borderWidth: 1,
+            borderColor: "rgba(253, 230, 138, 0.55)",
+          }}
         >
-          <Icon name="wristwatch" color={palette.inkOnHaze} size={18} />
+          <Icon name="wristwatch" color="#fef08a" size={18} />
         </View>
         <View className="flex-1 gap-0.5">
           <Typography
