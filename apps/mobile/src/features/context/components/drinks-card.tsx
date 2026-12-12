@@ -1,8 +1,8 @@
-import { drinkDay, logDrink, showLoggedDrink } from "@body-os/client-runtime/context";
+import { drinkDay, logDrink } from "@body-os/client-runtime/context";
 import type { DrinkDay, DrinkKind } from "@body-os/domain/context/drink";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { cn } from "@body-os/ui/lib/utils";
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Array as Arr, Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
@@ -18,7 +18,7 @@ import { palette } from "../../../shared/ui/palette.ts";
 import { Skeleton } from "../../../shared/ui/skeleton.tsx";
 import { drinksOf, kindName, nowDrunkAt, segmentsFilled, tileMetaOf } from "../drink-day-view.ts";
 import { drinkFailureReason } from "./drink-failure.ts";
-import { DrinkSheet } from "./drink-sheet.tsx";
+import { DrinkSheet, openDrinkSheet } from "./drink-sheet.tsx";
 import type { LogDrinkAt } from "./drink-sheet.tsx";
 
 const styles = StyleSheet.create({
@@ -192,7 +192,7 @@ const DrinksContent = ({
   readonly onLogAt: LogDrinkAt;
 }) => {
   const haptics = useHaptics();
-  const [sheet, setSheet] = useState<DrinkKind | undefined>(undefined);
+  const [sheet, setSheet] = useAtom(openDrinkSheet);
 
   const logNow = (kind: DrinkKind) => {
     haptics.selection();
@@ -234,18 +234,14 @@ const DrinksContent = ({
 export const DrinksCard = ({ today }: { readonly today: Day }) => {
   const result = useAtomValue(drinkDay(today));
   const log = useAtomSet(logDrink, { mode: "promiseExit" });
-  const show = useAtomSet(showLoggedDrink);
   const haptics = useHaptics();
   const [failure, setFailure] = useState<string | undefined>(undefined);
 
-  const logAt: LogDrinkAt = (kind, drunkAt) =>
-    log({ kind, drunkAt }).then((exit) => {
-      if (Exit.isSuccess(exit)) {
-        setFailure(undefined);
-        show(exit.value);
+  const logAt: LogDrinkAt = (kind, drunkAt) => {
+    setFailure(undefined);
 
-        return undefined;
-      }
+    return log({ kind, drunkAt }).then((exit) => {
+      if (Exit.isSuccess(exit)) return undefined;
 
       const reason = drinkFailureReason(exit.cause);
 
@@ -254,6 +250,7 @@ export const DrinksCard = ({ today }: { readonly today: Day }) => {
 
       return reason;
     });
+  };
 
   return (
     <HeroCard className="gap-3.5 py-4" testID="drinks-card">

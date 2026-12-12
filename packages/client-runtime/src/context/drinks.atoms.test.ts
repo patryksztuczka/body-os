@@ -10,7 +10,7 @@ import {
 import { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
 import { Day } from "@body-os/domain/telemetry/day";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option, Random, Ref, Schema } from "effect";
+import { DateTime, Deferred, Effect, Layer, Option, Random, Ref, Schema } from "effect";
 import type { Duration } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { TestClock } from "effect/testing";
@@ -31,6 +31,7 @@ import {
   setWaterGoal,
   showLoggedDrink,
 } from "./drinks.atoms.ts";
+import { DrinksUnavailableError } from "./drinks.errors.ts";
 import { Drinks } from "./drinks.ts";
 import type { DrinksApi } from "./drinks.ts";
 
@@ -221,5 +222,163 @@ describe("drink atoms", () => {
 
       assert.strictEqual(error._tag, "UnauthorizedError");
     }),
+  );
+
+  it.effect(
+    "show a logged Drink and its notice before the request settles, without duplicating",
+    () =>
+      Effect.gen(function* () {
+        const stored = yield* emptyStore;
+        const gate = yield* Deferred.make<void>();
+        const base = drinksInMemory(stored);
+
+        const registry = yield* registryWith({
+          ...base,
+          log: (input) => Deferred.await(gate).pipe(Effect.andThen(base.log!(input))),
+        });
+
+        registry.mount(drinkDay(monday));
+        yield* AtomRegistry.getResult(registry, drinkDay(monday));
+
+        registry.mount(logDrink);
+        registry.set(logDrink, { kind: "coffee", drunkAt: loggedAt });
+        yield* Effect.yieldNow;
+
+        const optimistic = yield* AtomRegistry.getResult(registry, drinkDay(monday));
+
+        assert.strictEqual(optimistic.drinks.length, 1);
+        assert.strictEqual(optimistic.drinks[0]?.kind, "coffee");
+        assert.isTrue(Option.isSome(registry.get(loggedDrinkNotice)));
+
+        yield* Deferred.succeed(gate, undefined);
+        yield* AtomRegistry.getResult(registry, logDrink);
+
+        const reconciled = yield* AtomRegistry.getResult(registry, drinkDay(monday));
+
+        assert.strictEqual(reconciled.drinks.length, 1);
+      }).pipe(Random.withSeed("optimistic-log")),
+  );
+
+  it.effect("roll back an optimistic Drink and its notice when logging fails", () =>
+    Effect.gen(function* () {
+      const stored = yield* emptyStore;
+      const gate = yield* Deferred.make<Drink, DrinksUnavailableError>();
+      const base = drinksInMemory(stored);
+
+      const registry = yield* registryWith({
+        ...base,
+        log: () => Deferred.await(gate),
+      });
+
+      registry.mount(drinkDay(monday));
+      yield* AtomRegistry.getResult(registry, drinkDay(monday));
+
+      registry.mount(logDrink);
+      registry.set(logDrink, { kind: "coffee", drunkAt: loggedAt });
+      yield* Effect.yieldNow;
+
+      assert.strictEqual(
+        (yield* AtomRegistry.getResult(registry, drinkDay(monday))).drinks.length,
+        1,
+      );
+      assert.isTrue(Option.isSome(registry.get(loggedDrinkNotice)));
+
+      yield* Deferred.fail(gate, new DrinksUnavailableError({ reason: "offline" }));
+      yield* AtomRegistry.getResult(registry, logDrink).pipe(Effect.flip);
+
+      assert.deepStrictEqual(
+        (yield* AtomRegistry.getResult(registry, drinkDay(monday))).drinks,
+        [],
+      );
+      assert.isTrue(Option.isNone(registry.get(loggedDrinkNotice)));
+    }).pipe(Random.withSeed("optimistic-log-fail")),
+  );
+
+  it.effect("hide an undone Drink at once and wait for its in-flight log before deleting", () =>
+    Effect.gen(function* () {
+      const stored = yield* emptyStore;
+      const logGate = yield* Deferred.make<void>();
+      const deletedIds: Array<DrinkId> = [];
+      const base = drinksInMemory(stored);
+
+      const registry = yield* registryWith({
+        ...base,
+        log: (input) => Deferred.await(logGate).pipe(Effect.andThen(base.log!(input))),
+        delete: (id) =>
+          Effect.sync(() => {
+            deletedIds.push(id);
+          }).pipe(Effect.andThen(base.delete!(id))),
+      });
+
+      registry.mount(drinkDay(monday));
+      yield* AtomRegistry.getResult(registry, drinkDay(monday));
+
+      registry.mount(logDrink);
+      registry.mount(deleteDrink);
+      registry.set(logDrink, { kind: "coffee", drunkAt: loggedAt });
+      yield* Effect.yieldNow;
+
+      const shown = registry.get(loggedDrinkNotice);
+
+      assert.isTrue(Option.isSome(shown));
+
+      const id = Option.getOrThrow(shown).id;
+
+      registry.set(deleteDrink, id);
+      yield* Effect.yieldNow;
+
+      assert.deepStrictEqual(
+        (yield* AtomRegistry.getResult(registry, drinkDay(monday))).drinks,
+        [],
+      );
+      assert.isTrue(Option.isNone(registry.get(loggedDrinkNotice)));
+      assert.deepStrictEqual(deletedIds, []);
+
+      yield* Deferred.succeed(logGate, undefined);
+      yield* AtomRegistry.getResult(registry, deleteDrink);
+
+      assert.deepStrictEqual(deletedIds, [id]);
+      assert.deepStrictEqual(
+        (yield* AtomRegistry.getResult(registry, drinkDay(monday))).drinks,
+        [],
+      );
+    }).pipe(Random.withSeed("optimistic-undo-in-flight")),
+  );
+
+  it.effect("restore an optimistically deleted Drink when deletion fails", () =>
+    Effect.gen(function* () {
+      const stored = yield* emptyStore;
+      const deleteGate = yield* Deferred.make<void, DrinksUnavailableError>();
+      const base = drinksInMemory(stored);
+
+      const registry = yield* registryWith({
+        ...base,
+        delete: () => Deferred.await(deleteGate),
+      });
+
+      registry.mount(logDrink);
+      registry.set(logDrink, { kind: "water", drunkAt: loggedAt });
+      const logged = yield* AtomRegistry.getResult(registry, logDrink);
+
+      registry.mount(drinkDay(monday));
+      yield* AtomRegistry.getResult(registry, drinkDay(monday));
+
+      registry.mount(deleteDrink);
+      registry.set(deleteDrink, logged.id);
+      yield* Effect.yieldNow;
+
+      assert.deepStrictEqual(
+        (yield* AtomRegistry.getResult(registry, drinkDay(monday))).drinks,
+        [],
+      );
+
+      yield* Deferred.fail(deleteGate, new DrinksUnavailableError({ reason: "offline" }));
+      yield* AtomRegistry.getResult(registry, deleteDrink).pipe(Effect.flip);
+
+      assert.deepStrictEqual(
+        (yield* AtomRegistry.getResult(registry, drinkDay(monday))).drinks.map((d) => d.id),
+        [logged.id],
+      );
+    }).pipe(Random.withSeed("optimistic-delete-fail")),
   );
 });

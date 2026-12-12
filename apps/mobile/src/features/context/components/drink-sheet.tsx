@@ -10,6 +10,7 @@ import { cn } from "@body-os/ui/lib/utils";
 import { useAtomSet } from "@effect/atom-react";
 import { Exit, Option } from "effect";
 import type { DateTime } from "effect";
+import { Atom } from "effect/reactivity";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -43,6 +44,8 @@ const styles = StyleSheet.create({
 });
 
 export type LogDrinkAt = (kind: DrinkKind, drunkAt: DateTime.Zoned) => Promise<string | undefined>;
+
+export const openDrinkSheet = Atom.make<DrinkKind | undefined>(undefined).pipe(Atom.keepAlive);
 
 const sheetCopy: Record<
   DrinkKind,
@@ -259,7 +262,6 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
   const [moment, setMoment] = useState<DrinkMoment>("now");
   const [clock, setClock] = useState(() => timeOf(now));
   const [invalid, setInvalid] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const copy = sheetCopy[kind];
   const drinks = drinksOf(drinkDay.drinks, kind);
@@ -280,13 +282,8 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
       },
       onSome: (drunkAt) => {
         haptics.selection();
-        setBusy(true);
-        void onLogAt(kind, drunkAt).then((reason) => {
-          setBusy(false);
-          setFailure(reason);
-
-          if (reason === undefined) onClose();
-        });
+        onClose();
+        void onLogAt(kind, drunkAt);
       },
     });
 
@@ -327,12 +324,10 @@ const DrinkSheetForm = ({ kind, drinkDay, onLogAt, onClose }: DrinkSheetFormProp
             </Text>
           )}
           <Pressable
-            className="h-12 items-center justify-center rounded-full bg-tint-primary active:opacity-80 disabled:opacity-50"
+            className="h-12 items-center justify-center rounded-full bg-tint-primary active:opacity-80"
             style={styles.primary}
             onPress={add}
-            disabled={busy}
             accessibilityRole="button"
-            accessibilityState={{ disabled: busy }}
             testID="drinks-sheet-add"
           >
             <Text

@@ -14,12 +14,12 @@ export { DrinksUnavailableError } from "./drinks.errors.ts";
 
 export {
   deleteDrink,
+  DRINK_NOTICE_SECONDS,
   drinkDay,
   drinkReactivity,
   loggedDrinkNotice,
   logDrink,
   setWaterGoal,
-  showLoggedDrink,
 } from "./drinks.atoms.ts";
 
 export type { DrinkToLog } from "./drinks.atoms.ts";

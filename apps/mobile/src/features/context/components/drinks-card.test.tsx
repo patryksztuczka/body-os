@@ -9,7 +9,7 @@ import {
 } from "@body-os/domain/context/drink";
 import type { NewDrink } from "@body-os/domain/context/drink";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { DateTime, Effect } from "effect";
+import { DateTime, Deferred, Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { HapticsProvider } from "../../../shared/haptics.tsx";
@@ -218,5 +218,72 @@ describe("DrinksCard", () => {
 
     expect(await screen.findByText("Szybkie wpisy wrócą, gdy będzie sieć.")).toBeTruthy();
     expect(screen.queryByTestId("drinks-tile-coffee")).toBeNull();
+  });
+
+  it("updates the tile and shows the toast with its countdown bar before the server answers", async () => {
+    const gate = Deferred.makeUnsafe<void>();
+    const base = drinksInMemory();
+
+    const drinks: Partial<DrinksApi> = {
+      ...base.drinks,
+      log: (input) => Deferred.await(gate).pipe(Effect.andThen(base.drinks.log!(input))),
+    };
+
+    renderCard(drinks);
+    await screen.findByTestId("drinks-tile-coffee");
+
+    await act(async () => {
+      tap("drinks-tile-coffee");
+    });
+
+    expect(text("drinks-tile-coffee-meta")).toMatch(/^1× · \d{1,2}:\d{2}$/);
+    expect(screen.getByTestId("drinks-logged-bar")).toBeTruthy();
+    expect(screen.getByTestId("drinks-logged-progress")).toBeTruthy();
+    expect(text("drinks-logged-ordinal")).toBe("Pierwsza dziś");
+
+    await act(async () => {
+      Effect.runSync(Deferred.succeed(gate, undefined));
+    });
+  });
+
+  it("opens the Drink sheet and closes the toast when Edytuj is tapped", async () => {
+    renderCard(drinksInMemory().drinks);
+    await screen.findByTestId("drinks-tile-coffee");
+
+    await act(async () => tap("drinks-tile-coffee"));
+
+    expect(screen.getByTestId("drinks-logged-edit")).toBeTruthy();
+
+    await act(async () => tap("drinks-logged-edit"));
+
+    expect(screen.queryByTestId("drinks-logged-bar")).toBeNull();
+    expect(screen.getByTestId("drinks-sheet")).toBeTruthy();
+    expect(screen.getByText("Kawa dziś")).toBeTruthy();
+    expect(screen.queryByTestId("drinks-sheet-empty")).toBeNull();
+  });
+
+  it("removes the drink from the tile immediately on undo before deletion finishes", async () => {
+    const gate = Deferred.makeUnsafe<void>();
+    const base = drinksInMemory();
+
+    const drinks: Partial<DrinksApi> = {
+      ...base.drinks,
+      delete: (id) => Deferred.await(gate).pipe(Effect.andThen(base.drinks.delete!(id))),
+    };
+
+    renderCard(drinks);
+    await screen.findByTestId("drinks-tile-coffee");
+
+    await act(async () => tap("drinks-tile-coffee"));
+    expect(text("drinks-tile-coffee-meta")).toMatch(/^1× · /);
+
+    await act(async () => tap("drinks-logged-undo"));
+
+    expect(text("drinks-tile-coffee-meta")).toBe("dziś nic");
+    expect(screen.queryByTestId("drinks-logged-bar")).toBeNull();
+
+    await act(async () => {
+      Effect.runSync(Deferred.succeed(gate, undefined));
+    });
   });
 });
