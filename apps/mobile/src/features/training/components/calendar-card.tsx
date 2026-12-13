@@ -2,6 +2,7 @@ import type { Day } from "@body-os/domain/telemetry/day";
 import { cn } from "@body-os/ui/lib/utils";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import type { ViewStyle } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
 import { useHaptics } from "../../../shared/haptics.tsx";
@@ -28,20 +29,22 @@ import { Chip, IconButton } from "./controls.tsx";
 
 const DAYS_PER_WEEK = 7;
 
-const MARKS: ReadonlyArray<DayMark> = ["confirmed", "draft", "synced", "waiting"];
+const MARKS: ReadonlyArray<DayMark> = ["confirmed", "draft", "synced", "waiting", "activity"];
 
 const markColor: Record<DayMark, string> = {
   confirmed: "bg-status-ok",
   draft: "bg-status-watch",
   synced: "bg-tint-primary",
   waiting: "bg-ink-secondary",
+  activity: "border border-status-ok",
 };
 
-const hazeMarkColor: Record<DayMark, string> = {
-  confirmed: "#6ee7b7",
-  draft: "#fbbf24",
-  synced: "#93c5fd",
-  waiting: "rgba(255, 255, 255, 0.78)",
+const hazeMarkStyle: Record<DayMark, ViewStyle> = {
+  confirmed: { backgroundColor: "#6ee7b7" },
+  draft: { backgroundColor: "#fbbf24" },
+  synced: { backgroundColor: "#93c5fd" },
+  waiting: { backgroundColor: "rgba(255, 255, 255, 0.78)" },
+  activity: { borderWidth: 1, borderColor: "#6ee7b7" },
 };
 
 const markLabel: Record<DayMark, () => string> = {
@@ -49,6 +52,7 @@ const markLabel: Record<DayMark, () => string> = {
   draft: m.training_mark_draft,
   synced: m.training_mark_synced,
   waiting: m.training_mark_waiting,
+  activity: m.training_mark_activity,
 };
 
 const nothing: ReadonlySet<DayMark> = new Set();
@@ -155,7 +159,7 @@ const WeekTileFace = ({
         <View
           key={mark}
           className={cn("size-1.5 rounded-full", selected ? markColor[mark] : undefined)}
-          style={selected ? undefined : { backgroundColor: hazeMarkColor[mark] }}
+          style={selected ? undefined : hazeMarkStyle[mark]}
           testID={`training-day-${day}-${mark}`}
         />
       ))}

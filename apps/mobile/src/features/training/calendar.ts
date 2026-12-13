@@ -1,4 +1,5 @@
 import { Day } from "@body-os/domain/telemetry/day";
+import type { Activity } from "@body-os/domain/telemetry/telemetry";
 import type { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import type { StrengthSession } from "@body-os/domain/training/strength-session";
 import type { TrainingLoad } from "@body-os/domain/training/training-load";
@@ -84,12 +85,13 @@ export const longDayLabel = (day: Day): string =>
 export const monthTitle = (day: Day): string =>
   capitalised(formatted(day, { month: "long", year: "numeric" }));
 
-export type DayMark = "confirmed" | "draft" | "synced" | "waiting";
+export type DayMark = "confirmed" | "draft" | "synced" | "waiting" | "activity";
 
 type Marked = {
   readonly planned: ReadonlyArray<PlannedWorkout>;
   readonly load: TrainingLoad | undefined;
   readonly drafts: ReadonlyArray<StrengthSession>;
+  readonly activities: ReadonlyArray<Activity>;
 };
 
 const plannedMark = ({ status, syncStatus }: PlannedWorkout): DayMark | undefined => {
@@ -104,6 +106,7 @@ export const dayMarksOf = ({
   planned,
   load,
   drafts,
+  activities,
 }: Marked): ReadonlyMap<Day, ReadonlySet<DayMark>> => {
   const marks = new Map<Day, Set<DayMark>>();
 
@@ -122,6 +125,8 @@ export const dayMarksOf = ({
   for (const { day } of drafts) add(day, "draft");
 
   for (const workout of planned) add(workout.day, plannedMark(workout));
+
+  for (const { day } of activities) add(day, "activity");
 
   return marks;
 };

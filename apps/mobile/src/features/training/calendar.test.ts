@@ -12,7 +12,12 @@ import {
   weekOf,
   weekStartOf,
 } from "./calendar.ts";
-import { bench, plannedWorkoutOf, strengthSessionOf } from "./testing/training-in-memory.ts";
+import {
+  activityOf,
+  bench,
+  plannedWorkoutOf,
+  strengthSessionOf,
+} from "./testing/training-in-memory.ts";
 
 const day = (text: string) => Day.make(text);
 
@@ -62,12 +67,37 @@ describe("calendar", () => {
           status: "draft",
         }),
       ],
+      activities: [],
     });
 
     expect([...marks].map(([marked, kinds]) => [marked, [...kinds]])).toStrictEqual([
       ["2026-12-04", ["draft", "confirmed"]],
       ["2026-12-01", ["synced"]],
       ["2026-12-02", ["waiting"]],
+    ]);
+  });
+
+  it("marks the Days of the watch's Activities next to the other marks", () => {
+    const marks = dayMarksOf({
+      planned: [],
+      load: undefined,
+      drafts: [
+        strengthSessionOf("00000000-0000-4000-a000-000000000001", {
+          day: day("2026-12-04"),
+          exercises: [],
+          status: "draft",
+        }),
+      ],
+      activities: [
+        activityOf("00000000-0000-4000-8000-0000000000d1", { day: day("2026-12-04") }),
+        activityOf("00000000-0000-4000-8000-0000000000d2", { day: day("2026-12-04") }),
+        activityOf("00000000-0000-4000-8000-0000000000d3", { day: day("2026-12-05") }),
+      ],
+    });
+
+    expect([...marks].map(([marked, kinds]) => [marked, [...kinds]])).toStrictEqual([
+      ["2026-12-04", ["draft", "activity"]],
+      ["2026-12-05", ["activity"]],
     ]);
   });
 });

@@ -1,3 +1,5 @@
+import { TelemetryUnavailableError } from "@body-os/client-runtime/telemetry";
+import type { TelemetryClientApi } from "@body-os/client-runtime/telemetry";
 import { RecurrenceGroupId, WorkoutTitle } from "@body-os/domain/training/planned-workout";
 import type { PlannedWorkout } from "@body-os/domain/training/planned-workout";
 import { DraftIssue } from "@body-os/domain/training/strength-session";
@@ -8,10 +10,11 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { dayOf, localNow } from "../../../shared/local-now.ts";
-import { clientsWith, noDiagnostics } from "../../../test/clients.ts";
+import { clientsWith, noDiagnostics, noTelemetry } from "../../../test/clients.ts";
 import { renderWithHaptics, tap, textOf, type } from "../../../test/interact.tsx";
-import { longDayLabel, shiftDay, shiftMonth, weekStartOf } from "../calendar.ts";
+import { longDayLabel, monthRangeOf, shiftDay, shiftMonth, weekStartOf } from "../calendar.ts";
 import {
+  activityOf,
   bench,
   plannedWorkoutOf,
   pullUp,
@@ -61,8 +64,14 @@ const benchAt80 = strengthSessionOf("00000000-0000-4000-a000-000000000021", {
   exercises: [{ exerciseId: bench.id, sets: [{ kind: "working", load: 80, reps: 8, rir: 2 }] }],
 });
 
-const renderCalendar = (memory: Pick<ReturnType<typeof trainingInMemory>, "training">) =>
-  renderWithHaptics(<Training />, clientsWith({}, noDiagnostics, memory.training));
+const renderCalendar = (
+  memory: Pick<ReturnType<typeof trainingInMemory>, "training">,
+  telemetry: Partial<TelemetryClientApi> = noTelemetry,
+) =>
+  renderWithHaptics(
+    <Training />,
+    clientsWith({}, noDiagnostics, memory.training, undefined, undefined, telemetry),
+  );
 
 describe("CalendarTab", () => {
   it("shows the day's Planned Workout, points out a heavier Load and starts it on the phone", async () => {
@@ -524,5 +533,58 @@ describe("CalendarTab", () => {
     await tap("training-day-start");
     await tap("training-ad-hoc-start");
     expect(textOf("training-session-title")).toBe("Trening bez planu");
+  });
+
+  it("shows the day's run from the watch after the day card and leaves out a strength Activity", async () => {
+    const run = activityOf("00000000-0000-4000-8000-0000000000d1", {
+      day: today,
+      activityType: "running",
+      name: "Wieczorne bieganie",
+      durationSeconds: 2_400,
+      distanceMeters: 5_230,
+      averageHeartRate: 142,
+      trainingLoad: 87,
+      calories: 412,
+    });
+
+    const lifting = activityOf("00000000-0000-4000-8000-0000000000d2", {
+      day: today,
+      activityType: "strength_training",
+    });
+
+    const requested: Array<{ readonly from: string; readonly to: string }> = [];
+
+    renderCalendar(trainingInMemory(), {
+      ...noTelemetry,
+      listActivities: (range) => {
+        requested.push(range);
+
+        return Effect.succeed([run, lifting]);
+      },
+    });
+
+    const runCard = `training-day-activity-${run.id}`;
+
+    expect((await screen.findByTestId(`${runCard}-title`)).textContent).toBe("Bieg");
+    expect(textOf(`${runCard}-name`)).toBe("Wieczorne bieganie");
+    expect(textOf(`${runCard}-distance`)).toBe("5,2 km");
+    expect(textOf(`${runCard}-heart-rate`)).toBe("Tętno śr. 142 bpm");
+    expect(textOf(`${runCard}-load`)).toBe("Obciążenie 87");
+    expect(textOf(`${runCard}-calories`)).toBe("412 kcal");
+    expect(screen.queryByTestId(`training-day-activity-${lifting.id}`)).toBeNull();
+    expect(screen.getByTestId("training-day-empty")).toBeTruthy();
+    expect(screen.getByTestId("training-ad-hoc-start")).toBeTruthy();
+    expect(screen.getByTestId(`training-day-${today}-activity`)).toBeTruthy();
+    expect(requested).toContainEqual(monthRangeOf(today));
+  });
+
+  it("keeps the day usable when the watch's Activities cannot be read", async () => {
+    renderCalendar(trainingInMemory(), {
+      ...noTelemetry,
+      listActivities: () => Effect.fail(new TelemetryUnavailableError({ reason: "offline" })),
+    });
+
+    expect(await screen.findByTestId("training-day-empty")).toBeTruthy();
+    expect(screen.queryByTestId(`training-day-${today}-activity`)).toBeNull();
   });
 });

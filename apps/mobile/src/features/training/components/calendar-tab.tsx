@@ -1,5 +1,7 @@
+import { activities } from "@body-os/client-runtime/telemetry";
 import { plannedWorkouts, weekTrainingLoad, workoutDrafts } from "@body-os/client-runtime/training";
 import type { Day } from "@body-os/domain/telemetry/day";
+import type { Activity } from "@body-os/domain/telemetry/telemetry";
 import type { Exercise } from "@body-os/domain/training/exercise";
 import type { PlannedWorkout, PlannedWorkoutId } from "@body-os/domain/training/planned-workout";
 import type { StrengthSession, StrengthSessionId } from "@body-os/domain/training/strength-session";
@@ -12,12 +14,14 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { activitiesOfDay, nonStrengthActivities } from "../activities.ts";
 import { dayMarksOf, monthRangeOf, sortDraftsNewestFirst, weekStartOf } from "../calendar.ts";
 import { adHocSession, sessionFromPlannedWorkout, sessionFromTemplate } from "../session-draft.ts";
 import type { SessionDraft } from "../session-draft.ts";
 import { AdHocStart } from "./ad-hoc-start.tsx";
 import { CalendarCard } from "./calendar-card.tsx";
 import { DayActionsSheet } from "./day-actions-sheet.tsx";
+import { DayActivityCard } from "./day-activity-card.tsx";
 import {
   DayDraftCard,
   DaySessionCard,
@@ -37,6 +41,8 @@ import { WeeklyVolumeCard } from "./weekly-volume-card.tsx";
 const noWorkouts: ReadonlyArray<PlannedWorkout> = [];
 
 const noSessions: ReadonlyArray<StrengthSession> = [];
+
+const noActivities: ReadonlyArray<Activity> = [];
 
 const sessionsForDay = (
   weekLoad: TrainingLoad | undefined,
@@ -99,6 +105,12 @@ export const CalendarTab = ({
   const retryLoad = useAtomRefresh(weekLoadAtom);
   const drafts = AsyncResult.getOrElse(useAtomValue(workoutDrafts), () => noSessions);
   const sortedDrafts = sortDraftsNewestFirst(drafts);
+
+  const monthActivities = nonStrengthActivities(
+    AsyncResult.getOrElse(useAtomValue(activities({ from, to })), () => noActivities),
+  );
+
+  const activitiesOfSelectedDay = activitiesOfDay(monthActivities, selectedDay);
   const known = useLastLoaded(planned).value ?? noWorkouts;
   const currentPlanned = Option.getOrUndefined(AsyncResult.value(planned));
   const [acting, setActing] = useState<PlannedWorkoutId | undefined>(undefined);
@@ -131,7 +143,12 @@ export const CalendarTab = ({
       <CalendarCard
         today={today}
         selected={selectedDay}
-        marks={dayMarksOf({ planned: known, load: monthLoad ?? knownWeekLoad, drafts })}
+        marks={dayMarksOf({
+          planned: known,
+          load: monthLoad ?? knownWeekLoad,
+          drafts,
+          activities: monthActivities,
+        })}
         onSelect={onSelectDay}
         planAction={
           hasDayContent
@@ -200,6 +217,9 @@ export const CalendarTab = ({
           );
         }}
       </Loaded>
+      {activitiesOfSelectedDay.map((activity) => (
+        <DayActivityCard key={activity.id} activity={activity} />
+      ))}
       {plannedUnavailable ? <AdHocStart onStart={onStart} /> : undefined}
       <Loaded result={weekLoad} onRetry={retryLoad} placeholder={<WeeklyVolumeSkeleton />}>
         {(load) => {

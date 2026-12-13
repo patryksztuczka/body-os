@@ -14,7 +14,9 @@ import type {
 import { DailyCockpit } from "@body-os/domain/diagnostics/daily-cockpit";
 import type { Severity } from "@body-os/domain/diagnostics/diagnostics";
 import { DiagnosticRuleId, Finding } from "@body-os/domain/diagnostics/diagnostics";
+import { UserId } from "@body-os/domain/identity/user";
 import { Day } from "@body-os/domain/telemetry/day";
+import { Activity, ActivityId, ExternalActivityId } from "@body-os/domain/telemetry/telemetry";
 import {
   EnglishExerciseName,
   Exercise,
@@ -186,6 +188,39 @@ export const strengthSessionOf = (
     draftReview: null,
     loggedAt: at,
     ...session,
+  });
+
+export const activityOf = (
+  id: string,
+  activity: Pick<Activity, "day"> & Partial<Omit<Activity, "id">>,
+) =>
+  new Activity({
+    id: ActivityId.make(id),
+    userId: UserId.make("00000000-0000-4000-8000-000000000001"),
+    provider: "garmin",
+    externalActivityId: ExternalActivityId.make(`garmin-${id}`),
+    activityType: "running",
+    name: null,
+    startedAt: DateTime.makeUnsafe(`${activity.day}T16:30:00.000Z`),
+    endedAt: null,
+    durationSeconds: null,
+    distanceMeters: null,
+    averageHeartRate: null,
+    maxHeartRate: null,
+    trainingLoad: null,
+    aerobicTrainingEffect: null,
+    anaerobicTrainingEffect: null,
+    calories: null,
+    hrZone1Seconds: null,
+    hrZone2Seconds: null,
+    hrZone3Seconds: null,
+    hrZone4Seconds: null,
+    hrZone5Seconds: null,
+    elevationGainMeters: null,
+    averagePowerWatts: null,
+    rawFitObjectKey: null,
+    syncedAt: at,
+    ...activity,
   });
 
 export const cockpit = ({
