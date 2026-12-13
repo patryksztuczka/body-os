@@ -21,7 +21,6 @@ import type { SessionDraft } from "../session-draft.ts";
 import { AdHocStart } from "./ad-hoc-start.tsx";
 import { CalendarCard } from "./calendar-card.tsx";
 import { DayActionsSheet } from "./day-actions-sheet.tsx";
-import { DayActivityCard } from "./day-activity-card.tsx";
 import {
   DayDraftCard,
   DaySessionCard,
@@ -29,6 +28,7 @@ import {
   StartWorkoutSheet,
   WeekEmptyNotice,
 } from "./day-cards.tsx";
+import { DayMovementCard } from "./day-movement-card.tsx";
 import { Loaded } from "./loaded.tsx";
 import { DraftsNotice } from "./notices.tsx";
 import { PlannedWorkoutCard } from "./planned-workout-card.tsx";
@@ -217,9 +217,9 @@ export const CalendarTab = ({
           );
         }}
       </Loaded>
-      {activitiesOfSelectedDay.map((activity) => (
-        <DayActivityCard key={activity.id} activity={activity} />
-      ))}
+      {activitiesOfSelectedDay.length === 0 ? undefined : (
+        <DayMovementCard key={selectedDay} activities={activitiesOfSelectedDay} />
+      )}
       {plannedUnavailable ? <AdHocStart onStart={onStart} /> : undefined}
       <Loaded result={weekLoad} onRetry={retryLoad} placeholder={<WeeklyVolumeSkeleton />}>
         {(load) => {

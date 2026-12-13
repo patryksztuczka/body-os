@@ -12,4 +12,9 @@ export const palette = {
   statusOkBg: "#e7f5ee",
   statusWatch: "#b46218",
   statusAlert: "#c03a4b",
+  activityRun: "#4355c7",
+  activityWalk: "#1e7a56",
+  activityRide: "#7d56c2",
+  activitySwim: "#2f86a6",
+  activityOther: "#687190",
 } as const;

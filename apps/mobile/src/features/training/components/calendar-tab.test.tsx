@@ -6,7 +6,7 @@ import { DraftIssue } from "@body-os/domain/training/strength-session";
 import { TemplateExercise, TemplateName } from "@body-os/domain/training/template";
 import { WorkoutSyncAuthError } from "@body-os/domain/training/training.errors";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { dayOf, localNow } from "../../../shared/local-now.ts";
@@ -535,16 +535,32 @@ describe("CalendarTab", () => {
     expect(textOf("training-session-title")).toBe("Trening bez planu");
   });
 
-  it("shows the day's run from the watch after the day card and leaves out a strength Activity", async () => {
+  it("sums the day's run and walk from the watch in one card and leaves out a strength Activity", async () => {
     const run = activityOf("00000000-0000-4000-8000-0000000000d1", {
       day: today,
       activityType: "running",
       name: "Wieczorne bieganie",
-      durationSeconds: 2_400,
-      distanceMeters: 5_230,
-      averageHeartRate: 142,
-      trainingLoad: 87,
-      calories: 412,
+      startedAt: DateTime.makeUnsafe(`${today}T09:05:00.000Z`),
+      durationSeconds: 2_520,
+      distanceMeters: 7_030,
+      averageHeartRate: 147.6,
+      trainingLoad: 96.4,
+      calories: 560,
+      hrZone1Seconds: 200,
+      hrZone2Seconds: 900,
+      hrZone3Seconds: 600,
+      hrZone4Seconds: 300,
+    });
+
+    const walk = activityOf("00000000-0000-4000-8000-0000000000d3", {
+      day: today,
+      activityType: "walking",
+      startedAt: DateTime.makeUnsafe(`${today}T11:30:00.000Z`),
+      durationSeconds: 3_300,
+      distanceMeters: 4_300,
+      averageHeartRate: 98,
+      trainingLoad: 12,
+      calories: 930,
     });
 
     const lifting = activityOf("00000000-0000-4000-8000-0000000000d2", {
@@ -559,23 +575,55 @@ describe("CalendarTab", () => {
       listActivities: (range) => {
         requested.push(range);
 
-        return Effect.succeed([run, lifting]);
+        return Effect.succeed([walk, lifting, run]);
       },
     });
 
-    const runCard = `training-day-activity-${run.id}`;
+    const movement = await screen.findByTestId("training-day-movement");
+    const runRow = `training-day-activity-${run.id}`;
+    const walkRow = `training-day-activity-${walk.id}`;
 
-    expect((await screen.findByTestId(`${runCard}-title`)).textContent).toBe("Bieg");
-    expect(textOf(`${runCard}-name`)).toBe("Wieczorne bieganie");
-    expect(textOf(`${runCard}-distance`)).toBe("5,2 km");
-    expect(textOf(`${runCard}-heart-rate`)).toBe("Tętno śr. 142 bpm");
-    expect(textOf(`${runCard}-load`)).toBe("Obciążenie 87");
-    expect(textOf(`${runCard}-calories`)).toBe("412 kcal");
+    expect(screen.getAllByTestId("training-day-movement")).toHaveLength(1);
+    expect(textOf("training-day-movement-title")).toBe("2 aktywności · 1 h 37 min");
+    expect(textOf("training-day-movement-distance")).toBe("11,3km");
+    expect(textOf("training-day-movement-load")).toBe("108obciążenie");
+    expect(textOf("training-day-movement-calories")).toBe("1\u00a0490kcal");
+    expect(
+      within(movement)
+        .getAllByRole("button")
+        .map((row) => row.dataset["testid"]),
+    ).toStrictEqual([runRow, walkRow]);
+    expect(textOf(`${runRow}-title`)).toBe("Bieg");
+    expect(textOf(`${runRow}-primary`)).toBe("7,0 km");
+    expect(textOf(`${runRow}-secondary`)).toBe("5:58 /km");
+    expect(textOf(`${walkRow}-primary`)).toBe("4,3 km");
+    expect(textOf(`${walkRow}-secondary`)).toBe("12:47 /km");
     expect(screen.queryByTestId(`training-day-activity-${lifting.id}`)).toBeNull();
+    expect(screen.queryByTestId(`${runRow}-details`)).toBeNull();
     expect(screen.getByTestId("training-day-empty")).toBeTruthy();
     expect(screen.getByTestId("training-ad-hoc-start")).toBeTruthy();
     expect(screen.getByTestId(`training-day-${today}-activity`)).toBeTruthy();
     expect(requested).toContainEqual(monthRangeOf(today));
+
+    await tap(runRow);
+
+    expect(textOf(`${runRow}-details-name`)).toBe("Wieczorne bieganie");
+    expect(textOf(`${runRow}-details-heart-rate`)).toBe("148tętno śr.");
+    expect(textOf(`${runRow}-details-load`)).toBe("96obciążenie");
+    expect(textOf(`${runRow}-details-calories`)).toBe("560kcal");
+    expect(screen.getByTestId(`${runRow}-details-zones`).getAttribute("aria-label")).toBe(
+      "Czas w strefach tętna: strefa 1: 3 min, strefa 2: 15 min, strefa 3: 10 min, strefa 4: 5 min, strefa 5: 0 min",
+    );
+
+    await tap(walkRow);
+
+    expect(screen.queryByTestId(`${runRow}-details`)).toBeNull();
+    expect(screen.getByTestId(`${walkRow}-details`)).toBeTruthy();
+    expect(screen.queryByTestId(`${walkRow}-details-zones`)).toBeNull();
+
+    await tap(walkRow);
+
+    expect(screen.queryByTestId(`${walkRow}-details`)).toBeNull();
   });
 
   it("keeps the day usable when the watch's Activities cannot be read", async () => {

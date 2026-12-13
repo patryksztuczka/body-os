@@ -58,7 +58,9 @@ Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tyg
 
 ## Inne aktywności z zegarka
 
-Zakładka **Trening** pokazuje też wszystko inne, co nagrał zegarek: bieg, spacer, rower, pływanie, wędrówkę i resztę. Wybierz dzień w kalendarzu, a pod kartą dnia zobaczysz każdą aktywność z tego dnia: jej rodzaj, godzinę startu i czas trwania, a do tego dystans, średnie tętno, obciążenie treningowe i kalorie, jeśli zegarek je zapisał. Taki dzień ma pod sobą zielone kółko, w legendzie miesiąca opisane jako **Aktywność z zegarka**.
+Zakładka **Trening** pokazuje też wszystko inne, co nagrał zegarek: bieg, spacer, rower, pływanie, wędrówkę i resztę. Taki dzień ma pod sobą zielone kółko, w legendzie miesiąca opisane jako **Aktywność z zegarka**.
+
+Wybierz dzień w kalendarzu, a pod kartą dnia zobaczysz kartę **Ruch z zegarka**. Na górze jest podsumowanie dnia: ile było aktywności i ile trwały razem, a przy dwóch i więcej także łączny dystans, obciążenie i kalorie. Niżej każda aktywność ma swój wiersz z ikoną rodzaju, godziną startu, czasem trwania i główną liczbą: dystansem z tempem albo prędkością, a bez dystansu średnim tętnem. Stuknij wiersz, żeby zobaczyć średnie tętno, obciążenie, kalorie i czas w strefach tętna. Stuknij jeszcze raz, żeby go zwinąć.
 
 Aktywności przychodzą z zegarka razem z resztą danych i nie da się ich tu edytować. Trening siłowy nagrany na zegarku nie pojawia się na tej liście: dalej wraca jako szkic do sprawdzenia.
 

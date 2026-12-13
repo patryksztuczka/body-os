@@ -42,6 +42,13 @@ Aplikacja ma pomagać regulować układ nerwowy i podejmować spokojne decyzje, 
   --status-watch-bg: #fdf1e4;
   --status-alert: #c03a4b; /* Odchylenie / przeciążenie */
   --status-alert-bg: #fdecef;
+
+  /* Activity Type (kolor typu aktywności z zegarka, tylko ikony i legendy) */
+  --activity-run: #4355c7; /* Bieg */
+  --activity-walk: #1e7a56; /* Spacer i wędrówka */
+  --activity-ride: #7d56c2; /* Rower */
+  --activity-swim: #2f86a6; /* Pływanie */
+  --activity-other: #687190; /* Każdy inny typ */
 }
 ```
 

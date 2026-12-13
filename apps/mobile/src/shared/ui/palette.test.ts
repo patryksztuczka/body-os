@@ -28,6 +28,11 @@ const gestaltTokens = {
   "status-watch-bg": "#fdf1e4",
   "status-alert": "#c03a4b",
   "status-alert-bg": "#fdecef",
+  "activity-run": "#4355c7",
+  "activity-walk": "#1e7a56",
+  "activity-ride": "#7d56c2",
+  "activity-swim": "#2f86a6",
+  "activity-other": "#687190",
 };
 
 describe("Gestalt colour tokens", () => {
@@ -51,6 +56,11 @@ describe("Gestalt colour tokens", () => {
       statusOkBg: tokenValue("status-ok-bg"),
       statusWatch: tokenValue("status-watch"),
       statusAlert: tokenValue("status-alert"),
+      activityRun: tokenValue("activity-run"),
+      activityWalk: tokenValue("activity-walk"),
+      activityRide: tokenValue("activity-ride"),
+      activitySwim: tokenValue("activity-swim"),
+      activityOther: tokenValue("activity-other"),
     });
   });
 });
