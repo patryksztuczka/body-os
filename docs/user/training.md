@@ -31,7 +31,7 @@ Powiedz asystentowi, co zrobiłeś, na przykład: „Dziś przysiad: rozgrzewka 
 
 ## Zaplanuj trening
 
-**Kalendarz** pokazuje pasek tygodnia na tle ekranu, a po stuknięciu **Miesiąc** otwiera pełny miesiąc z legendą kropek. Kropki pod dniem mówią, co w nim jest: trening zrobiony, szkic z zegarka, trening wysłany na zegarek albo tylko zaplanowany. Po wybraniu dnia karta pod paskiem pokazuje jego plan, szkic z zegarka albo zapisany trening. W dzień bez planu przyciski **Rozpocznij trening** i **Zaplanuj** są w środku karty dnia, a puste sekcje objętości i ostatnich treningów nie wyświetlają pustych kart.
+**Kalendarz** pokazuje pasek tygodnia na tle ekranu, a po stuknięciu **Miesiąc** otwiera pełny miesiąc z legendą kropek. Kropki pod dniem mówią, co w nim jest: trening zrobiony, szkic z zegarka, trening wysłany na zegarek, trening tylko zaplanowany albo inna aktywność z zegarka. Po wybraniu dnia karta pod paskiem pokazuje jego plan, szkic z zegarka albo zapisany trening, a pod nią aktywności z zegarka z tego dnia. W dzień bez planu przyciski **Rozpocznij trening** i **Zaplanuj** są w środku karty dnia, a puste sekcje objętości i ostatnich treningów nie wyświetlają pustych kart.
 
 1. Wybierz dzień i stuknij **Zaplanuj** (albo **+** w nagłówku tygodnia, gdy dzień ma już trening).
 2. Weź szablon albo zacznij **Od zera**. Nazwę i ćwiczenia możesz zmienić tylko dla tego treningu.
@@ -55,6 +55,12 @@ Trening nagrany na zegarku wraca jako szkic. Szkic nie liczy się do serii w tyg
 3. Stuknij **Zatwierdź trening**. Zobaczysz szacowane 1RM każdego ćwiczenia, zmianę od ostatniego razu i ciężar na następny trening. Jeśli czekają kolejne szkice, przycisk **Następny szkic** przejdzie prosto do kolejnego. Jeśli nie chcesz uzupełniać wszystkiego od razu, stuknij **Zapisz szkic na później** i wróć do szkicu kiedy indziej.
 
 **Odrzuć szkic** usuwa go na stałe: ten trening z zegarka już nie wróci.
+
+## Inne aktywności z zegarka
+
+Zakładka **Trening** pokazuje też wszystko inne, co nagrał zegarek: bieg, spacer, rower, pływanie, wędrówkę i resztę. Wybierz dzień w kalendarzu, a pod kartą dnia zobaczysz każdą aktywność z tego dnia: jej rodzaj, godzinę startu i czas trwania, a do tego dystans, średnie tętno, obciążenie treningowe i kalorie, jeśli zegarek je zapisał. Taki dzień ma pod sobą zielone kółko, w legendzie miesiąca opisane jako **Aktywność z zegarka**.
+
+Aktywności przychodzą z zegarka razem z resztą danych i nie da się ich tu edytować. Trening siłowy nagrany na zegarku nie pojawia się na tej liście: dalej wraca jako szkic do sprawdzenia.
 
 ## Szablony
 

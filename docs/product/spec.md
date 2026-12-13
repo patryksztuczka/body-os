@@ -119,7 +119,7 @@ Cel to kalorie na dzień i białko w g/kg (1,6, 1,8, 2,0 albo 2,2) razem z masą
 
 ## 6. Warstwa MCP (`@boberstack/capability` na Cloudflare)
 
-- **Odczyt i diagnoza:** `body_os.get_daily_cockpit`, `body_os.diagnose_period` _(główne narzędzie kompozytowe — w 1 wywołaniu zwraca trendy, anomalie, korelacje i kontekst treningu)_, `body_os.get_biomarker_series`, `body_os.get_tag_correlations`, `body_os.get_body_and_labs`, `body_os.get_training_load`, `body_os.get_experiment_report`.
+- **Odczyt i diagnoza:** `body_os.get_daily_cockpit`, `body_os.diagnose_period` _(główne narzędzie kompozytowe — w 1 wywołaniu zwraca trendy, anomalie, korelacje i kontekst treningu)_, `body_os.get_biomarker_series`, `body_os.list_activities`, `body_os.get_tag_correlations`, `body_os.get_body_and_labs`, `body_os.get_training_load`, `body_os.get_experiment_report`.
 - **Zapis i akcje:** `body_os.log_daily_context`, `body_os.log_body_measurement`, `body_os.log_lab_results` _(wrzucasz PDF badań do AI → agent zapisuje ustrukturyzowane markery)_, `body_os.start_experiment`, `body_os.log_experiment_adherence`, `body_os.log_strength_session`, `body_os.sync_telemetry_now`.
 
 ---
