@@ -82,6 +82,7 @@ export const noDrinks: Partial<DrinksApi> = {
 
 export const noTelemetry: Partial<TelemetryClientApi> = {
   getBiomarkerSeries: (range) => Effect.succeed(new MetricSeries({ range, days: [] })),
+  listActivities: () => Effect.succeed([]),
 };
 
 export const clientsWith = (

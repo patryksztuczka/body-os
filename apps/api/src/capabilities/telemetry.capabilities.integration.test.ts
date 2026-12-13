@@ -2,6 +2,7 @@ import { countDays, enumerateDays, TelemetryProvider } from "@body-os/core/telem
 import type { ProviderDailyTelemetry } from "@body-os/core/telemetry";
 import { WorkoutSyncProvider } from "@body-os/core/training";
 import {
+  Activity,
   Day,
   ExternalActivityId,
   MetricSeries,
@@ -172,6 +173,8 @@ const pullDrafts = (cookie: SessionCookie, body: { readonly [key: string]: Json 
 
 const DraftList = Schema.Struct({ drafts: Schema.Array(StrengthSession) });
 
+const ActivityList = Schema.Struct({ activities: Schema.Array(Activity) });
+
 const draftsOfAlice = () =>
   new Request("http://localhost/api/training/workout-drafts", {
     headers: { cookie: "session=alice" },
@@ -275,6 +278,62 @@ describe("Telemetry capabilities on Postgres", () => {
           assert.strictEqual(tooLongSeries.status, 422);
           assert.strictEqual(notConnected.status, 404);
         }),
+    );
+
+    it.effect("serves the synced Activities over HttpApi and MCP, each User only their own", () =>
+      Effect.gen(function* () {
+        const handler = yield* serve;
+
+        yield* send(
+          handler,
+          api("session=alice", "POST", "/sync", { from: "2026-08-03", to: "2026-08-04" }),
+        );
+
+        const listed = yield* json(
+          ActivityList,
+          yield* send(
+            handler,
+            api("session=alice", "GET", "/activities?from=2026-08-01&to=2026-08-31"),
+          ),
+        );
+
+        const forBob = yield* json(
+          ActivityList,
+          yield* send(
+            handler,
+            api("session=bob", "GET", "/activities?from=2026-08-01&to=2026-08-31"),
+          ),
+        );
+
+        const inverted = yield* send(
+          handler,
+          api("session=alice", "GET", "/activities?from=2026-08-31&to=2026-08-01"),
+        );
+
+        const { result } = yield* read(
+          ToolResult(ActivityList),
+          yield* send(
+            handler,
+            callTool(ALICE, "body_os.list_activities", { from: "2026-08-03", to: "2026-08-03" }),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          listed.activities.map(({ day, activityType, distanceMeters }) => [
+            day,
+            activityType,
+            distanceMeters,
+          ]),
+          [[Day.make("2026-08-03"), "running", 7_000]],
+        );
+        assert.deepStrictEqual(forBob.activities, []);
+        assert.strictEqual(inverted.status, 400);
+        assert.isFalse(result.isError ?? false);
+        assert.deepStrictEqual(
+          result.structuredContent.activities.map(({ externalActivityId }) => externalActivityId),
+          [ExternalActivityId.make("run-2026-08-03")],
+        );
+      }),
     );
 
     it.effect("turns a synced strength Activity into one Workout Draft", () =>

@@ -12,7 +12,7 @@ import {
   TelemetryProviderRateLimitedError,
   TelemetryProviderUnavailableError,
 } from "./telemetry.errors.ts";
-import { MetricSeries, SyncSummary } from "./telemetry.ts";
+import { Activity, MetricSeries, SyncSummary } from "./telemetry.ts";
 
 export const SyncTelemetryNow = defineContract("body_os.sync_telemetry_now", {
   title: "Sync the watch now",
@@ -43,7 +43,18 @@ export const GetBiomarkerSeries = defineContract("body_os.get_biomarker_series",
   http: { method: "GET", path: "/metrics" },
 });
 
-export const TelemetryContracts = [SyncTelemetryNow, GetBiomarkerSeries] as const;
+export const ListActivities = defineContract("body_os.list_activities", {
+  title: "List the watch's workouts over a range of days",
+  description:
+    "Return, as `activities`, every Activity the signed-in User's watch recorded with its Day from `from` to `to` (YYYY-MM-DD, both included), in the order they started, oldest first. `activityType` is Garmin's type key, such as `running`, `walking`, `cycling` or `strength_training`, and `name` is the title the watch gave it. `startedAt` and `endedAt` are UTC timestamps. Duration and the seconds in each heart rate zone are in seconds, distance and elevation gain in metres, average and max heart rate in bpm, average power in watts and calories in kcal. `trainingLoad` is the watch's Training Load, and the aerobic and anaerobic training effects are on Garmin's 0 to 5 scale. Any value the watch did not record is null. A strength Activity is also turned into a Workout Draft in Training, which becomes a Strength Session once the User confirms it.",
+  input: Schema.Struct({ from: Day, to: Day }),
+  output: Schema.Struct({ activities: Schema.Array(Activity) }),
+  failure: TelemetryInvalidDayRangeError,
+  annotations: { readOnly: true, idempotent: true },
+  http: { method: "GET", path: "/activities" },
+});
+
+export const TelemetryContracts = [SyncTelemetryNow, GetBiomarkerSeries, ListActivities] as const;
 
 export class TelemetryHttpApi extends toHttpApiGroup("telemetry", TelemetryContracts)
   .middleware(HttpAuthentication)

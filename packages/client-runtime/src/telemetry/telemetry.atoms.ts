@@ -28,6 +28,16 @@ const biomarkerSeriesByKey = Atom.family((key: DayRangeKey) => {
 export const biomarkerSeries = (range: DayRange) =>
   biomarkerSeriesByKey(`${range.from}..${range.to}`);
 
+const activitiesByKey = Atom.family((key: DayRangeKey) => {
+  const range = rangeOfKey(key);
+
+  return clientRuntime
+    .atom(TelemetryClient.use((client) => client.listActivities(range)))
+    .pipe(Atom.withReactivity([...telemetryReactivity, ...trainingDraftReactivity]));
+});
+
+export const activities = (range: DayRange) => activitiesByKey(`${range.from}..${range.to}`);
+
 export const syncTelemetryNow = clientRuntime.fn(
   () => TelemetryClient.use((client) => client.syncNow),
   {

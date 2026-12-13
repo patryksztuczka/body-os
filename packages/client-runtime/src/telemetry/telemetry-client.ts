@@ -1,6 +1,11 @@
 import { Api } from "@body-os/domain/api";
 import type { UnauthorizedError } from "@body-os/domain/identity/authentication.errors";
-import type { DayRange, MetricSeries, SyncSummary } from "@body-os/domain/telemetry/telemetry";
+import type {
+  Activity,
+  DayRange,
+  MetricSeries,
+  SyncSummary,
+} from "@body-os/domain/telemetry/telemetry";
 import type {
   TelemetryDayRangeTooLongError,
   TelemetryInvalidDayRangeError,
@@ -25,6 +30,9 @@ export interface TelemetryClientApi {
     MetricSeries,
     TelemetryInvalidDayRangeError | TelemetryDayRangeTooLongError | TelemetryClientError
   >;
+  readonly listActivities: (
+    range: DayRange,
+  ) => Effect.Effect<ReadonlyArray<Activity>, TelemetryInvalidDayRangeError | TelemetryClientError>;
   readonly syncNow: Effect.Effect<
     SyncSummary,
     | TelemetryInvalidDayRangeError
@@ -69,12 +77,20 @@ export const TelemetryHttpClientLayer = Layer.effect(
       );
     });
 
+    const listActivities = Effect.fn("TelemetryClient.listActivities")(function* (range: DayRange) {
+      const { activities } = yield* client.telemetry["body_os.list_activities"]({
+        query: range,
+      }).pipe(Effect.catchTags(transportFailures), reportingExpiry);
+
+      return activities;
+    });
+
     const syncNow = client.telemetry["body_os.sync_telemetry_now"]({ payload: {} }).pipe(
       Effect.catchTags(transportFailures),
       reportingExpiry,
       Effect.withSpan("TelemetryClient.syncNow"),
     );
 
-    return TelemetryClient.of({ getBiomarkerSeries, syncNow });
+    return TelemetryClient.of({ getBiomarkerSeries, listActivities, syncNow });
   }),
 );

@@ -4,4 +4,9 @@ export type { TelemetryClientApi, TelemetryClientError } from "./telemetry-clien
 
 export { TelemetryUnavailableError } from "./telemetry-client.errors.ts";
 
-export { biomarkerSeries, syncTelemetryNow, telemetryReactivity } from "./telemetry.atoms.ts";
+export {
+  activities,
+  biomarkerSeries,
+  syncTelemetryNow,
+  telemetryReactivity,
+} from "./telemetry.atoms.ts";

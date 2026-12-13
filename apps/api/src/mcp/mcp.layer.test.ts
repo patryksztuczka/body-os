@@ -165,6 +165,7 @@ describe("McpLayer with access tokens", () => {
             "body_os.set_water_goal",
             "body_os.sync_telemetry_now",
             "body_os.get_biomarker_series",
+            "body_os.list_activities",
             "listExercises",
             "createExercise",
             "listTemplates",

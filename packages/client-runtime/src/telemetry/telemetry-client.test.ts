@@ -1,5 +1,13 @@
+import { UserId } from "@body-os/domain/identity/user";
 import { Day } from "@body-os/domain/telemetry/day";
-import { MetricSeries, MetricSeriesDay, SyncSummary } from "@body-os/domain/telemetry/telemetry";
+import {
+  Activity,
+  ActivityId,
+  ExternalActivityId,
+  MetricSeries,
+  MetricSeriesDay,
+  SyncSummary,
+} from "@body-os/domain/telemetry/telemetry";
 import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Match, Ref, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
@@ -116,6 +124,41 @@ const METRIC_SERIES = JSON.stringify(
   ),
 );
 
+const ACTIVITIES = JSON.stringify(
+  Schema.encodeSync(Schema.Struct({ activities: Schema.Array(Activity) }))({
+    activities: [
+      new Activity({
+        id: ActivityId.make("00000000-0000-4000-8000-0000000000a1"),
+        userId: UserId.make("00000000-0000-4000-8000-000000000001"),
+        provider: "garmin",
+        externalActivityId: ExternalActivityId.make("run-1"),
+        day: to,
+        activityType: "running",
+        name: "Easy run",
+        startedAt: DateTime.makeUnsafe("2026-12-06T17:00:00.000Z"),
+        endedAt: DateTime.makeUnsafe("2026-12-06T17:40:00.000Z"),
+        durationSeconds: 2400,
+        distanceMeters: 7000,
+        averageHeartRate: 140,
+        maxHeartRate: 158,
+        trainingLoad: 95,
+        aerobicTrainingEffect: 3,
+        anaerobicTrainingEffect: 0.5,
+        calories: 490,
+        hrZone1Seconds: null,
+        hrZone2Seconds: null,
+        hrZone3Seconds: null,
+        hrZone4Seconds: null,
+        hrZone5Seconds: null,
+        elevationGainMeters: null,
+        averagePowerWatts: null,
+        rawFitObjectKey: null,
+        syncedAt: DateTime.makeUnsafe("2026-12-06T18:00:00.000Z"),
+      }),
+    ],
+  }),
+);
+
 const SYNC_SUMMARY = JSON.stringify(
   Schema.encodeSync(SyncSummary)(
     new SyncSummary({
@@ -145,6 +188,25 @@ describe("TelemetryHttpClientLayer", () => {
       assert.strictEqual(found.days.length, 1);
       assert.strictEqual(found.days[0]?.core.hrvAverage, 58);
       assert.strictEqual(found.days[0]?.secondary.sleepScore, 84);
+    }),
+  );
+
+  it.effect("lists the watch's Activities for a DayRange from the api", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const found = yield* TelemetryClient.use((client) => client.listActivities(range)).pipe(
+        Effect.provide(telemetry(apiAnswering(seen, () => json(200, ACTIVITIES)))),
+      );
+
+      assert.deepStrictEqual(
+        (yield* Ref.get(seen)).map(({ method, url }) => [method, url]),
+        [["GET", "http://api.test/api/telemetry/activities?from=2026-12-01&to=2026-12-06"]],
+      );
+      assert.deepStrictEqual(
+        found.map(({ activityType, distanceMeters }) => [activityType, distanceMeters]),
+        [["running", 7000]],
+      );
     }),
   );
 
