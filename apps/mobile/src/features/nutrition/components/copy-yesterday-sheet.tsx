@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
@@ -19,7 +20,7 @@ import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
 import { dayTitle, previousDay } from "../calendar.ts";
-import { formatWhole, mealOf } from "../food-day-view.ts";
+import { mealOf } from "../food-day-view.ts";
 import type { MealFoodTarget } from "../food-target.ts";
 import { copyButtonLabel, copyIntoLabel, mealName } from "../labels.ts";
 import { SegmentedTabs } from "./segmented-tabs.tsx";

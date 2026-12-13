@@ -2,10 +2,11 @@ import type { FoodDay } from "@body-os/domain/nutrition/food-day";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { Glass } from "../../../shared/ui/glass.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
-import { formatWhole, standingOf } from "../food-day-view.ts";
+import { standingOf } from "../food-day-view.ts";
 import { OfflineChip } from "./food-journal-notice.tsx";
 
 const styles = StyleSheet.create({

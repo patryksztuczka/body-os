@@ -7,13 +7,6 @@ import type { Meal } from "@body-os/domain/nutrition/meal";
 import type { Day } from "@body-os/domain/telemetry/day";
 import { DateTime } from "effect";
 
-const THOUSANDS = /\B(?=(\d{3})+(?!\d))/g;
-
-const NO_BREAK_SPACE = " ";
-
-export const formatWhole = (value: number): string =>
-  String(Math.round(Math.abs(value))).replace(THOUSANDS, NO_BREAK_SPACE);
-
 export const formatTenths = (value: number): string =>
   String(Math.round(value * 10) / 10).replace(".", ",");
 

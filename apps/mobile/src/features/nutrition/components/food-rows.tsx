@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import type { IconName } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
-import { formatWhole } from "../food-day-view.ts";
 import { highlighted } from "../food-search-view.ts";
 import { VerifiedBadge } from "./verified-badge.tsx";
 

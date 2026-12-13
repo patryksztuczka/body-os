@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
-import { formatWhole } from "../food-day-view.ts";
+import { formatWhole } from "../../../shared/decimal.ts";
 
 const styles = StyleSheet.create({
   bar: { boxShadow: "0 18px 34px -16px rgba(14, 19, 48, 0.7)" },

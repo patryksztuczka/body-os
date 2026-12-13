@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { Card } from "../../../shared/ui/card.tsx";
@@ -26,7 +27,7 @@ import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { dayShortLabel } from "../calendar.ts";
 import { clockOf, eatenAtOn, timeOf } from "../clock.ts";
-import { foodDayWithout, formatWhole, mealOf } from "../food-day-view.ts";
+import { foodDayWithout, mealOf } from "../food-day-view.ts";
 import { useFoodFlows } from "../food-flows.ts";
 import { addToMealLabel, mealName } from "../labels.ts";
 import { AddRow } from "./add-row.tsx";

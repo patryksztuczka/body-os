@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
@@ -14,7 +15,7 @@ import { SkeletonLine } from "../../../shared/ui/skeleton-line.tsx";
 import { Typography } from "../../../shared/ui/typography.tsx";
 import { nextDay } from "../calendar.ts";
 import { perKilogramText } from "../energy-balance-view.ts";
-import { formatTenths, formatWhole } from "../food-day-view.ts";
+import { formatTenths } from "../food-day-view.ts";
 import { failureReason } from "./nutrition-failure.ts";
 
 const styles = StyleSheet.create({

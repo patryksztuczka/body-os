@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Line, Rect } from "react-native-svg";
 
 import { m } from "../../../paraglide/messages.js";
-import { formatDecimal } from "../../../shared/decimal.ts";
+import { formatDecimal, formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { HeroCard } from "../../../shared/ui/card.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
@@ -17,7 +17,6 @@ import {
   intakeChartGeometry,
 } from "../energy-balance-view.ts";
 import type { ChartBar } from "../energy-balance-view.ts";
-import { formatWhole } from "../food-day-view.ts";
 
 const CHART_HEIGHT = 120;
 

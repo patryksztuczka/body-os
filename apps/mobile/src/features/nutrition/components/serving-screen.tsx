@@ -16,6 +16,7 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
@@ -29,7 +30,7 @@ import { dayShortLabel } from "../calendar.ts";
 import { clockText } from "../clock.ts";
 import { amountOf, quantityCaption } from "../entry-draft.ts";
 import type { Portion } from "../entry-draft.ts";
-import { formatTenths, formatWhole } from "../food-day-view.ts";
+import { formatTenths } from "../food-day-view.ts";
 import { useFoodFlows } from "../food-flows.ts";
 import {
   afterAdding,

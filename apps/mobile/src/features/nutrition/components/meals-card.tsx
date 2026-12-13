@@ -4,9 +4,10 @@ import { cn } from "@body-os/ui/lib/utils";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { Card } from "../../../shared/ui/card.tsx";
 import { timeOf } from "../clock.ts";
-import { formatWhole, mealSummary } from "../food-day-view.ts";
+import { mealSummary } from "../food-day-view.ts";
 import { addMealLabel, mealName } from "../labels.ts";
 import { AddRow } from "./add-row.tsx";
 

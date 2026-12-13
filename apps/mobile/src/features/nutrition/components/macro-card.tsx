@@ -3,8 +3,9 @@ import type { NutritionGoal } from "@body-os/domain/nutrition/nutrition-goal";
 import { StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { HeroCard } from "../../../shared/ui/card.tsx";
-import { formatTenths, formatWhole, shareOf } from "../food-day-view.ts";
+import { formatTenths, shareOf } from "../food-day-view.ts";
 
 const styles = StyleSheet.create({
   numeric: { fontVariant: ["lining-nums", "tabular-nums"] },

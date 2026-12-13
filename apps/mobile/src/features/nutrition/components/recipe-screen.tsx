@@ -17,7 +17,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
-import { parseDecimal } from "../../../shared/decimal.ts";
+import { formatWhole, parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
@@ -25,7 +25,6 @@ import { palette } from "../../../shared/ui/palette.ts";
 import { SheetKeyboardAvoidingView } from "../../../shared/ui/sheet-keyboard-avoiding-view.tsx";
 import { addFoodSession, searchText, sessionFor } from "../add-food-session.ts";
 import type { AddFoodSession } from "../add-food-session.ts";
-import { formatWhole } from "../food-day-view.ts";
 import { FoodTarget } from "../food-target.ts";
 import {
   checkDraft,

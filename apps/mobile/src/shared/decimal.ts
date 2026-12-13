@@ -4,6 +4,10 @@ const DECIMAL = /^\d+(?:[.,]\d+)?$/;
 
 const MINUS = "−";
 
+const THOUSANDS = /\B(?=(\d{3})+(?!\d))/g;
+
+const NO_BREAK_SPACE = " ";
+
 export const parseDecimal = (text: string): Option.Option<number> => {
   const trimmed = text.trim();
 
@@ -25,3 +29,6 @@ export const formatSignedDecimal = (value: number, fractionDigits: number): stri
 };
 
 export const decimalText = (value: number): string => String(value).replace(".", ",");
+
+export const formatWhole = (value: number): string =>
+  String(Math.round(Math.abs(value))).replace(THOUSANDS, NO_BREAK_SPACE);

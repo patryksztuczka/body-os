@@ -8,9 +8,10 @@ import type { Intake } from "@body-os/domain/nutrition/intake";
 import type { RecentFood } from "@body-os/domain/nutrition/recent-food";
 
 import { m } from "../../paraglide/messages.js";
+import { formatWhole } from "../../shared/decimal.ts";
 import { amountOf, isUnit, servingOf } from "./entry-draft.ts";
 import type { EntryUnit, Portion, ServingUnit } from "./entry-draft.ts";
-import { formatTenths, formatWhole } from "./food-day-view.ts";
+import { formatTenths } from "./food-day-view.ts";
 import type { PickedFood } from "./food-target.ts";
 
 const PER_100 = 100;

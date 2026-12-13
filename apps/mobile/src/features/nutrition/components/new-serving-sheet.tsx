@@ -11,12 +11,11 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
-import { parseDecimal } from "../../../shared/decimal.ts";
+import { formatWhole, parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Sheet, SheetModal } from "../../../shared/ui/sheet-modal.tsx";
-import { formatWhole } from "../food-day-view.ts";
 
 const styles = StyleSheet.create({
   numeric: { fontVariant: ["tabular-nums"] },

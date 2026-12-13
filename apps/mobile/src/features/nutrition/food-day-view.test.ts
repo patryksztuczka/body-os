@@ -8,7 +8,6 @@ import {
   asksToClose,
   foodDayWithout,
   formatTenths,
-  formatWhole,
   mealToAdd,
   standingOf,
 } from "./food-day-view.ts";
@@ -44,13 +43,6 @@ const dayWith = (entries: ReadonlyArray<typeof oats>, day: Day = today) =>
   foodDayOf({ day, entries, goal: startingGoal(2350), closedAt: null });
 
 const at = (hours: number) => eatenAtOn(today, { hours, minutes: 0 });
-
-describe("formatWhole", () => {
-  it("groups thousands with a space that does not break", () => {
-    expect(formatWhole(2350)).toBe("2 350");
-    expect(formatWhole(-412.6)).toBe("413");
-  });
-});
 
 describe("formatTenths", () => {
   it("writes one decimal with a comma", () => {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
@@ -14,7 +15,7 @@ import {
   proteinGrams,
   stepCalories,
 } from "../energy-balance-view.ts";
-import { formatTenths, formatWhole } from "../food-day-view.ts";
+import { formatTenths } from "../food-day-view.ts";
 import { CardSegments } from "./card-segments.tsx";
 
 const styles = StyleSheet.create({

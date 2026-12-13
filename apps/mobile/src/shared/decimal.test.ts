@@ -1,7 +1,13 @@
 import { Option } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { decimalText, formatDecimal, formatSignedDecimal, parseDecimal } from "./decimal.ts";
+import {
+  decimalText,
+  formatDecimal,
+  formatSignedDecimal,
+  formatWhole,
+  parseDecimal,
+} from "./decimal.ts";
 
 describe("parseDecimal", () => {
   it.each([
@@ -33,5 +39,12 @@ describe("formatDecimal", () => {
   it("writes a stored value back as typed", () => {
     expect(decimalText(180)).toBe("180");
     expect(decimalText(5.25)).toBe("5,25");
+  });
+});
+
+describe("formatWhole", () => {
+  it("groups thousands with a space that does not break", () => {
+    expect(formatWhole(2350)).toBe("2\u00a0350");
+    expect(formatWhole(-412.6)).toBe("413");
   });
 });

@@ -2,7 +2,7 @@ import type { NutritionClientError } from "@body-os/client-runtime/nutrition";
 import { Cause, Match, Option } from "effect";
 
 import { m } from "../../../paraglide/messages.js";
-import { formatWhole } from "../food-day-view.ts";
+import { formatWhole } from "../../../shared/decimal.ts";
 
 export type NutritionFailure =
   | NutritionClientError

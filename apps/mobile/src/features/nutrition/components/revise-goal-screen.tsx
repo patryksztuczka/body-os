@@ -19,7 +19,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
-import { parseDecimal } from "../../../shared/decimal.ts";
+import { formatWhole, parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
@@ -37,7 +37,7 @@ import {
   PROTEIN_CHOICES,
   stepCalories,
 } from "../energy-balance-view.ts";
-import { formatTenths, formatWhole } from "../food-day-view.ts";
+import { formatTenths } from "../food-day-view.ts";
 import {
   buildGoalRevisionPlan,
   initialReviseGoalDraft,

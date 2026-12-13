@@ -3,11 +3,11 @@ import type { Pace } from "@body-os/domain/nutrition/nutrition-goal";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { PACE_CHOICES, perKilogramText, proposalFor } from "../energy-balance-view.ts";
-import { formatWhole } from "../food-day-view.ts";
 import { CardSegments } from "./card-segments.tsx";
 
 const styles = StyleSheet.create({

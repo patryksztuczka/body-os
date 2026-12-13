@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
-import { parseDecimal } from "../../../shared/decimal.ts";
+import { formatWhole, parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { HeroCard } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
@@ -24,7 +24,7 @@ import {
   withUnit,
 } from "../entry-draft.ts";
 import type { EntryUnit, Portion } from "../entry-draft.ts";
-import { formatTenths, formatWhole } from "../food-day-view.ts";
+import { formatTenths } from "../food-day-view.ts";
 
 const styles = StyleSheet.create({
   numeric: { fontVariant: ["lining-nums", "tabular-nums"] },

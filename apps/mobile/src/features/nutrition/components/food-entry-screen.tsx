@@ -25,6 +25,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton } from "../../../shared/ui/buttons.tsx";
@@ -42,7 +43,7 @@ import {
   quantityCaption,
   unitsOf,
 } from "../entry-draft.ts";
-import { foodDayWithout, formatWhole } from "../food-day-view.ts";
+import { foodDayWithout } from "../food-day-view.ts";
 import { barcodeOf, isFavourite, isVerifiedCatalogProduct } from "../food-reference.ts";
 import { mealName } from "../labels.ts";
 import { FoodStackFrame } from "./food-stack-frame.tsx";

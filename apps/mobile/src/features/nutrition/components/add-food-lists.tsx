@@ -8,12 +8,12 @@ import { AsyncResult } from "effect/reactivity";
 import { Alert, Pressable, Text } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { Card } from "../../../shared/ui/card.tsx";
 import { Icon } from "../../../shared/ui/icon.tsx";
 import { palette } from "../../../shared/ui/palette.ts";
 import { SkeletonLine } from "../../../shared/ui/skeleton-line.tsx";
-import { formatWhole } from "../food-day-view.ts";
 import { defaultPortionOf, intakeOfPortion, portionDetail, recentOf } from "../food-portion.ts";
 import { foodKey, isVerifiedCatalogProduct } from "../food-reference.ts";
 import { recipeServingsLabel } from "../labels.ts";

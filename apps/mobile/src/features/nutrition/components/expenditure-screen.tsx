@@ -20,6 +20,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { m } from "../../../paraglide/messages.js";
+import { formatWhole } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { QuietButton } from "../../../shared/ui/buttons.tsx";
@@ -30,7 +31,6 @@ import { Typography } from "../../../shared/ui/typography.tsx";
 import { causeReasonOf } from "../../diagnostics/index.ts";
 import { nextDay } from "../calendar.ts";
 import { DEFAULT_PACE, estimatedCalories, goalProposalsOf } from "../energy-balance-view.ts";
-import { formatWhole } from "../food-day-view.ts";
 import { FoodStackFrame } from "./food-stack-frame.tsx";
 import { PaceGoalCard, StartingGoalCard } from "./goal-cards.tsx";
 import type { GoalFiguresValue } from "./goal-cards.tsx";
