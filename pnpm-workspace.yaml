@@ -9,6 +9,7 @@ allowBuilds:
   agent-browser: false
   workerd: true
   cpu-features: false
+  dtrace-provider: false
   protobufjs: false
   ssh2: false
 

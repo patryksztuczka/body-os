@@ -50,6 +50,7 @@
     "@inlang/paraglide-js": "2.29.3",
     "@testing-library/react": "16.3.3",
     "@types/react": "catalog:",
+    "eas-cli": "28.5.0",
     "jsdom": "30.1.3",
     "react-dom": "19.3.0",
     "react-native-web": "0.21.4",
