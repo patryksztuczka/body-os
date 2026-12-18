@@ -1,0 +1,80 @@
+name: Mobile release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build a new binary for TestFlight even when one with this native fingerprint exists
+        type: boolean
+        default: false
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: Update or build
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Load the Expo token from 1Password
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          EXPO_TOKEN: op://body-os-ci/Expo/credential
+
+      - name: Find a TestFlight build with this native fingerprint
+        id: fingerprint
+        working-directory: apps/mobile
+        env:
+          FORCE_BUILD: ${{ github.event_name == 'schedule' || inputs.build == true }}
+        run: |
+          hash=$(pnpm exec eas fingerprint:generate --platform ios --build-profile production --json | jq -r .hash)
+          builds=$(pnpm exec eas build:list --platform ios --fingerprint-hash "$hash" --limit 20 --json --non-interactive \
+            | jq '[.[] | select(.buildProfile == "production" and .status != "ERRORED" and .status != "CANCELED")] | length')
+          echo "Fingerprint $hash has $builds production build(s); forced build: $FORCE_BUILD"
+          if [ "$FORCE_BUILD" = "true" ] || [ "$builds" = "0" ]; then
+            echo "action=build" >> "$GITHUB_OUTPUT"
+          else
+            echo "action=update" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish the JavaScript to installed builds (EAS Update)
+        if: steps.fingerprint.outputs.action == 'update'
+        working-directory: apps/mobile
+        run: |
+          pnpm exec eas update --platform ios --channel production --environment production \
+            --message "$(git log -1 --format=%s)" --non-interactive
+
+      - name: Build a new binary and send it to TestFlight (EAS Build)
+        if: steps.fingerprint.outputs.action == 'build'
+        working-directory: apps/mobile
+        run: |
+          pnpm exec eas build --platform ios --profile production --auto-submit \
+            --non-interactive --no-wait

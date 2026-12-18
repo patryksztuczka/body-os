@@ -130,6 +130,14 @@ The first build asks for the Apple ID, then creates the distribution certificate
 
 `expo-updates` ships JavaScript changes without a store release. The runtime version is a fingerprint of everything native: dependencies with native code, config plugins and the app config. `npx eas-cli update --channel production --environment production` reaches every installed build whose fingerprint matches the update. A change that alters the fingerprint, such as a new native module, a different `EXPO_PUBLIC_API_URL` or a new icon, needs a new build first; `pnpm exec expo-updates fingerprint:generate` prints the current one.
 
+After `CI` passes on `master`, `.github/workflows/mobile-release.yml` publishes the update or starts the build on its own ([CI](ci.md)). It reads `EXPO_TOKEN` from 1Password, so the repository keeps one secret, `OP_SERVICE_ACCOUNT_TOKEN`:
+
+1. In 1Password, a vault `body-os-ci` holds an API Credential item `Expo` whose `credential` field is an Expo access token of `patsztuczka` (expo.dev, Account settings, Access tokens).
+2. A 1Password service account has read access to that vault only.
+3. Its token is the repository secret: `gh secret set OP_SERVICE_ACCOUNT_TOKEN`.
+
+The builds from CI use the credentials the first interactive build stored on EAS: the distribution certificate, the provisioning profile and the App Store Connect API key.
+
 ## Icons
 
 The icon, the splash and the web favicon come from the Paper file _Body OS · Design System & iPhone_, page "Eksport · ikony i splash", exported at 1x. A new mark means a new export of every file below.

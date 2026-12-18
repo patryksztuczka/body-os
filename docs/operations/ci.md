@@ -12,4 +12,6 @@ The `CI OK` job fails when any stage failed or was cancelled and passes when the
 
 `.github/workflows/pr-title.yml` checks that the pull request title is a Conventional Commit subject. On a branch, a newer run cancels the older one. On `master`, every run finishes.
 
+`.github/workflows/mobile-release.yml` releases the iPhone app after `CI` passes on a push to `master`. It compares the app's native fingerprint with the `production` builds on EAS: when one matches, it publishes the JavaScript as an EAS Update on the `production` channel; when none does, it starts an EAS Build that goes to TestFlight. On the first of each month, and when started by hand with `build` checked, it builds even when the fingerprint matches, so the TestFlight build never reaches its 90 days. [mobile](mobile.md#builds-and-updates-with-eas) has the setup it needs.
+
 `pnpm verify` runs stages 1 to 4 locally, and the pre-push hook runs it. `pnpm test:integration` runs stage 5 and needs Docker.
