@@ -47,7 +47,7 @@ jobs:
           export-env: true
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          EXPO_TOKEN: op://body-os-ci/Expo/credential
+          EXPO_TOKEN: op://BodyOS/EXPO_TOKEN/credential
 
       - name: Find a TestFlight build with this native fingerprint
         id: fingerprint

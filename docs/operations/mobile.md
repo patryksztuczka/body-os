@@ -132,7 +132,7 @@ The first build asks for the Apple ID, then creates the distribution certificate
 
 After `CI` passes on `master`, `.github/workflows/mobile-release.yml` publishes the update or starts the build on its own ([CI](ci.md)). It reads `EXPO_TOKEN` from 1Password, so the repository keeps one secret, `OP_SERVICE_ACCOUNT_TOKEN`:
 
-1. In 1Password, a vault `body-os-ci` holds an API Credential item `Expo` whose `credential` field is an Expo access token of `patsztuczka` (expo.dev, Account settings, Access tokens).
+1. In 1Password, a vault `BodyOS` holds an API Credential item `EXPO_TOKEN` whose `credential` field is an Expo access token of `patsztuczka` (expo.dev, Account settings, Access tokens).
 2. A 1Password service account has read access to that vault only.
 3. Its token is the repository secret: `gh secret set OP_SERVICE_ACCOUNT_TOKEN`.
 
