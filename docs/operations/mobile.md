@@ -117,21 +117,18 @@ The better-auth Expo plugin keeps the session cookie in the iOS keychain or the 
 
 `apps/mobile/eas.json` has one build profile per variant. `development` builds a development client, `preview` an internal build, and `production` a store build whose build number EAS raises on every build.
 
-The project has no EAS project yet. Once, with an Expo account:
+The app is the EAS project `@patsztuczka/body-os`. Its id is `EAS_PROJECT_ID` in `app.config.ts`, which also sets `owner` and `updates.url`; `app.config.ts` is code, so `eas init` and `eas update:configure` print these values instead of writing them. Each build profile reads the EAS environment of the same name, and `EXPO_PUBLIC_API_URL` is set in `preview` and `production` to the deployed api, `https://body-os.lastlab.win`. `npx eas-cli env:list production` shows the values.
+
+A `production` build goes to TestFlight, where the owner installs it as an internal tester, without Beta App Review:
 
 ```sh
 cd apps/mobile
-npx eas-cli init               # creates the EAS project and writes extra.eas.projectId
-npx eas-cli update:configure   # writes updates.url
+npx eas-cli build --profile production --platform ios --auto-submit
 ```
 
-Both commands write into the app config. `app.config.ts` is code, so they print the values instead: copy `extra.eas.projectId` and `updates.url` into `appConfig` in `app.config.ts`. Then add `EXPO_PUBLIC_API_URL` to each EAS environment (`npx eas-cli env:create`), and build:
+The first build asks for the Apple ID, then creates the distribution certificate and the provisioning profile and keeps them on EAS. The first submit creates the app in App Store Connect. A TestFlight build expires 90 days after upload, and an update does not move that date.
 
-```sh
-npx eas-cli build --profile preview --platform ios
-```
-
-`expo-updates` ships JavaScript changes without a store release. The runtime version is a fingerprint of everything native: dependencies with native code, config plugins and the app config. `npx eas-cli update --channel preview` reaches every installed build whose fingerprint matches the update. A change that alters the fingerprint, such as a new native module, a different `EXPO_PUBLIC_API_URL` or a new icon, needs a new build first; `pnpm exec expo-updates fingerprint:generate` prints the current one.
+`expo-updates` ships JavaScript changes without a store release. The runtime version is a fingerprint of everything native: dependencies with native code, config plugins and the app config. `npx eas-cli update --channel production --environment production` reaches every installed build whose fingerprint matches the update. A change that alters the fingerprint, such as a new native module, a different `EXPO_PUBLIC_API_URL` or a new icon, needs a new build first; `pnpm exec expo-updates fingerprint:generate` prints the current one.
 
 ## Icons
 

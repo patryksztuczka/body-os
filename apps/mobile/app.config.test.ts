@@ -31,6 +31,7 @@ describe("appConfig", () => {
       expect(config.extra).toStrictEqual({
         appVariant: variant,
         apiUrl: "https://app.example.com",
+        eas: { projectId: "da163f14-0f99-4393-a97c-5b7893d1f06f" },
       });
     },
   );
@@ -39,6 +40,12 @@ describe("appConfig", () => {
     expect(appConfig("production", undefined).runtimeVersion).toStrictEqual({
       policy: "fingerprint",
     });
+  });
+
+  it("fetches updates from its own EAS project", () => {
+    expect(appConfig("production", undefined).updates?.url).toBe(
+      "https://u.expo.dev/da163f14-0f99-4393-a97c-5b7893d1f06f",
+    );
   });
 
   it("asks to read Apple Health and carries the HealthKit entitlement on iOS", () => {

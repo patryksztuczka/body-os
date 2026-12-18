@@ -36,6 +36,8 @@ export const appVariant = (value: string | undefined): AppVariant => {
   );
 };
 
+const EAS_PROJECT_ID = "da163f14-0f99-4393-a97c-5b7893d1f06f";
+
 const HAZE = "#6E82C8";
 
 const HAZE_DEEP = "#5A6FB5";
@@ -52,6 +54,7 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
   return {
     name,
     slug: "body-os",
+    owner: "patsztuczka",
     scheme,
     version: "0.1.0",
     platforms: ["ios", "android"],
@@ -59,7 +62,11 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
     userInterfaceStyle: "light",
     icon: "./assets/icon.png",
     runtimeVersion: { policy: "fingerprint" },
-    updates: { checkAutomatically: "ON_LOAD", fallbackToCacheTimeout: 0 },
+    updates: {
+      url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+    },
     ios: {
       bundleIdentifier: identifier,
       supportsTablet: true,
@@ -97,7 +104,7 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
         },
       ],
     ],
-    extra: { appVariant: variant, apiUrl: apiUrl ?? null },
+    extra: { appVariant: variant, apiUrl: apiUrl ?? null, eas: { projectId: EAS_PROJECT_ID } },
   };
 };
 
