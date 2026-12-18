@@ -11,17 +11,17 @@ interface Variant {
 export const VARIANTS: Readonly<Record<AppVariant, Variant>> = {
   development: {
     name: "BodyOS (dev)",
-    identifier: "com.bodyos.app.dev",
+    identifier: "win.lastlab.bodyos.dev",
     scheme: "body-os-dev",
   },
   preview: {
     name: "BodyOS (preview)",
-    identifier: "com.bodyos.app.preview",
+    identifier: "win.lastlab.bodyos.preview",
     scheme: "body-os-preview",
   },
   production: {
     name: "BodyOS",
-    identifier: "com.bodyos.app",
+    identifier: "win.lastlab.bodyos",
     scheme: "body-os",
   },
 };

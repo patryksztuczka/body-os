@@ -52,7 +52,7 @@ LAUNCH="exp+body-os://?__expo_url=http%3A%2F%2Flocalhost%3A$METRO&__expo_disable
 SESSION="verify-mobile-$(basename "$PWD")"
 EVIDENCE="$PWD/.scratch/evidence"
 
-pnpm -s device open com.bodyos.app.dev --platform ios --device "iPhone 18 Pro" --session "$SESSION" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
+pnpm -s device open win.lastlab.bodyos.dev --platform ios --device "iPhone 18 Pro" --session "$SESSION" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
 pnpm -s device fill 'id="sign-in-email"' "demo@example.com" --session "$SESSION" --settle
 pnpm -s device fill 'id="sign-in-password"' "demo12345" --session "$SESSION" --settle
 pnpm -s device press 'id="sign-in-submit"' --session "$SESSION" --settle
@@ -104,7 +104,7 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **The HealthKit sheet ignores selectors.** The permission sheet runs outside the app, so `press 'role="switch" label="Weight"'` reports a tap and changes nothing. Screenshot it and press by coordinates: the Weight switch, then "Allow" or "Continue", then "All Recorded Data and Future Data" and "Allow".
 - **The first tap after typing.** Save buttons below a text field must work with the keyboard up. If a tap only hides the keyboard, the screen's `ScrollView` is missing `keyboardShouldPersistTaps="handled"`.
 - **The same data on two screens.** After a write on one screen, go back to the screen that shows the same data and check it moved too.
-- **The build opens as `com.bodyos.app`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.
+- **The build opens as `win.lastlab.bodyos`, not `.dev`.** `expo prebuild --clean` run without `APP_VARIANT=development` writes the production bundle id into `apps/mobile/ios`, and `pnpm dev:mobile` reuses it. Prebuild with `APP_VARIANT=development`.
 - **`undefined is not a function` in the simulator while the jsdom test passes.** The app runs Hermes, which lacks some newer built-ins such as `Array.prototype.toSorted`; `@body-os/frontend/hermes-array-methods` catches the ones we hit.
 - **A sheet that ignores every tap after a reload.** `metro reload` while a page sheet is open leaves the native sheet on screen without its JavaScript. Relaunch with `open --relaunch` instead.
 - **An edit that never reaches the app.** Metro started with `CI=1`, for example to run it in the background, prints "reloads are disabled" and serves the first bundle until it restarts. Start it without `CI`, or restart it after each edit.
