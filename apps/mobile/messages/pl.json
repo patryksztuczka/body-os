@@ -258,6 +258,9 @@
   "body_weight_sheet_save_changes": "Zapisz zmiany",
   "body_weight_sheet_delete": "Usuń ważenie",
   "body_weight_sheet_delete_confirm": "Usunąć ważenie z {date}?",
+  "body_weight_sheet_covered": "O {time} jest już ważenie z Apple Health: {weight} kg. Popraw je zamiast dodawać nowe.",
+  "body_weight_sheet_edit_apple_health": "Popraw ważenie z Apple Health",
+  "body_weight_sheet_apple_health_time": "Dzień i godzinę tego ważenia zapisała waga w Apple Health. Poprawić możesz tylko wagę.",
   "body_weight_latest_edit_label": "Edytuj ostatnie ważenie",
   "body_sheet_day": "Dzień",
   "body_sheet_time": "Godzina",
@@ -1297,6 +1300,7 @@
   "revise_goal_targets_title": "Makroskładniki na dzień",
   "revise_goal_save": "Zapisz cel od dziś",
   "revise_goal_weigh_in_failed": "Nie udało się zapisać wagi: {reason}",
+  "revise_goal_weigh_in_covered": "w ciągu 2 godzin jest już ważenie z Apple Health ({weight} kg). Popraw je w zakładce Ciało",
   "revise_goal_partial_failed": "Waga została zapisana, ale nie udało się zapisać celu: {reason}. Spróbuj ponownie.",
   "revise_goal_loading": "Wczytuję dane celu"
 }

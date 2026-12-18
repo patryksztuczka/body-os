@@ -22,6 +22,7 @@ import {
 } from "@body-os/domain/body/body-and-labs";
 import { BodyProfile } from "@body-os/domain/body/body-profile";
 import type { BodyProfile as BodyProfileType } from "@body-os/domain/body/body-profile";
+import { WeighInCoveredByAppleHealthError } from "@body-os/domain/body/body.errors";
 import { Circumference } from "@body-os/domain/body/circumference";
 import { Day } from "@body-os/domain/body/day";
 import {
@@ -43,6 +44,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { appleHealthLayer } from "../api/apple-health.atoms.ts";
 import { AppleHealth } from "../api/apple-health.ts";
+import { localClockOfUtc } from "../body-history.ts";
 import { BodyScreen } from "./body-screen.tsx";
 import { CircumferencesHistoryScreen } from "./circumferences-history-screen.tsx";
 
@@ -106,6 +108,7 @@ const tracked = new BodyAndLabs({
     ],
     trendKg: Option.some(82.78),
     weeklyChangeKg: Option.some(-0.32),
+    supersededWeighIns: [],
   }),
   circumferences: new CircumferenceSummary({
     latest: [new Circumference({ day: Day.make("2026-12-05"), site: "waist", centimetres: 84.5 })],
@@ -134,6 +137,7 @@ const empty = new BodyAndLabs({
     weightTrend: [],
     trendKg: Option.none(),
     weeklyChangeKg: Option.none(),
+    supersededWeighIns: [],
   }),
   circumferences: new CircumferenceSummary({
     latest: [],
@@ -286,6 +290,97 @@ describe("BodyScreen", () => {
     expect(weighIns.map(({ weightKg, source }) => [weightKg, source])).toStrictEqual([
       [81.9, "manual"],
     ]);
+  });
+
+  it("offers to correct the Apple Health Weigh-in when it refuses a manual one", async () => {
+    const fromScale = weighIn("2026-12-05T06:30:00Z", 82.4, "apple-health");
+
+    const { client, recorded } = fakeBody(tracked, {
+      logBodyMeasurement: (input) =>
+        Effect.fail(
+          new WeighInCoveredByAppleHealthError({
+            takenAt: input.weighIns?.[0]?.takenAt ?? fromScale.takenAt,
+            appleHealthWeighIn: fromScale,
+          }),
+        ),
+    });
+
+    renderBody(client);
+    await screen.findByTestId("body-weight-trend-kg");
+
+    fireEvent.click(screen.getByTestId("body-weigh-in-open"));
+    type("body-weigh-in-weight", "82,0");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("weigh-in-sheet-save"));
+    });
+
+    expect((await screen.findByTestId("body-weigh-in-status")).textContent).toBe(
+      `O ${localClockOfUtc(fromScale.takenAt)} jest już ważenie z Apple Health: 82,4 kg. Popraw je zamiast dodawać nowe.`,
+    );
+
+    fireEvent.click(screen.getByTestId("weigh-in-sheet-edit-apple-health"));
+
+    expect(await screen.findByText("Edytuj ważenie")).toBeTruthy();
+    expect(screen.getByTestId("body-weigh-in-weight").getAttribute("value")).toBe("82,4");
+    expect(screen.getByTestId("weigh-in-sheet-apple-health-time").textContent).toBe(
+      "Dzień i godzinę tego ważenia zapisała waga w Apple Health. Poprawić możesz tylko wagę.",
+    );
+
+    type("body-weigh-in-weight", "82,1");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("weigh-in-sheet-save"));
+    });
+
+    await waitFor(() => expect(recorded.updatedWeighIns).toHaveLength(1));
+    expect(recorded.updatedWeighIns[0]).toStrictEqual({
+      originalTakenAt: fromScale.takenAt,
+      weighIn: weighIn("2026-12-05T06:30:00Z", 82.1, "apple-health"),
+    });
+  });
+
+  it("shows the time of an Apple Health Weigh-in without letting it change", async () => {
+    renderBody(fakeBody(tracked).client);
+    await screen.findByTestId("body-weight-latest");
+
+    fireEvent.click(screen.getByTestId("body-weight-latest"));
+    await screen.findByTestId("weigh-in-sheet");
+
+    fireEvent.click(screen.getByTestId("weigh-in-sheet-time"));
+    fireEvent.click(screen.getByTestId("weigh-in-sheet-day"));
+
+    expect(screen.getByTestId("weigh-in-sheet-time").getAttribute("role")).toBeNull();
+    expect(screen.queryByTestId("weigh-in-time-input")).toBeNull();
+    expect(screen.queryByTestId("weigh-in-day-prev")).toBeNull();
+    expect(screen.getByTestId("weigh-in-sheet-apple-health-time")).toBeTruthy();
+  });
+
+  it("lets the time of a manual Weigh-in change", async () => {
+    const manual = new BodyAndLabs({
+      bodyProfile: tracked.bodyProfile,
+      weight: new WeightSummary({
+        weightTrend: [
+          new WeightTrendPoint({
+            weighIn: weighIn("2026-12-05T06:30:00Z", 82.4, "manual"),
+            trendKg: 82.4,
+          }),
+        ],
+        trendKg: Option.some(82.4),
+        weeklyChangeKg: Option.none(),
+        supersededWeighIns: [],
+      }),
+      circumferences: tracked.circumferences,
+      labPanels: tracked.labPanels,
+    });
+
+    renderBody(fakeBody(manual).client);
+    await screen.findByTestId("body-weight-latest");
+
+    fireEvent.click(screen.getByTestId("body-weight-latest"));
+    await screen.findByTestId("weigh-in-sheet");
+    fireEvent.click(screen.getByTestId("weigh-in-sheet-time"));
+
+    expect(screen.getByTestId("weigh-in-time-input")).toBeTruthy();
+    expect(screen.queryByTestId("weigh-in-sheet-apple-health-time")).toBeNull();
   });
 
   it("refuses a weight outside what a scale can show", async () => {
@@ -576,6 +671,7 @@ describe("BodyScreen", () => {
         ],
         trendKg: Option.some(82.78),
         weeklyChangeKg: Option.some(-0.32),
+        supersededWeighIns: [],
       }),
       circumferences: tracked.circumferences,
       labPanels: tracked.labPanels,

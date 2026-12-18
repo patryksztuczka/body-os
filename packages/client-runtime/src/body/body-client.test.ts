@@ -1,7 +1,11 @@
+import {
+  AppleHealthWeighInTimeFixedError,
+  WeighInCoveredByAppleHealthError,
+} from "@body-os/domain/body/body.errors";
 import { Day } from "@body-os/domain/body/day";
 import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Match, Option, Ref } from "effect";
+import { DateTime, Effect, Layer, Match, Option, Ref, Schema } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { HttpBody } from "effect/http";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -84,6 +88,7 @@ const BODY_AND_LABS = JSON.stringify({
       },
     ],
     trendKg: 82.4,
+    supersededWeighIns: [],
   },
   circumferences: {
     latest: [{ day: "2026-12-05", site: "waist", centimetres: 86 }],
@@ -273,6 +278,51 @@ describe("BodyHttpClientLayer", () => {
         (yield* Ref.get(seen)).map(({ method, url }) => [method, url]),
         [["DELETE", "http://api.test/api/body/weigh-ins?takenAt=2026-12-06T07%3A00%3A00.000Z"]],
       );
+    }),
+  );
+
+  it.effect("passes the Apple Health Weigh-in that covers a manual one through to the caller", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const refusal = JSON.stringify(
+        yield* Schema.encodeEffect(WeighInCoveredByAppleHealthError)(
+          new WeighInCoveredByAppleHealthError({
+            takenAt: morningWeighIn.takenAt,
+            appleHealthWeighIn: new WeighIn({
+              takenAt: DateTime.makeUnsafe("2026-12-06T06:22:41.318Z"),
+              weightKg: 82.4,
+              source: "apple-health",
+              biaReading: Option.none(),
+            }),
+          }),
+        ),
+      );
+
+      const error = yield* BodyClient.use((client) =>
+        client.logBodyMeasurement({ weighIns: [morningWeighIn] }),
+      ).pipe(Effect.flip, Effect.provide(body(apiAnswering(seen, () => json(409, refusal)))));
+
+      assert.instanceOf(error, WeighInCoveredByAppleHealthError);
+      assert.strictEqual(error.appleHealthWeighIn.weightKg, 82.4);
+    }),
+  );
+
+  it.effect("passes a refused time change of an Apple Health Weigh-in through", () =>
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<Seen>>([]);
+
+      const refusal = JSON.stringify(
+        yield* Schema.encodeEffect(AppleHealthWeighInTimeFixedError)(
+          new AppleHealthWeighInTimeFixedError({ takenAt: morningWeighIn.takenAt }),
+        ),
+      );
+
+      const error = yield* BodyClient.use((client) =>
+        client.updateWeighIn({ originalTakenAt: morningWeighIn.takenAt, weighIn: morningWeighIn }),
+      ).pipe(Effect.flip, Effect.provide(body(apiAnswering(seen, () => json(422, refusal)))));
+
+      assert.strictEqual(error._tag, "AppleHealthWeighInTimeFixedError");
     }),
   );
 

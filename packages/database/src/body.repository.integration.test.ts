@@ -344,6 +344,55 @@ describe("BodyRepository", () => {
       }),
     );
 
+    it.effect(
+      "keeps a corrected Apple Health Weigh-in through later syncs of the scale value",
+      () =>
+        Effect.gen(function* () {
+          const store = yield* BodyStore;
+          const userId = yield* insertUser("correct-weigh-in-owner");
+          const takenAt = DateTime.makeUnsafe("2026-11-20T06:22:41.318Z");
+
+          yield* store.saveMeasurements(userId, {
+            weighIns: [weighIn("2026-11-20T06:22:41.318Z", 86.4)],
+            circumferences: [],
+          });
+
+          const corrected = yield* store.correctAppleHealthWeighIn(userId, takenAt, 85.9);
+
+          const resynced = yield* store.saveMeasurements(userId, {
+            weighIns: [weighIn("2026-11-20T06:22:41.318Z", 86.4)],
+            circumferences: [],
+          });
+
+          assert.deepStrictEqual(corrected, Option.some(weighIn("2026-11-20T06:22:41.318Z", 85.9)));
+          assert.deepStrictEqual(resynced.weighIns, [weighIn("2026-11-20T06:22:41.318Z", 85.9)]);
+          assert.deepStrictEqual(yield* store.listWeighIns(userId), [
+            weighIn("2026-11-20T06:22:41.318Z", 85.9),
+          ]);
+        }),
+    );
+
+    it.effect("corrects only an Apple Health Weigh-in", () =>
+      Effect.gen(function* () {
+        const store = yield* BodyStore;
+        const userId = yield* insertUser("correct-manual-owner");
+
+        const manual = new WeighIn({
+          takenAt: DateTime.makeUnsafe("2026-11-20T06:22:00.000Z"),
+          weightKg: 86,
+          source: "manual",
+          biaReading: Option.none(),
+        });
+
+        yield* store.saveMeasurements(userId, { weighIns: [manual], circumferences: [] });
+
+        const corrected = yield* store.correctAppleHealthWeighIn(userId, manual.takenAt, 85.9);
+
+        assert.isTrue(Option.isNone(corrected));
+        assert.deepStrictEqual(yield* store.listWeighIns(userId), [manual]);
+      }),
+    );
+
     it.effect("deletes a Weigh-in idempotently", () =>
       Effect.gen(function* () {
         const store = yield* BodyStore;

@@ -58,6 +58,11 @@ export interface BodyStoreApi {
     originalTakenAt: DateTime.Utc,
     weighIn: WeighIn,
   ) => Effect.Effect<WeighIn, BodyStorageError>;
+  readonly correctAppleHealthWeighIn: (
+    userId: UserId,
+    takenAt: DateTime.Utc,
+    weightKg: number,
+  ) => Effect.Effect<Option.Option<WeighIn>, BodyStorageError>;
   readonly deleteWeighIn: (
     userId: UserId,
     takenAt: DateTime.Utc,

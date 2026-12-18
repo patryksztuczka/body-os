@@ -11,6 +11,7 @@ Every write is keyed by what the measurement is, not by an id a client invents: 
 - Two Weigh-ins taken at the same instant are the same Weigh-in.
 - A second blood draw on the same Day lands in the same Lab Panel.
 - No Apple Health sample id is stored. A sample whose time changes in Apple Health arrives as a new Weigh-in.
+- Syncing an Apple Health Weigh-in again does not undo its Correction, and a manual Weigh-in within 2 hours of one is refused ([0003](0003-apple-health-owns-a-weighing.md)).
 
 ## Considered options
 

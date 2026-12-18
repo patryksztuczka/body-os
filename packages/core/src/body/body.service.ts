@@ -5,6 +5,10 @@ import {
   WeightTrendPoint,
 } from "@body-os/domain/body/body-and-labs";
 import type { BodyProfile } from "@body-os/domain/body/body-profile";
+import {
+  AppleHealthWeighInTimeFixedError,
+  WeighInCoveredByAppleHealthError,
+} from "@body-os/domain/body/body.errors";
 import { BodySite, Circumference } from "@body-os/domain/body/circumference";
 import { Day } from "@body-os/domain/body/day";
 import type { AssessedLabPanel, NewLabPanel } from "@body-os/domain/body/lab-panel";
@@ -17,6 +21,7 @@ import type { BodyStorageError } from "./body.errors.ts";
 import { BodyStore } from "./body.store.ts";
 import type { Measurements } from "./body.store.ts";
 import { assessLabPanel } from "./lab-assessment.ts";
+import { nearestAppleHealthWeighIn, supersession } from "./weigh-in-supersession.ts";
 import { weeklyChange, weightTrend } from "./weight-trend.ts";
 
 export const DEFAULT_HISTORY_DAYS = 90;
@@ -29,7 +34,7 @@ export interface BodyServiceApi {
   readonly logBodyMeasurement: (
     userId: UserId,
     measurements: Measurements,
-  ) => Effect.Effect<Measurements, BodyStorageError>;
+  ) => Effect.Effect<Measurements, BodyStorageError | WeighInCoveredByAppleHealthError>;
   readonly logLabResults: (
     userId: UserId,
     panel: NewLabPanel,
@@ -53,7 +58,10 @@ export interface BodyServiceApi {
     userId: UserId,
     originalTakenAt: DateTime.Utc,
     weighIn: WeighIn,
-  ) => Effect.Effect<WeighIn, BodyStorageError>;
+  ) => Effect.Effect<
+    WeighIn,
+    BodyStorageError | WeighInCoveredByAppleHealthError | AppleHealthWeighInTimeFixedError
+  >;
   readonly deleteWeighIn: (
     userId: UserId,
     takenAt: DateTime.Utc,
@@ -105,16 +113,36 @@ const summarizeCircumferences = (
 };
 
 const summarizeWeight = (weighIns: ReadonlyArray<WeighIn>, since: Day): WeightSummary => {
-  const trend = weightTrend(weighIns);
+  const { counted, superseded } = supersession(weighIns);
+  const trend = weightTrend(counted);
+  const shown = (weighIn: WeighIn) => DateTime.formatIsoDateUtc(weighIn.takenAt) >= since;
 
   return new WeightSummary({
     weightTrend: trend
-      .filter((point) => DateTime.formatIsoDateUtc(point.weighIn.takenAt) >= since)
+      .filter((point) => shown(point.weighIn))
       .map((point) => new WeightTrendPoint(point)),
     trendKg: Option.map(Option.fromNullishOr(trend.at(-1)), (point) => point.trendKg),
     weeklyChangeKg: weeklyChange(trend),
+    supersededWeighIns: superseded.filter((each) => shown(each.weighIn)),
   });
 };
+
+const refuseCoveredByAppleHealth = (
+  manualWeighIns: ReadonlyArray<WeighIn>,
+  candidates: ReadonlyArray<WeighIn>,
+) =>
+  Effect.forEach(
+    manualWeighIns,
+    (weighIn) =>
+      Option.match(nearestAppleHealthWeighIn(candidates, weighIn.takenAt), {
+        onNone: () => Effect.void,
+        onSome: (appleHealthWeighIn) =>
+          Effect.fail(
+            new WeighInCoveredByAppleHealthError({ takenAt: weighIn.takenAt, appleHealthWeighIn }),
+          ),
+      }),
+    { discard: true },
+  );
 
 export class BodyService extends Context.Service<BodyService, BodyServiceApi>()(
   "body-os/core/body/BodyService",
@@ -133,10 +161,20 @@ export class BodyService extends Context.Service<BodyService, BodyServiceApi>()(
         userId: UserId,
         measurements: Measurements,
       ) {
+        const weighIns = lastByKey(measurements.weighIns, (weighIn) =>
+          DateTime.formatIso(weighIn.takenAt),
+        );
+
+        const manualWeighIns = weighIns.filter((weighIn) => weighIn.source === "manual");
+
+        if (manualWeighIns.length > 0) {
+          const stored = yield* store.listWeighIns(userId);
+
+          yield* refuseCoveredByAppleHealth(manualWeighIns, [...stored, ...weighIns]);
+        }
+
         return yield* store.saveMeasurements(userId, {
-          weighIns: lastByKey(measurements.weighIns, (weighIn) =>
-            DateTime.formatIso(weighIn.takenAt),
-          ),
+          weighIns,
           circumferences: lastByKey(
             measurements.circumferences,
             (circumference) => `${circumference.day}/${circumference.site}`,
@@ -222,6 +260,35 @@ export class BodyService extends Context.Service<BodyService, BodyServiceApi>()(
         originalTakenAt: DateTime.Utc,
         weighIn: WeighIn,
       ) {
+        const stored = yield* store.listWeighIns(userId);
+
+        const original = Option.fromNullishOr(
+          stored.find((each) => DateTime.Equivalence(each.takenAt, originalTakenAt)),
+        );
+
+        if (Option.isSome(original) && original.value.source === "apple-health") {
+          if (
+            weighIn.source !== "apple-health" ||
+            !DateTime.Equivalence(weighIn.takenAt, original.value.takenAt)
+          ) {
+            return yield* new AppleHealthWeighInTimeFixedError({
+              takenAt: original.value.takenAt,
+            });
+          }
+
+          const corrected = yield* store.correctAppleHealthWeighIn(
+            userId,
+            original.value.takenAt,
+            weighIn.weightKg,
+          );
+
+          if (Option.isSome(corrected)) return corrected.value;
+        }
+
+        if (weighIn.source === "manual") {
+          yield* refuseCoveredByAppleHealth([weighIn], stored);
+        }
+
         return yield* store.updateWeighIn(userId, originalTakenAt, weighIn);
       });
 

@@ -23,7 +23,9 @@ export const syncAppleHealth = clientRuntime.fn(
 
       if (weighIns.length === 0) return 0;
 
-      const saved = yield* BodyClient.use((client) => client.logBodyMeasurement({ weighIns }));
+      const saved = yield* BodyClient.use((client) => client.logBodyMeasurement({ weighIns })).pipe(
+        Effect.catchTag("WeighInCoveredByAppleHealthError", Effect.die),
+      );
 
       return saved.weighIns.length;
     }),

@@ -5,6 +5,10 @@ import { OpenApi } from "effect/http-api";
 import { HttpAuthentication } from "../identity/authentication.ts";
 import { BodyAndLabs } from "./body-and-labs.ts";
 import { BodyProfile } from "./body-profile.ts";
+import {
+  AppleHealthWeighInTimeFixedError,
+  WeighInCoveredByAppleHealthError,
+} from "./body.errors.ts";
 import { BodySite, Centimetres, Circumference } from "./circumference.ts";
 import { Day } from "./day.ts";
 import { AssessedLabPanel, KNOWN_BIOMARKERS, NewLabPanel } from "./lab-panel.ts";
@@ -24,7 +28,7 @@ export const SetBodyProfile = defineContract("setBodyProfile", {
 export const LogBodyMeasurement = defineContract("logBodyMeasurement", {
   title: "Log body measurements",
   description:
-    "Record Weigh-ins, Circumferences or both for the signed-in User. A Weigh-in has takenAt (an ISO timestamp), weightKg, source (apple-health or manual) and an optional biaReading from the scale (bodyFatPercent, muscleMassKg, waterPercent), which is kept as a side note only. A Circumference has day (YYYY-MM-DD), site (waist, neck, hips, chest, arm or thigh) and centimetres. Logging is idempotent: a Weigh-in with the same takenAt, or a Circumference with the same day and site, replaces the earlier one, so syncing Apple Health again never duplicates a Weigh-in. Returns what was saved.",
+    "Record Weigh-ins, Circumferences or both for the signed-in User. A Weigh-in has takenAt (an ISO timestamp), weightKg, source (apple-health or manual) and an optional biaReading from the scale (bodyFatPercent, muscleMassKg, waterPercent), which is kept as a side note only. A Circumference has day (YYYY-MM-DD), site (waist, neck, hips, chest, arm or thigh) and centimetres. Logging is idempotent: a Weigh-in with exactly the same takenAt, or a Circumference with the same day and site, replaces the earlier one, so syncing Apple Health again never duplicates a Weigh-in. Apple Health owns a weighing: a manual Weigh-in within 2 hours (either way) of an Apple Health Weigh-in, already stored or in the same request, fails with WeighInCoveredByAppleHealthError, which carries that Apple Health Weigh-in, and nothing in the request is saved. To fix the scale's value, correct that Apple Health Weigh-in with updateWeighIn instead: the same takenAt, source apple-health and the new weightKg. Returns what was saved.",
   input: Schema.Struct({
     weighIns: Schema.optionalKey(Schema.Array(WeighIn)),
     circumferences: Schema.optionalKey(Schema.Array(Circumference)),
@@ -33,7 +37,7 @@ export const LogBodyMeasurement = defineContract("logBodyMeasurement", {
     weighIns: Schema.Array(WeighIn),
     circumferences: Schema.Array(Circumference),
   }),
-  failure: Schema.Never,
+  failure: WeighInCoveredByAppleHealthError,
   annotations: { idempotent: true },
   http: { method: "POST", path: "/measurements" },
 });
@@ -51,7 +55,7 @@ export const LogLabResults = defineContract("logLabResults", {
 export const GetBodyAndLabs = defineContract("getBodyAndLabs", {
   title: "Get body measurements and blood tests",
   description:
-    "Return the signed-in User's body profile, Weigh-ins with the Weight Trend (an exponentially weighted moving average over about 7 days) and its Weekly Change in kilograms, Circumferences with the latest per site, WHtR and the US Navy body-fat estimate, and every Lab Panel with each result placed against its lab range and its Optimal Range. Weigh-ins and Circumferences start at since (YYYY-MM-DD), 90 days back by default; the trend is still computed from every Weigh-in.",
+    "Return the signed-in User's body profile, Weigh-ins with the Weight Trend (an exponentially weighted moving average over about 7 days) and its Weekly Change in kilograms, Circumferences with the latest per site, WHtR and the US Navy body-fat estimate, and every Lab Panel with each result placed against its lab range and its Optimal Range. Weigh-ins and Circumferences start at since (YYYY-MM-DD), 90 days back by default; the trend is still computed from every Weigh-in. A manual Weigh-in within 2 hours of an Apple Health Weigh-in is a Superseded Weigh-in: weightTrend, the Weight Trend and the Weekly Change leave it out, and supersededWeighIns lists it with the Apple Health Weigh-in (supersededBy) that counts instead.",
   input: Schema.Struct({ since: Schema.OptionFromOptionalKey(Day) }),
   output: BodyAndLabs,
   failure: Schema.Never,
@@ -91,13 +95,13 @@ export const DeleteCircumference = defineContract("deleteCircumference", {
 export const UpdateWeighIn = defineContract("updateWeighIn", {
   title: "Update a weigh-in",
   description:
-    "Update an existing Weigh-in for the signed-in User identified by originalTakenAt (ISO timestamp), replacing it with weighIn. If takenAt changed, the entry at originalTakenAt is removed and the updated Weigh-in is saved at the new takenAt in one transaction. Idempotent. Returns the saved Weigh-in.",
+    "Update an existing Weigh-in for the signed-in User identified by originalTakenAt (ISO timestamp), replacing it with weighIn. If takenAt changed, the entry at originalTakenAt is removed and the updated Weigh-in is saved at the new takenAt in one transaction. The time of an Apple Health Weigh-in is fixed: only its weightKg can be corrected, by sending the same takenAt and source apple-health. The correction survives later Apple Health syncs; any other change to an Apple Health Weigh-in fails with AppleHealthWeighInTimeFixedError. A manual Weigh-in saved within 2 hours (either way) of an Apple Health Weigh-in fails with WeighInCoveredByAppleHealthError, which carries that Apple Health Weigh-in: correct that one instead. Idempotent. Returns the saved Weigh-in.",
   input: Schema.Struct({
     originalTakenAt: Schema.DateTimeUtcFromString,
     weighIn: WeighIn,
   }),
   output: WeighIn,
-  failure: Schema.Never,
+  failure: Schema.Union([WeighInCoveredByAppleHealthError, AppleHealthWeighInTimeFixedError]),
   annotations: { idempotent: true },
   http: { method: "PUT", path: "/weigh-ins" },
 });

@@ -25,16 +25,18 @@ const BodyProfileRow = Schema.Struct({ heightCm: Schema.Finite, sex: Sex });
 
 const UpsertBodyProfile = Schema.Struct({ userId: UserId, ...BodyProfileRow.fields });
 
-const WeighInRow = Schema.Struct({
+const WeighInFields = {
   takenAt: Schema.DateTimeUtcFromDate,
   weightKg: Schema.Finite,
   source: WeighInSource,
   bodyFatPercent: NullableNumber,
   muscleMassKg: NullableNumber,
   waterPercent: NullableNumber,
-});
+};
 
-const UpsertWeighIn = Schema.Struct({ userId: UserId, ...WeighInRow.fields });
+const WeighInRow = Schema.Struct({ ...WeighInFields, correctedWeightKg: NullableNumber });
+
+const UpsertWeighIn = Schema.Struct({ userId: UserId, ...WeighInFields });
 
 const UpsertWeighIns = Schema.Array(UpsertWeighIn);
 
@@ -82,7 +84,7 @@ const toWeighIn = (row: typeof WeighInRow.Type) => {
 
   return new WeighIn({
     takenAt: row.takenAt,
-    weightKg: row.weightKg,
+    weightKg: row.correctedWeightKg ?? row.weightKg,
     source: row.source,
     biaReading: [bodyFatPercent, muscleMassKg, waterPercent].some(Option.isSome)
       ? Option.some(new BiaReading({ bodyFatPercent, muscleMassKg, waterPercent }))
@@ -145,6 +147,10 @@ const failsAs =
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
+  const weighInColumns = sql.literal(
+    `"takenAt", "weightKg", "source", "bodyFatPercent", "muscleMassKg", "waterPercent", "correctedWeightKg"`,
+  );
+
   const upsertBodyProfile = SqlSchema.findOne({
     Request: UpsertBodyProfile,
     Result: BodyProfileRow,
@@ -174,7 +180,7 @@ const make = Effect.gen(function* () {
         "bodyFatPercent" = excluded."bodyFatPercent",
         "muscleMassKg" = excluded."muscleMassKg",
         "waterPercent" = excluded."waterPercent"
-      returning "takenAt", "weightKg", "source", "bodyFatPercent", "muscleMassKg", "waterPercent"
+      returning ${weighInColumns}
     `,
   });
 
@@ -183,6 +189,20 @@ const make = Effect.gen(function* () {
     execute: ({ userId, takenAt }) => sql`
       delete from "weighIns"
       where "userId" = ${userId} and "takenAt" = ${takenAt}
+    `,
+  });
+
+  const correctAppleHealthWeighIn = SqlSchema.findOneOption({
+    Request: Schema.Struct({
+      userId: UserId,
+      takenAt: Schema.DateTimeUtcFromDate,
+      weightKg: Schema.Finite,
+    }),
+    Result: WeighInRow,
+    execute: ({ userId, takenAt, weightKg }) => sql`
+      update "weighIns" set "correctedWeightKg" = ${weightKg}
+      where "userId" = ${userId} and "takenAt" = ${takenAt} and "source" = 'apple-health'
+      returning ${weighInColumns}
     `,
   });
 
@@ -197,7 +217,7 @@ const make = Effect.gen(function* () {
         "bodyFatPercent" = excluded."bodyFatPercent",
         "muscleMassKg" = excluded."muscleMassKg",
         "waterPercent" = excluded."waterPercent"
-      returning "takenAt", "weightKg", "source", "bodyFatPercent", "muscleMassKg", "waterPercent"
+      returning ${weighInColumns}
     `,
   });
 
@@ -205,7 +225,7 @@ const make = Effect.gen(function* () {
     Request: UserId,
     Result: WeighInRow,
     execute: (userId) => sql`
-      select "takenAt", "weightKg", "source", "bodyFatPercent", "muscleMassKg", "waterPercent"
+      select ${weighInColumns}
       from "weighIns" where "userId" = ${userId}
       order by "takenAt"
     `,
@@ -401,6 +421,11 @@ const make = Effect.gen(function* () {
 
         return toWeighIn(saved);
       }).pipe(sql.withTransaction, failsAs("updateWeighIn")),
+    correctAppleHealthWeighIn: (userId, takenAt, weightKg) =>
+      correctAppleHealthWeighIn({ userId, takenAt, weightKg }).pipe(
+        Effect.map(Option.map(toWeighIn)),
+        failsAs("correctAppleHealthWeighIn"),
+      ),
     deleteWeighIn: (userId, takenAt) =>
       deleteWeighIn({ userId, takenAt }).pipe(failsAs("deleteWeighIn")),
   });

@@ -61,6 +61,7 @@ const WeightView = ({
         latest={latestWeighIn}
         editing={sheet.kind === "weigh-in" ? sheet.editing : undefined}
         onClose={() => setSheet({ kind: "none" })}
+        onEditWeighIn={(weighIn) => setSheet({ kind: "weigh-in", editing: weighIn })}
       />
       <CircumferencesSheet
         visible={sheet.kind === "circumferences"}

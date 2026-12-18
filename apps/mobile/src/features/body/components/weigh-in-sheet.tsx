@@ -1,9 +1,14 @@
 import { deleteWeighIn, logBodyMeasurement, updateWeighIn } from "@body-os/client-runtime/body";
+import type { BodyClientError } from "@body-os/client-runtime/body";
+import type {
+  AppleHealthWeighInTimeFixedError,
+  WeighInCoveredByAppleHealthError,
+} from "@body-os/domain/body/body.errors";
 import type { WeighIn as WeighInRecord } from "@body-os/domain/body/weigh-in";
 import { WeighIn, WeightKg } from "@body-os/domain/body/weigh-in";
 import { cn } from "@body-os/ui/lib/utils";
 import { useAtom } from "@effect/atom-react";
-import { Cause, DateTime, Exit, Option, Schema } from "effect";
+import { Cause, DateTime, Exit, Match, Option, Schema } from "effect";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -34,21 +39,39 @@ const styles = StyleSheet.create({
   numeric: { fontVariant: ["lining-nums", "tabular-nums"] },
 });
 
+type SaveFailure =
+  | WeighInCoveredByAppleHealthError
+  | AppleHealthWeighInTimeFixedError
+  | BodyClientError;
+
+const coveringWeighIn = (cause: Cause.Cause<SaveFailure>): Option.Option<WeighInRecord> =>
+  Option.flatMap(Cause.findErrorOption(cause), (failure) =>
+    Match.value(failure).pipe(
+      Match.tag("WeighInCoveredByAppleHealthError", ({ appleHealthWeighIn }) =>
+        Option.some(appleHealthWeighIn),
+      ),
+      Match.orElse(() => Option.none<WeighInRecord>()),
+    ),
+  );
+
 type WeighInSheetProps = {
   readonly visible: boolean;
   readonly latest: WeighInRecord | undefined;
   readonly editing?: WeighInRecord | undefined;
   readonly onClose: () => void;
+  readonly onEditWeighIn: (weighIn: WeighInRecord) => void;
 };
 
 const WeighInSheetContent = ({
   latest,
   editing,
   onClose,
+  onEditWeighIn,
 }: {
   readonly latest: WeighInRecord | undefined;
   readonly editing: WeighInRecord | undefined;
   readonly onClose: () => void;
+  readonly onEditWeighIn: (weighIn: WeighInRecord) => void;
 }) => {
   const haptics = useHaptics();
   const [logging, saveMeasurement] = useAtom(logBodyMeasurement, { mode: "promiseExit" });
@@ -77,10 +100,12 @@ const WeighInSheetContent = ({
   const [editingClock, setEditingClock] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [coveredBy, setCoveredBy] = useState<WeighInRecord | undefined>(undefined);
 
   const saving = logging.waiting || updating.waiting;
   const busy = saving || deleting.waiting;
   const showLatestRow = editing === undefined && latest !== undefined;
+  const timeFixed = editing?.source === "apple-health";
 
   const parsedWeight = Option.filter(parseDecimal(weight), isWeightKg);
   const parsedClock = parseClockInput(clock);
@@ -96,8 +121,9 @@ const WeighInSheetContent = ({
     const time = Option.getOrElse(parsedClock, () => ({ hours: 7, minutes: 0 }));
 
     setError(undefined);
+    setCoveredBy(undefined);
 
-    const settleSave = <A, E>(exit: Exit.Exit<A, E>) => {
+    const settleSave = <A,>(exit: Exit.Exit<A, SaveFailure>) => {
       if (Exit.isSuccess(exit)) {
         haptics.success();
         onClose();
@@ -106,6 +132,15 @@ const WeighInSheetContent = ({
       }
 
       haptics.failure();
+
+      const covering = coveringWeighIn(exit.cause);
+
+      if (Option.isSome(covering)) {
+        setCoveredBy(covering.value);
+
+        return;
+      }
+
       setError(m.body_save_failed({ reason: Cause.pretty(exit.cause) }));
     };
 
@@ -125,8 +160,9 @@ const WeighInSheetContent = ({
         originalTakenAt: editing.takenAt,
         weighIn: new WeighIn({
           takenAt:
-            pickedDay === localDayOfUtc(editing.takenAt) &&
-            clock.trim() === localClockOfUtc(editing.takenAt)
+            timeFixed ||
+            (pickedDay === localDayOfUtc(editing.takenAt) &&
+              clock.trim() === localClockOfUtc(editing.takenAt))
               ? editing.takenAt
               : localDayAndClockToUtc(pickedDay, time.hours, time.minutes),
           weightKg: parsedWeight.value,
@@ -172,6 +208,30 @@ const WeighInSheetContent = ({
             >
               {error}
             </Typography>
+          )}
+
+          {coveredBy === undefined ? undefined : (
+            <View className="gap-2.5">
+              <Typography
+                variant="caption"
+                className="px-1 text-status-alert"
+                testID="body-weigh-in-status"
+              >
+                {m.body_weight_sheet_covered({
+                  time: localClockOfUtc(coveredBy.takenAt),
+                  weight: formatDecimal(coveredBy.weightKg, 1),
+                })}
+              </Typography>
+              <QuietButton
+                label={m.body_weight_sheet_edit_apple_health()}
+                surface="card"
+                onPress={() => {
+                  haptics.selection();
+                  onEditWeighIn(coveredBy);
+                }}
+                testID="weigh-in-sheet-edit-apple-health"
+              />
+            </View>
           )}
 
           {editing !== undefined && confirmingDelete ? (
@@ -256,6 +316,8 @@ const WeighInSheetContent = ({
               setWeight(text);
 
               if (error !== undefined) setError(undefined);
+
+              if (coveredBy !== undefined) setCoveredBy(undefined);
             }}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -295,19 +357,33 @@ const WeighInSheetContent = ({
             showLatestRow ? "border-t border-surface-divider" : undefined,
           )}
         >
-          <Pressable
-            onPress={() => setPickingDay((open) => !open)}
-            accessibilityRole="button"
-            testID="weigh-in-sheet-day"
-            className="h-[52px] flex-row items-center justify-between active:opacity-70"
-          >
-            <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
-              {m.body_sheet_day()}
-            </Text>
-            <Text className="font-sans-medium text-[15px] leading-5 text-tint-primary">
-              {formatCapitalizedRelativeDay(pickedDay, today)}
-            </Text>
-          </Pressable>
+          {timeFixed ? (
+            <View
+              testID="weigh-in-sheet-day"
+              className="h-[52px] flex-row items-center justify-between"
+            >
+              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+                {m.body_sheet_day()}
+              </Text>
+              <Text className="font-sans-medium text-[15px] leading-5 text-ink-primary">
+                {formatCapitalizedRelativeDay(pickedDay, today)}
+              </Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => setPickingDay((open) => !open)}
+              accessibilityRole="button"
+              testID="weigh-in-sheet-day"
+              className="h-[52px] flex-row items-center justify-between active:opacity-70"
+            >
+              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+                {m.body_sheet_day()}
+              </Text>
+              <Text className="font-sans-medium text-[15px] leading-5 text-tint-primary">
+                {formatCapitalizedRelativeDay(pickedDay, today)}
+              </Text>
+            </Pressable>
+          )}
           {pickingDay ? (
             <View className="flex-row items-center justify-between gap-2 pb-3">
               <Pressable
@@ -340,22 +416,39 @@ const WeighInSheetContent = ({
         </View>
 
         <View className="min-h-[52px] justify-center border-t border-surface-divider">
-          <Pressable
-            onPress={() => setEditingClock((open) => !open)}
-            accessibilityRole="button"
-            testID="weigh-in-sheet-time"
-            className="h-[52px] flex-row items-center justify-between active:opacity-70"
-          >
-            <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
-              {m.body_sheet_time()}
-            </Text>
-            <Text
-              className="font-sans-medium text-[15px] leading-5 text-tint-primary"
-              style={styles.numeric}
+          {timeFixed ? (
+            <View
+              testID="weigh-in-sheet-time"
+              className="h-[52px] flex-row items-center justify-between"
             >
-              {clock}
-            </Text>
-          </Pressable>
+              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+                {m.body_sheet_time()}
+              </Text>
+              <Text
+                className="font-sans-medium text-[15px] leading-5 text-ink-primary"
+                style={styles.numeric}
+              >
+                {clock}
+              </Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => setEditingClock((open) => !open)}
+              accessibilityRole="button"
+              testID="weigh-in-sheet-time"
+              className="h-[52px] flex-row items-center justify-between active:opacity-70"
+            >
+              <Text className="font-sans text-[15px] leading-5 text-ink-secondary">
+                {m.body_sheet_time()}
+              </Text>
+              <Text
+                className="font-sans-medium text-[15px] leading-5 text-tint-primary"
+                style={styles.numeric}
+              >
+                {clock}
+              </Text>
+            </Pressable>
+          )}
           {editingClock ? (
             <View className="pb-3">
               <TextInput
@@ -372,18 +465,34 @@ const WeighInSheetContent = ({
             </View>
           ) : undefined}
         </View>
+        {timeFixed ? (
+          <Typography
+            variant="caption"
+            className="pb-3.5 text-ink-secondary"
+            testID="weigh-in-sheet-apple-health-time"
+          >
+            {m.body_weight_sheet_apple_health_time()}
+          </Typography>
+        ) : undefined}
       </Card>
     </Sheet>
   );
 };
 
-export const WeighInSheet = ({ visible, latest, editing, onClose }: WeighInSheetProps) => (
+export const WeighInSheet = ({
+  visible,
+  latest,
+  editing,
+  onClose,
+  onEditWeighIn,
+}: WeighInSheetProps) => (
   <SheetModal open={visible} onClose={onClose}>
     <WeighInSheetContent
       key={editing === undefined ? "new" : DateTime.formatIso(editing.takenAt)}
       latest={latest}
       editing={editing}
       onClose={onClose}
+      onEditWeighIn={onEditWeighIn}
     />
   </SheetModal>
 );

@@ -2,6 +2,7 @@ import { logBodyMeasurement } from "@body-os/client-runtime/body";
 import type { BodyClientError } from "@body-os/client-runtime/body";
 import { energyBalance as energyBalanceAtom } from "@body-os/client-runtime/diagnostics";
 import { foodDay as foodDayAtom, setNutritionGoal } from "@body-os/client-runtime/nutrition";
+import type { WeighInCoveredByAppleHealthError } from "@body-os/domain/body/body.errors";
 import { WeighIn } from "@body-os/domain/body/weigh-in";
 import { EnergyExpenditure } from "@body-os/domain/diagnostics/energy-balance";
 import type { EnergyBalance } from "@body-os/domain/diagnostics/energy-balance";
@@ -12,14 +13,14 @@ import type { Day } from "@body-os/domain/telemetry/day";
 import { cn } from "@body-os/ui/lib/utils";
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { Cause, DateTime, Exit, Match, Option } from "effect";
+import { Cause, DateTime, Exit, Match, Option, Predicate } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { m } from "../../../paraglide/messages.js";
-import { formatWhole, parseDecimal } from "../../../shared/decimal.ts";
+import { formatDecimal, formatWhole, parseDecimal } from "../../../shared/decimal.ts";
 import { useHaptics } from "../../../shared/haptics.tsx";
 import { dayOf, localNow } from "../../../shared/local-now.ts";
 import { PrimaryButton, QuietButton } from "../../../shared/ui/buttons.tsx";
@@ -65,13 +66,19 @@ const styles = StyleSheet.create({
   },
 });
 
-const bodyFailureReason = (cause: Cause.Cause<BodyClientError>): string =>
+const bodyFailureReason = (
+  cause: Cause.Cause<WeighInCoveredByAppleHealthError | BodyClientError>,
+): string =>
   Option.match(Cause.findErrorOption(cause), {
     onNone: () => String(Cause.squash(cause)),
     onSome: (error) =>
       Match.valueTags(error, {
         BodyUnavailableError: ({ reason }) => reason,
         UnauthorizedError: () => m.auth_session_expired(),
+        WeighInCoveredByAppleHealthError: ({ appleHealthWeighIn }) =>
+          m.revise_goal_weigh_in_covered({
+            weight: formatDecimal(appleHealthWeighIn.weightKg, 1),
+          }),
       }),
   });
 
@@ -303,7 +310,14 @@ const ReviseGoalForm = ({ today, todayGoal, balance, onBack, onSaved }: ReviseGo
             ],
           });
 
-          if (Exit.isFailure(weighInExit)) {
+          const coveredByAppleHealth =
+            Exit.isFailure(weighInExit) &&
+            Option.exists(
+              Cause.findErrorOption(weighInExit.cause),
+              Predicate.isTagged("WeighInCoveredByAppleHealthError"),
+            );
+
+          if (Exit.isFailure(weighInExit) && !coveredByAppleHealth) {
             haptics.failure();
             setSaveError(
               m.revise_goal_weigh_in_failed({ reason: bodyFailureReason(weighInExit.cause) }),
@@ -312,7 +326,7 @@ const ReviseGoalForm = ({ today, todayGoal, balance, onBack, onSaved }: ReviseGo
             return;
           }
 
-          savedWeighInKgRef.current = plan.weightKg;
+          if (!coveredByAppleHealth) savedWeighInKgRef.current = plan.weightKg;
         }
 
         const goalExit = await saveGoal(plan.goal);

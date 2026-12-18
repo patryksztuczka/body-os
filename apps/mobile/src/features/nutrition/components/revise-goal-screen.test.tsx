@@ -3,6 +3,8 @@ import type { BodyClientApi, BodyMeasurementsInput } from "@body-os/client-runti
 import type { DiagnosticsClientApi } from "@body-os/client-runtime/diagnostics";
 import { NutritionUnavailableError } from "@body-os/client-runtime/nutrition";
 import type { NutritionClientApi, NutritionGoalChange } from "@body-os/client-runtime/nutrition";
+import { WeighInCoveredByAppleHealthError } from "@body-os/domain/body/body.errors";
+import { WeighIn } from "@body-os/domain/body/weigh-in";
 import {
   EnergyBalance,
   EnergyExpenditure,
@@ -13,7 +15,7 @@ import type { Pace } from "@body-os/domain/nutrition/nutrition-goal";
 import { createStaticNavigation, useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import { Pressable, Text } from "react-native";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -349,6 +351,44 @@ describe("ReviseGoalScreen", () => {
     expect(weighInCalls[1]?.weighIns?.[0]?.takenAt).toStrictEqual(
       weighInCalls[0]?.weighIns?.[0]?.takenAt,
     );
+    expect(await screen.findByTestId("open-revise")).toBeTruthy();
+  });
+
+  it("saves the nutrition goal when Apple Health already has a weigh-in at that time", async () => {
+    const goalCalls: Array<NutritionGoalChange> = [];
+
+    await openRevise({
+      todayGoal: goalOf({ calories: 2200, proteinPerKilogram: 2, referenceWeight: 82 }),
+      balance: balanceOf({ weightTrendKg: 82, expenditure: belowMinimum }),
+      body: {
+        logBodyMeasurement: () =>
+          Effect.fail(
+            new WeighInCoveredByAppleHealthError({
+              takenAt: DateTime.makeUnsafe("2026-12-18T07:00:00.000Z"),
+              appleHealthWeighIn: new WeighIn({
+                takenAt: DateTime.makeUnsafe("2026-12-18T06:22:41.318Z"),
+                weightKg: 79.4,
+                source: "apple-health",
+                biaReading: Option.none(),
+              }),
+            }),
+          ),
+      },
+      nutrition: {
+        setNutritionGoal: (change) =>
+          Effect.sync(() => {
+            goalCalls.push(change);
+
+            return savedGoalOf(change);
+          }),
+      },
+    });
+
+    await changeInput("revise-goal-weight", "79,5");
+    await tap("revise-goal-save");
+
+    await waitFor(() => expect(goalCalls).toHaveLength(1));
+    expect(goalCalls[0]?.referenceWeight).toBe(79.5);
     expect(await screen.findByTestId("open-revise")).toBeTruthy();
   });
 

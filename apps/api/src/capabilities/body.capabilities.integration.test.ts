@@ -240,6 +240,101 @@ describe("Body capabilities", () => {
       }),
     );
 
+    it.effect("let Apple Health own a weighing over HttpApi", () =>
+      Effect.gen(function* () {
+        const handler = yield* serveFor(yield* userNamed("http-apple-health-owner"));
+        const fromScale = { takenAt: "2026-11-25T06:22:41.318Z", source: "apple-health" };
+
+        yield* readJson(
+          LoggedMeasurements,
+          yield* send(
+            handler,
+            http("POST", "/api/body/measurements", {
+              weighIns: [{ takenAt: "2026-11-24T05:00:00.000Z", weightKg: 86.9, source: "manual" }],
+            }),
+          ),
+        );
+
+        yield* readJson(
+          LoggedMeasurements,
+          yield* send(
+            handler,
+            http("POST", "/api/body/measurements", {
+              weighIns: [
+                { takenAt: "2026-11-24T06:10:05.120Z", weightKg: 86.7, source: "apple-health" },
+                { ...fromScale, weightKg: 86.4 },
+              ],
+            }),
+          ),
+        );
+
+        const refused = yield* send(
+          handler,
+          http("POST", "/api/body/measurements", {
+            weighIns: [{ takenAt: "2026-11-25T08:00:00.000Z", weightKg: 86, source: "manual" }],
+          }),
+        );
+
+        const refusal = yield* read(
+          Schema.Struct({ _tag: Schema.String, appleHealthWeighIn: WeighIn }),
+          refused,
+        );
+
+        assert.strictEqual(refused.status, 409);
+        assert.strictEqual(refusal._tag, "WeighInCoveredByAppleHealthError");
+        assert.strictEqual(refusal.appleHealthWeighIn.weightKg, 86.4);
+
+        const corrected = yield* readJson(
+          WeighIn,
+          yield* send(
+            handler,
+            http("PUT", "/api/body/weigh-ins", {
+              originalTakenAt: fromScale.takenAt,
+              weighIn: { ...fromScale, weightKg: 85.9 },
+            }),
+          ),
+        );
+
+        const moved = yield* send(
+          handler,
+          http("PUT", "/api/body/weigh-ins", {
+            originalTakenAt: fromScale.takenAt,
+            weighIn: { ...fromScale, takenAt: "2026-11-25T07:00:00.000Z", weightKg: 85.9 },
+          }),
+        );
+
+        yield* send(
+          handler,
+          http("POST", "/api/body/measurements", { weighIns: [{ ...fromScale, weightKg: 86.4 }] }),
+        );
+
+        const body = yield* readJson(
+          BodyAndLabs,
+          yield* send(handler, http("GET", "/api/body?since=2026-11-15")),
+        );
+
+        assert.strictEqual(corrected.weightKg, 85.9);
+        assert.strictEqual(moved.status, 422);
+        assert.deepStrictEqual(
+          body.weight.weightTrend.map((point) => [
+            DateTime.formatIso(point.weighIn.takenAt),
+            point.weighIn.weightKg,
+          ]),
+          [
+            ["2026-11-24T06:10:05.120Z", 86.7],
+            ["2026-11-25T06:22:41.318Z", 85.9],
+          ],
+        );
+        assert.deepStrictEqual(
+          body.weight.supersededWeighIns.map((each) => [
+            DateTime.formatIso(each.weighIn.takenAt),
+            DateTime.formatIso(each.supersededBy.takenAt),
+          ]),
+          [["2026-11-24T05:00:00.000Z", "2026-11-24T06:10:05.120Z"]],
+        );
+      }),
+    );
+
     it.effect("edit and delete circumferences and weigh-ins over HttpApi", () =>
       Effect.gen(function* () {
         const handler = yield* serveFor(yield* userNamed("http-body-edit-owner"));

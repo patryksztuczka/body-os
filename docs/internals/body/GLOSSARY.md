@@ -7,9 +7,19 @@ The body's shape and blood. Body keeps the Weigh-ins, Circumferences and Lab Pan
 ### Weight
 
 **Weigh-in**:
-One reading from the scale, with the time it was taken. Weigh-ins reach Body from Apple Health, where the scale's own app writes them.
+One reading from the scale, with the time it was taken. Weigh-ins reach Body from Apple Health, where the scale's own app writes them, or are typed in by hand as a manual Weigh-in. Apple Health owns a weighing: within 2 hours of an Apple Health Weigh-in, a manual one does not count.
 _Avoid_: Weight entry, measurement, scale reading, weighing
 _Polski_: Ważenie
+
+**Superseded Weigh-in**:
+A manual Weigh-in with an Apple Health Weigh-in at most 2 hours before or after it. It stays stored, but the Weight Trend and the Weekly Change leave it out, because the Apple Health Weigh-in is the same weighing read by the scale.
+_Avoid_: Duplicate, hidden Weigh-in, overridden Weigh-in
+_Polski_: Ważenie zastąpione
+
+**Correction**:
+A new weight the User gives an Apple Health Weigh-in. It replaces the scale's value everywhere Body reads the Weigh-in and survives the next sync; the scale's own value stays stored beside it. The time of an Apple Health Weigh-in cannot be corrected.
+_Avoid_: Edit, override, manual fix
+_Polski_: Poprawka
 
 **Weight Trend**:
 Body weight smoothed with an exponentially weighted moving average, so one day's water swing barely moves it. Every decision about the silhouette reads the Weight Trend, never a single Weigh-in.

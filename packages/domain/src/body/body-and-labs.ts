@@ -13,12 +13,21 @@ export class WeightTrendPoint extends Schema.Class<
   trendKg: Schema.Finite,
 }) {}
 
+export class SupersededWeighIn extends Schema.Class<
+  SupersededWeighIn,
+  { readonly brand: unique symbol }
+>("SupersededWeighIn")({
+  weighIn: WeighIn,
+  supersededBy: WeighIn,
+}) {}
+
 export class WeightSummary extends Schema.Class<WeightSummary, { readonly brand: unique symbol }>(
   "WeightSummary",
 )({
   weightTrend: Schema.Array(WeightTrendPoint),
   trendKg: Schema.OptionFromOptionalKey(Schema.Finite),
   weeklyChangeKg: Schema.OptionFromOptionalKey(Schema.Finite),
+  supersededWeighIns: Schema.Array(SupersededWeighIn),
 }) {}
 
 export class CircumferenceSummary extends Schema.Class<

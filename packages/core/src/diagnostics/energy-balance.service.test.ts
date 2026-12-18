@@ -21,6 +21,7 @@ const emptyBody = new BodyAndLabs({
     weightTrend: [],
     trendKg: Option.none(),
     weeklyChangeKg: Option.none(),
+    supersededWeighIns: [],
   }),
   circumferences: new CircumferenceSummary({
     latest: [],
