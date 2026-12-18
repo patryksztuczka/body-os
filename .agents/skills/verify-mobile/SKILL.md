@@ -111,4 +111,6 @@ If you could not drive a step, say which and why. "Verified" without this eviden
 - **A reload right after `git checkout` of app files** can serve a bundle that mixes old and new modules, such as "Service not found" for a client the new code added. Wait a few seconds after the checkout, then relaunch.
 - **Black blocks in the corner of a very tall card.** iOS fails to draw the `boxShadow` of `Card` when it holds a long list. Put the list in a plain `bg-surface-card` view without the shadow.
 
+- **`fill` appends to a field that already holds a value.** In an edit sheet, `fill 'id="body-weigh-in-weight"' "86,5"` turns "86,4" into "86,486,5" and the save is refused as invalid; `snapshot -i` shows the field's text. Clear it with the keyboard's `role="key" label="Delete"`, then press the digit keys.
+
 When you find a new one, add it here in one line with how to see it.
