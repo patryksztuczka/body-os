@@ -48,11 +48,11 @@ describe("appConfig", () => {
     );
   });
 
-  it("asks to read Apple Health and carries the HealthKit entitlement on iOS", () => {
+  it("asks to read Apple Health, says it writes nothing there, and carries the HealthKit entitlement on iOS", () => {
     const { ios } = appConfig("development", undefined);
 
     expect(ios?.infoPlist?.["NSHealthShareUsageDescription"]).toContain("Apple Health");
-    expect(ios?.infoPlist?.["NSHealthUpdateUsageDescription"]).toBeUndefined();
+    expect(ios?.infoPlist?.["NSHealthUpdateUsageDescription"]).toContain("nie zapisuje");
     expect(ios?.entitlements).toStrictEqual({
       "com.apple.developer.healthkit": true,
       "com.apple.developer.healthkit.access": [],

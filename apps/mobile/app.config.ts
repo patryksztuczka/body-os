@@ -42,6 +42,8 @@ const HAZE = "#6E82C8";
 
 const HAZE_DEEP = "#5A6FB5";
 
+const HEALTH_UPDATE_USAGE = "BodyOS nie zapisuje niczego w Apple Health, tylko czyta z niego wagę.";
+
 const HEALTH_SHARE_USAGE =
   "BodyOS czyta wagę, którą Mi Fitness zapisuje w Apple Health, i liczy z niej trend wagi.";
 
@@ -73,6 +75,7 @@ export const appConfig = (variant: AppVariant, apiUrl: string | undefined): Expo
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         NSHealthShareUsageDescription: HEALTH_SHARE_USAGE,
+        NSHealthUpdateUsageDescription: HEALTH_UPDATE_USAGE,
         NSCameraUsageDescription: CAMERA_USAGE,
       },
       entitlements: {
