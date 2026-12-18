@@ -34,11 +34,11 @@ APP_VARIANT=development EXPO_PUBLIC_API_URL=http://10.0.2.2:<web port> pnpm exec
 
 `APP_VARIANT` picks one of three builds, which can sit side by side on one device:
 
-| `APP_VARIANT`           | Name               | Bundle id and package        | URL scheme        |
-| ----------------------- | ------------------ | ---------------------------- | ----------------- |
-| `development`           | `BodyOS (dev)`     | `win.lastlab.bodyos.dev`     | `body-os-dev`     |
-| `preview`               | `BodyOS (preview)` | `win.lastlab.bodyos.preview` | `body-os-preview` |
-| `production` (or unset) | `BodyOS`           | `win.lastlab.bodyos`         | `body-os`         |
+| `APP_VARIANT`           | Name               | Bundle id and package               | URL scheme        |
+| ----------------------- | ------------------ | ----------------------------------- | ----------------- |
+| `development`           | `BodyOS (dev)`     | `com.patryksztuczka.bodyos.dev`     | `body-os-dev`     |
+| `preview`               | `BodyOS (preview)` | `com.patryksztuczka.bodyos.preview` | `body-os-preview` |
+| `production` (or unset) | `BodyOS`           | `com.patryksztuczka.bodyos`         | `body-os`         |
 
 `app.config.ts` holds the table. The api trusts all three schemes as origins (`packages/auth/src/better-auth.ts`), so a new variant needs its scheme added there too.
 
@@ -101,7 +101,7 @@ The lint rule `@body-os/frontend/accessible-controls` enforces the table. It ski
 METRO="$(node -p 'require("./.dev/state.json").ports.metro')"
 LAUNCH="exp+body-os://?__expo_url=http%3A%2F%2Flocalhost%3A$METRO&__expo_disable_fab=1&__expo_disable_onboarding=1"
 
-pnpm -s device open win.lastlab.bodyos.dev --platform ios --device "iPhone 18 Pro" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
+pnpm -s device open com.patryksztuczka.bodyos.dev --platform ios --device "iPhone 18 Pro" --metro-port "$METRO" --launch-url "$LAUNCH" --relaunch
 pnpm -s device fill 'id="sign-in-email"' "demo@example.com" --settle
 pnpm -s device screenshot "$PWD/.scratch/evidence/sign-in.png"
 pnpm -s device close

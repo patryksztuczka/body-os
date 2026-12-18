@@ -16,9 +16,9 @@ describe("appVariant", () => {
 
 describe("appConfig", () => {
   it.each([
-    ["development", "BodyOS (dev)", "win.lastlab.bodyos.dev", "body-os-dev"],
-    ["preview", "BodyOS (preview)", "win.lastlab.bodyos.preview", "body-os-preview"],
-    ["production", "BodyOS", "win.lastlab.bodyos", "body-os"],
+    ["development", "BodyOS (dev)", "com.patryksztuczka.bodyos.dev", "body-os-dev"],
+    ["preview", "BodyOS (preview)", "com.patryksztuczka.bodyos.preview", "body-os-preview"],
+    ["production", "BodyOS", "com.patryksztuczka.bodyos", "body-os"],
   ] as const)(
     "gives the %s variant its own name, identifiers and scheme",
     (variant, name, id, scheme) => {
